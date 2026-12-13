@@ -10,7 +10,7 @@
   <text x="70" y="112" fill="#f2f6fc" font-family="Segoe UI,Arial,sans-serif" font-size="52" font-weight="650">AzurLane Wallpaper</text>
   <text x="73" y="157" fill="#a8bbd5" font-family="Segoe UI,Arial,sans-serif" font-size="22">Browse. Interact. Adjust. Export.</text>
   <rect x="1110" y="65" width="210" height="45" rx="22" fill="#34495e"/>
-  <text x="1150" y="95" fill="#a5f0e4" font-family="Segoe UI,Arial,sans-serif" font-size="22">Windows · 1.2.1</text>
+  <text x="1150" y="95" fill="#a5f0e4" font-family="Segoe UI,Arial,sans-serif" font-size="22">Windows x64</text>
   <g transform="translate(70 207)">
     <rect width="390" height="240" rx="16" fill="#19283b" stroke="#45627a"/>
     <rect x="25" y="26" width="148" height="140" rx="11" fill="url(#art)"/>

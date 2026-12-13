@@ -1,16 +1,31 @@
 # AzurLane Wallpaper
 
-**A Windows wallpaper and resource browser · 1.2.2**
+**Browse Azur Lane artwork, animated illustrations and Live2D in one place. Download what you like and make your own wallpapers.**
 
-[简体中文](README.md) · [Build and run](BUILDING.md) · [Changelog](CHANGELOG.md) · [Third-party notices](THIRD-PARTY-NOTICES.md)
+[Download portable app](https://github.com/zhichelong/AzurLaneWallpaper/releases/latest) · [简体中文](README.md) · [Screenshots](#screenshots) · [Build and run](BUILDING.md) · [Changelog](CHANGELOG.md)
+
+Windows x64 · Current source: 1.2.2 · Portable release: 1.2.1
 
 ![AzurLane Wallpaper: images, Spine and Live2D](media/overview.svg)
 
-AzurLane Wallpaper brings **image sets, animated Spine wallpapers and interactive Live2D models** into one local application. Browse resources, inspect layers, use supported interactions, play mapped voice lines and subtitles, and export images or videos.
+AzurLane Wallpaper brings **character artwork, skin illustrations, animated Spine scenes and interactive Live2D models** into one Windows application. Find something you like, explore its layers and interactions, adjust the composition, and export an image or video.
 
-This is an independent community project, not official Azur Lane software. It does not implement game account login or purchase verification. The repository contains no game models, textures, voices, personal library or third-party runtime binaries. The source publication baseline starts at **1.2.1**; earlier private development history is not included.
+## Why AzurLaneWallpaper?
 
-> A project-wide open-source license has not been selected. Public source visibility does not itself grant unrestricted use, modification or redistribution. Third-party components have their own terms, and distribution of a complete binary package requires a separate review. See [third-party notices](THIRD-PARTY-NOTICES.md).
+Finding a favorite illustration or animated wallpaper can mean searching websites, forums, channels and file hosts—or downloading a huge resource archive for just a few images.
+
+**Open the app, browse the supported catalogue, and download the items you want.**
+
+- **Browse in one place:** explore image sets, Spine and Live2D in the same library, with character grouping, search, filters, sorting and favorites.
+- **Download on demand:** fetch the selected item and its required files, then export images or videos as needed. No full resource archive is required.
+- **Find new resources:** refresh the online catalogue for content subsequently made available by the source service. Coverage and update timing depend on that service.
+- **Choose a regional source:** use CN, JP or EN resources, with configurable defaults and fallback on failure.
+- **Use what you already have:** import compatible local folders. Before downloading, check existing items and choose reuse, supplementation or repair.
+- **Make it your own:** compose image layers, switch expressions, use supported animated interactions, adjust framing, and create wallpapers.
+
+**Find, browse, adjust and export—all in one application.**
+
+This is an independent community tool. Online content depends on community resource services; no game assets are bundled in the repository. See [online sources](#online-sources) and [project-and-asset information](#project-and-asset-information).
 
 ## Features
 
@@ -40,7 +55,7 @@ These are actual application screens using original geometric demo content creat
 
 The current target is **Windows x64**. A complete portable package includes self-contained .NET 10, a fixed WebView2 runtime and media tools; end users do not need the .NET SDK or Chrome. WebGL-capable graphics drivers are required. NVENC options need compatible NVIDIA encoding hardware, while software encoding does not. A complete minimum Windows/GPU/VRAM compatibility matrix has not been established.
 
-1. Extract an audited complete portable package, keep `dependencies/`, and run `AzurLaneWallpaper.exe`. Download the existing [1.2.1 portable package](https://github.com/zhichelong/AzurLaneWallpaper/releases/tag/v1.2.1). Current source is 1.2.2, adding GitHub links in About. No separate1.2.2 portable package is provided yet. See [BUILDING.md](BUILDING.md) to build it.
+1. Extract an audited complete portable package, keep `dependencies/`, and run `AzurLaneWallpaper.exe`. Download the existing [1.2.1 portable package](https://github.com/zhichelong/AzurLaneWallpaper/releases/tag/v1.2.1). Current source is 1.2.2, adding GitHub links in About. No separate 1.2.2 portable package is provided yet. See [BUILDING.md](BUILDING.md) to build it.
 2. Use Wallpaper / Add to scan or import supported, already organized local resources, or refresh the online catalogue and review a download plan.
 3. Adjust the view, playback and layers. Export from Tools / Export and inspect progress under Tasks.
 4. Close the application before upgrading. Retain and move the entire personal `root` directory to the new portable folder. External resource references still require their original files.
@@ -67,7 +82,7 @@ Availability depends on the service maintainers. Public access, download capabil
 - Image sets need supported layout/manifest data. This is not an arbitrary-folder photo viewer, and ordinary video files are excluded from library scanning.
 - Video output is MP4 without an alpha channel; transparent regions use a black matte or the selected background.
 - Closing the application interrupts exports. They may be queued again after restarting; encoding does not resume at an exact saved frame.
-- There is no installer or in-app automatic binary updater. The update action opens the permanent [update page](https://t.me/s/Picture12Ks/267).
+- There is no installer or in-app automatic binary updater. About in 1.2.2 links to the GitHub project and [releases](https://github.com/zhichelong/AzurLaneWallpaper/releases), alongside the permanent [update page](https://t.me/s/Picture12Ks/267).
 
 ## Architecture
 
@@ -87,6 +102,8 @@ Runtime files must be obtained separately under their applicable terms. [BUILDIN
 
 ## FAQ
 
+**Do I need the whole game or a resource archive first?** Not when using the online catalogue. Choose an item and the application downloads the required files from its manifest. You can also import compatible local folders.
+
 **Is Lively required?** Not for browsing, interaction or export. It is required only for desktop media handoff, and its executable path can be configured in Settings.
 
 **Can a source checkout run immediately?** The C# projects compile, but playback and media export require separately supplied dependencies. No third-party SDK binaries or game resources are included.
@@ -94,5 +111,11 @@ Runtime files must be obtained separately under their applicable terms. [BUILDIN
 **Will another server fix every download error?** No. Shared-domain restrictions, unavailable files or unsupported content can affect all sources. Do not mix different textures based on guessed filenames.
 
 **How do I report a problem?** Include the application version, resource type, public skin ID, reproduction steps and error text. Do not attach extracted models, credentials, cookies, personal catalogues or private paths. Read [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+
+## Project and asset information
+
+This is an independent community project, not official Azur Lane software. It does not implement game account login or purchase verification. The repository contains no game models, textures, voices, personal library or third-party runtime binaries. The source publication baseline starts at **1.2.1**; earlier private development history is not included.
+
+A project-wide open-source license has not been selected. Public source visibility does not itself grant unrestricted use, modification or redistribution. Third-party components have their own terms, and distribution of a complete binary package requires a separate review. See [third-party notices](THIRD-PARTY-NOTICES.md).
 
 Maintainer: **TG @Picture12k**. This repository is not an official game resource mirror and grants no rights to game artwork or third-party components.
