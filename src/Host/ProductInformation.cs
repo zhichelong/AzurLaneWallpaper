@@ -5,13 +5,15 @@ namespace AzurLaneWallpaper;
 public sealed class ProductInformation
 {
  public string ProductName{get;set;}="AzurLane Wallpaper";
- public string Version{get;set;}="1.1.3";
+ public string Version{get;set;}="1.2.2";
  public string Author{get;set;}="TG@Picture12k";
  // Permanent update page: keep this URL unchanged in future releases.
  public string UpdateUrl{get;set;}="https://t.me/s/Picture12Ks/267";
+ public string GithubUrl{get;set;}="https://github.com/zhichelong/AzurLaneWallpaper";
+ public string GithubReleasesUrl=>GithubUrl.TrimEnd('/')+"/releases";
  public Dictionary<string,Dictionary<string,string>> About{get;set;}=new();
  public JsonObject DefaultConfiguration{get;set;}=new();
- public static ProductInformation Load(string path){var value=File.Exists(path)?JsonSerializer.Deserialize<ProductInformation>(File.ReadAllText(path),WallpaperLibrary.Json)??new():new();if(!Uri.TryCreate(value.UpdateUrl,UriKind.Absolute,out var uri)||uri.Scheme!="https"||uri.Host!="t.me")throw new InvalidDataException("HardCodedInformation updateUrl must be an HTTPS Telegram URL");return value;}
+ public static ProductInformation Load(string path){var value=File.Exists(path)?JsonSerializer.Deserialize<ProductInformation>(File.ReadAllText(path),WallpaperLibrary.Json)??new():new();if(!Uri.TryCreate(value.UpdateUrl,UriKind.Absolute,out var uri)||uri.Scheme!="https"||uri.Host!="t.me")throw new InvalidDataException("HardCodedInformation updateUrl must be an HTTPS Telegram URL");if(!Uri.TryCreate(value.GithubUrl,UriKind.Absolute,out var github)||github.Scheme!="https"||github.Host!="github.com"||!string.IsNullOrEmpty(github.UserInfo))throw new InvalidDataException("GitHub project URL must be an HTTPS github.com URL");return value;}
 }
 public sealed partial class AppRuntime
 {

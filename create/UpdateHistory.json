@@ -1,6 +1,30 @@
 {
   "entries": [
     {
+      "version": "1.2.2",
+      "date": "2026-12-13",
+      "changes": {
+        "zh-CN": [
+          {
+            "type": "added",
+            "text": "设置/关于新增GitHub项目主页和版本发布入口，保留原Telegram固定更新入口。"
+          }
+        ],
+        "en": [
+          {
+            "type": "added",
+            "text": "Add GitHub project and release links to Settings/About, retaining the permanent Telegram update link."
+          }
+        ],
+        "ja": [
+          {
+            "type": "added",
+            "text": "設定/このアプリについてにGitHubプロジェクト・更新リンクを追加。既存のTelegram更新先は保持。"
+          }
+        ]
+      }
+    },
+    {
       "version": "1.2.1",
       "date": "2026-12-13",
       "changes": {

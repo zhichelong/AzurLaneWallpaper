@@ -999,7 +999,8 @@
 
   function renderAbout(){const p=state.productInformation||{},locale=state.lang==='zh'?'zh-CN':state.lang,a=p.about?.[locale]||p.about?.['zh-CN']||{};return `<section data-i18n-ignore><header class="page-head"><h1>${esc(a.title||'关于')}</h1><p>${esc(a.description||'')}</p></header>${group(p.productName||'AzurLane Wallpaper',[
     row(a.authorLabel||'作者','',`<span class="chip">${esc(p.author||'')}</span>`),row(a.versionLabel||'当前版本','',`<span class="chip">${esc(p.version||host.version)}</span>`),
-    row('Telegram',esc(p.updateUrl||''),`<button id="aboutUpdates" class="primary-button">${esc(a.updates||'获取更新')}</button>`)
+    row('Telegram',esc(p.updateUrl||''),`<button id="aboutUpdates" class="primary-button">${esc(a.updates||'获取更新')}</button>`),
+    row('GitHub',esc(p.githubUrl||''),`<button id="aboutGithub" class="subtle-button">${esc(a.githubProject||'项目主页')}</button><button id="aboutGithubReleases" class="primary-button">${esc(a.githubUpdates||'GitHub 更新')}</button>`)
   ])}</section>`;}
 
   function renderContent() {
@@ -1093,6 +1094,9 @@
 
   function bindPageControls() {
     $('#aboutUpdates')?.addEventListener('click',()=>send('host.openUpdates'));
+    $('#aboutGithub')?.addEventListener('click',()=>send('host.openGithub'));
+    $('#aboutGithubReleases')?.addEventListener('click',()=>send('host.openGithubReleases'));
+
     $('.spine-screenshot')?.addEventListener('toggle',e=>{if(e.target.isConnected)state.spineScreenshotOpen=e.target.open;});
     for(const [id,key]of [['backgroundMode','mode'],['backgroundColor','color'],['backgroundColor2','color2']])$('#'+id)?.addEventListener('change',e=>{const item=currentItem(),value={[key]:e.target.value};if(key==='mode'&&e.target.value.startsWith('wallpaper-')){value.colors=item?.palette?.colors||['#263449','#65758c'];value.image=item?.thumbnailUrl;value.blur=Number($('#sceneBlur')?.value||24);value.brightness=Number($('#sceneBrightness')?.value||.35);if(!item?.hasThumbnail)send('library.thumbnail.request',{ids:[item.id],automatic:true});if(!item?.palette)send('palette.compute',{ids:[item.id],force:false});}send(id==='backgroundMode'&&e.target.value==='palette'?'background.palette':'set.background',value);if(id==='backgroundMode'){state.runtime.settings.background={...settings().background,...value};renderAll(true);}});for(const[id,key]of [['sceneBlur','blur'],['sceneBrightness','brightness']])$('#'+id)?.addEventListener('input',e=>send('set.background',{[key]:Number(e.target.value)}));
     $('#backgroundPalette')?.addEventListener('click',()=>send('background.palette'));

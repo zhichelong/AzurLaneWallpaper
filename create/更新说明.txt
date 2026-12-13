@@ -1,12 +1,8 @@
-AzurLane Wallpaper 1.2.1
+AzurLane Wallpaper V1.2.2
 
-Source publication baseline starts at 1.2.1. Earlier private development history is not included.
-Close the old application, extract a complete new portable package, then retain/move the entire old root directory.
-Keep dependencies with the EXE. External resource references must remain available.
+[新增] 设置/关于新增GitHub项目主页与更新入口，原Telegram入口保留。
+GitHub: https://github.com/zhichelong/AzurLaneWallpaper
+Releases: https://github.com/zhichelong/AzurLaneWallpaper/releases
 
-源码公开准备从 1.2.1 开始，不含此前私人开发历史。
-升级：先关闭旧程序，完整解压新便携包，再保留/迁移整个旧 root 数据目录。
-EXE 与 dependencies 必须一起保留；外部资源目录仍需可访问。
-
-Read the release notes and third-party terms before redistribution.
-https://t.me/s/Picture12Ks/267
+既有1.2.1压缩包保持原样，未重新标记为1.2.2。
+升级时先关闭程序并保留完整root目录。

@@ -1,5 +1,11 @@
 # Changelog / 更新记录
 
+## 1.2.2 — 2026-12-13
+
+- Add GitHub project and releases links under Settings / About.
+- 保留 Telegram 入口，新增 GitHub 项目与更新按钮。
+- Source update; the existing1.2.1 portable package remains unchanged.
+
 ## 1.2.1 — 2026-12-13
 
 First source publication baseline. Earlier private development history is not included.

@@ -1,6 +1,6 @@
 # AzurLane Wallpaper
 
-**Windows 壁纸与资源浏览工具 · 1.2.1**
+**Windows 壁纸与资源浏览工具 · 1.2.2**
 
 [English](README.en.md) · [构建与运行](BUILDING.md) · [更新记录](CHANGELOG.md) · [第三方声明](THIRD-PARTY-NOTICES.md)
 
@@ -40,7 +40,7 @@ Live2D 视频还可选择保留入场动画、应用当前交互状态及贴图�
 
 面向 **Windows x64**。完整便携包采用自包含 .NET 10、固定版 WebView2 和媒体工具；用户不需要 .NET SDK 或 Chrome。需要能够使用 WebGL 的显卡驱动。NVENC 选项需要对应 NVIDIA 编码硬件；软件编码不要求 NVIDIA。具体最低 Windows Build、GPU 型号及显存需求尚未形成完整验证矩阵。
 
-1. 从经过审阅的完整便携包解压，保留 `dependencies/`，运行 `AzurLaneWallpaper.exe`。本仓库目前不附带安装包；公开发行物可在仓库 **Releases** 中提供，尚未发布时请按[构建说明](BUILDING.md)自行准备。
+1. 从经过审阅的完整便携包解压，保留 `dependencies/`，运行 `AzurLaneWallpaper.exe`。下载现有 [1.2.1 便携版](https://github.com/zhichelong/AzurLaneWallpaper/releases/tag/v1.2.1)；当前源码为 1.2.2，新增关于页 GitHub 入口。1.2.2 暂无独立便携包，可按[构建说明](BUILDING.md)准备。
 2. 在“壁纸 / 添加”中扫描或导入已经组织好的本地资源，或刷新在线目录后选择下载。
 3. 调整画面、图层和播放选项；在“工具 / 导出”中保存图片/视频，任务页查看后台进度。
 4. 升级时先关闭程序，将旧的完整 `root` 数据目录保留并迁移至新便携目录；外部资源引用仍要求原文件存在。

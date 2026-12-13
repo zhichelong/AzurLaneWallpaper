@@ -1,6 +1,6 @@
 # AzurLane Wallpaper
 
-**A Windows wallpaper and resource browser · 1.2.1**
+**A Windows wallpaper and resource browser · 1.2.2**
 
 [简体中文](README.md) · [Build and run](BUILDING.md) · [Changelog](CHANGELOG.md) · [Third-party notices](THIRD-PARTY-NOTICES.md)
 
@@ -40,7 +40,7 @@ These are actual application screens using original geometric demo content creat
 
 The current target is **Windows x64**. A complete portable package includes self-contained .NET 10, a fixed WebView2 runtime and media tools; end users do not need the .NET SDK or Chrome. WebGL-capable graphics drivers are required. NVENC options need compatible NVIDIA encoding hardware, while software encoding does not. A complete minimum Windows/GPU/VRAM compatibility matrix has not been established.
 
-1. Extract an audited complete portable package, keep `dependencies/`, and run `AzurLaneWallpaper.exe`. This source repository does not bundle an installer. Approved binary releases may be provided under **Releases**; until then, follow [BUILDING.md](BUILDING.md).
+1. Extract an audited complete portable package, keep `dependencies/`, and run `AzurLaneWallpaper.exe`. Download the existing [1.2.1 portable package](https://github.com/zhichelong/AzurLaneWallpaper/releases/tag/v1.2.1). Current source is 1.2.2, adding GitHub links in About. No separate1.2.2 portable package is provided yet. See [BUILDING.md](BUILDING.md) to build it.
 2. Use Wallpaper / Add to scan or import supported, already organized local resources, or refresh the online catalogue and review a download plan.
 3. Adjust the view, playback and layers. Export from Tools / Export and inspect progress under Tasks.
 4. Close the application before upgrading. Retain and move the entire personal `root` directory to the new portable folder. External resource references still require their original files.

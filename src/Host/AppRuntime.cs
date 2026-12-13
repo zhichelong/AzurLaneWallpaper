@@ -453,6 +453,8 @@ public sealed partial class AppRuntime
             return;
         }
         if(command=="host.openUpdates"){Process.Start(new ProcessStartInfo(Product.UpdateUrl){UseShellExecute=true});return;}
+        if(command=="host.openGithub"){Process.Start(new ProcessStartInfo(Product.GithubUrl){UseShellExecute=true});return;}
+        if(command=="host.openGithubReleases"){Process.Start(new ProcessStartInfo(Product.GithubReleasesUrl){UseShellExecute=true});return;}
         if(command=="host.openExports"){var directory=ResolveExportDirectory(null,true);Directory.CreateDirectory(directory);Process.Start(new ProcessStartInfo(directory){UseShellExecute=true});return;}
         if(command=="audio.importMusic"){
             try{await ImportBackgroundAudioAsync(root.TryGetProperty("value",out var musicPath)?musicPath.GetString():null);}

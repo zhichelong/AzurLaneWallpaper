@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "applicationId": "AzurLaneWallpaper",
   "productName": "AzurLane Wallpaper",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "author": "TG@Picture12k",
   "updateUrl": "https://t.me/s/Picture12Ks/267",
   "supportedLanguages": [
@@ -16,21 +16,27 @@
       "description": "本地壁纸查看、调整与导出工具。",
       "updates": "前往固定更新页面",
       "authorLabel": "作者",
-      "versionLabel": "当前版本"
+      "versionLabel": "当前版本",
+      "githubProject": "项目主页",
+      "githubUpdates": "GitHub 更新"
     },
     "en": {
       "title": "About",
       "description": "A portable tool for viewing, adjusting and exporting local wallpapers.",
       "updates": "Open the permanent update page",
       "authorLabel": "Developer",
-      "versionLabel": "Version"
+      "versionLabel": "Version",
+      "githubProject": "Project homepage",
+      "githubUpdates": "GitHub releases"
     },
     "ja": {
       "title": "このアプリについて",
       "description": "ローカル壁紙の表示・調整・書き出し用ポータブルツール。",
       "updates": "固定の更新ページを開く",
       "authorLabel": "開発者",
-      "versionLabel": "バージョン"
+      "versionLabel": "バージョン",
+      "githubProject": "プロジェクト",
+      "githubUpdates": "GitHub更新"
     }
   },
   "defaultConfiguration": {
@@ -166,5 +172,6 @@
       }
     }
   },
-  "updateUrlPolicy": "permanent"
+  "updateUrlPolicy": "permanent",
+  "githubUrl": "https://github.com/zhichelong/AzurLaneWallpaper"
 }
