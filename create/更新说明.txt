@@ -1,0 +1,12 @@
+AzurLane Wallpaper 1.2.1
+
+Source publication baseline starts at 1.2.1. Earlier private development history is not included.
+Close the old application, extract a complete new portable package, then retain/move the entire old root directory.
+Keep dependencies with the EXE. External resource references must remain available.
+
+源码公开准备从 1.2.1 开始，不含此前私人开发历史。
+升级：先关闭旧程序，完整解压新便携包，再保留/迁移整个旧 root 数据目录。
+EXE 与 dependencies 必须一起保留；外部资源目录仍需可访问。
+
+Read the release notes and third-party terms before redistribution.
+https://t.me/s/Picture12Ks/267

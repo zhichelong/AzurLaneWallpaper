@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>AzurLane Wallpaper</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="stage" aria-label="AzurLane Live2D wallpaper"></canvas>
+  <canvas id="guide" aria-hidden="true"></canvas>
+
+  <div id="loading" class="boot-overlay" role="status" aria-live="polite">
+    <span class="spinner"></span>
+    <span id="loadingText">正在加载角色…</span>
+  </div>
+
+  <div id="error" class="boot-overlay is-error" role="alert" hidden>
+    <div class="error-content">
+      <strong>无法加载角色</strong>
+      <p id="errorText"></p>
+    </div>
+  </div>
+
+  <script src="vendor/pixi.min.js"></script>
+  <script src="vendor/live2dcubismcore.min.js"></script>
+  <script src="vendor/cubism4.min.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

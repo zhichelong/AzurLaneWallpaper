@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <ALWBuildRoot Condition="'$(ALWBuildRoot)' == ''">$(MSBuildThisFileDirectory).build/</ALWBuildRoot>
+    <BaseIntermediateOutputPath>$(ALWBuildRoot)obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(ALWBuildRoot)bin/$(MSBuildProjectName)/</BaseOutputPath>
+  </PropertyGroup>
+</Project>

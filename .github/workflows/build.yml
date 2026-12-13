@@ -1,0 +1,26 @@
+name: Source checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compile host without game resources or vendor runtimes
+        run: dotnet build src/Host/AzurLaneWallpaper.csproj -c Release
+      - name: Compile release utility
+        run: dotnet build create/ReleaseBuilder/ReleaseBuilder.csproj -c Release
+      - name: Naming tests
+        run: dotnet run --project tests/Naming/Naming.csproj -c Release
+      - name: Resource-free frontend tests
+        run: node tests/frontend.mjs

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+  <defs><linearGradient id="a" x2="0" y2="1"><stop stop-color="#353463"/><stop offset="1" stop-color="#b57b91"/></linearGradient></defs>
+  <rect width="1280" height="720" fill="url(#a)"/><circle cx="960" cy="180" r="70" fill="#ffe6b6"/>
+  <path d="M0 580L210 275L390 460L620 220L870 510L1090 345L1280 570V720H0Z" fill="#323e64"/>
+  <path d="M0 650L270 490L460 610L700 435L960 605L1120 500L1280 620V720H0Z" fill="#182d49"/>
+  <text x="54" y="651" font-family="Segoe UI,Arial,sans-serif" font-size="38" fill="#fff4e7">Ridge / 山脊</text>
+  <text x="56" y="687" font-family="Segoe UI,Arial,sans-serif" font-size="18" fill="#b5c1dc">Original geometric demo</text>
+</svg>

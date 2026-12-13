@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+  <defs><linearGradient id="a" x2="1" y2="1"><stop stop-color="#162d41"/><stop offset="1" stop-color="#358c9c"/></linearGradient></defs>
+  <rect width="1280" height="720" fill="url(#a)"/>
+  <g fill="none" stroke-width="36"><path d="M-100 230Q220 30 540 230T1380 230" stroke="#78d2c6"/><path d="M-100 330Q220 130 540 330T1380 330" stroke="#469caf"/><path d="M-100 430Q220 230 540 430T1380 430" stroke="#89a9d5"/></g>
+  <text x="54" y="651" font-family="Segoe UI,Arial,sans-serif" font-size="38" fill="#ecfbfa">Tide / 潮汐</text>
+  <text x="56" y="687" font-family="Segoe UI,Arial,sans-serif" font-size="18" fill="#aed9e1">Original geometric demo</text>
+</svg>

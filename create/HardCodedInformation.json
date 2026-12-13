@@ -1,0 +1,170 @@
+{
+  "schemaVersion": 1,
+  "applicationId": "AzurLaneWallpaper",
+  "productName": "AzurLane Wallpaper",
+  "version": "1.2.1",
+  "author": "TG@Picture12k",
+  "updateUrl": "https://t.me/s/Picture12Ks/267",
+  "supportedLanguages": [
+    "zh-CN",
+    "en",
+    "ja"
+  ],
+  "about": {
+    "zh-CN": {
+      "title": "关于",
+      "description": "本地壁纸查看、调整与导出工具。",
+      "updates": "前往固定更新页面",
+      "authorLabel": "作者",
+      "versionLabel": "当前版本"
+    },
+    "en": {
+      "title": "About",
+      "description": "A portable tool for viewing, adjusting and exporting local wallpapers.",
+      "updates": "Open the permanent update page",
+      "authorLabel": "Developer",
+      "versionLabel": "Version"
+    },
+    "ja": {
+      "title": "このアプリについて",
+      "description": "ローカル壁紙の表示・調整・書き出し用ポータブルツール。",
+      "updates": "固定の更新ページを開く",
+      "authorLabel": "開発者",
+      "versionLabel": "バージョン"
+    }
+  },
+  "defaultConfiguration": {
+    "previewSource": "network",
+    "librarySort": "name",
+    "sortDirection": "asc",
+    "pageSize": 24,
+    "cardWidth": 220,
+    "videoQuality": 20,
+    "videoRateMode": "quality",
+    "videoPreset": "quality",
+    "videoCodec": "libx264",
+    "videoResolution": "1920",
+    "videoFps": 30,
+    "spineBoundsMode": "content",
+    "imageDirectory": "",
+    "videoDirectory": "",
+    "pictureExpression": "source",
+    "pictureFormat": "png",
+    "pictureQuality": 90,
+    "pictureCompression": 6,
+    "pictureLossless": true,
+    "imageResolution": "native",
+    "videoBitrateMbps": 20,
+    "videoAudio": true,
+    "videoLayerEffects": true,
+    "tabOrders": {},
+    "views": {
+      "live2d": {
+        "fit": "game",
+        "scale": 1,
+        "fps": 60,
+        "subtitles": false,
+        "subtitleLanguage": "CN",
+        "subtitleSize": 22,
+        "subtitleFont": "Microsoft YaHei UI",
+        "mouseFollow": true,
+        "click": true,
+        "idleChatter": true,
+        "voiceEnabled": true,
+        "voiceVolume": 0.5,
+        "wheelZoom": false,
+        "dragPan": false,
+        "guide": false,
+        "magnificationInterpolation": true,
+        "background": {
+          "mode": "solid",
+          "color": "#263449",
+          "color2": "#65758c",
+          "blur": 24,
+          "brightness": 0.35
+        }
+      },
+      "spine": {
+        "fit": "contain",
+        "scale": 1,
+        "fps": 60,
+        "subtitles": false,
+        "subtitleLanguage": "CN",
+        "subtitleSize": 22,
+        "subtitleFont": "Microsoft YaHei UI",
+        "mouseFollow": true,
+        "click": true,
+        "idleChatter": true,
+        "voiceEnabled": true,
+        "voiceVolume": 0.5,
+        "wheelZoom": false,
+        "dragPan": false,
+        "magnificationInterpolation": true,
+        "background": {
+          "mode": "solid",
+          "color": "#263449",
+          "color2": "#65758c",
+          "blur": 24,
+          "brightness": 0.35
+        }
+      },
+      "picture": {
+        "fit": "contain",
+        "scale": 1,
+        "fps": 30,
+        "subtitles": false,
+        "subtitleLanguage": "CN",
+        "subtitleSize": 22,
+        "subtitleFont": "Microsoft YaHei UI",
+        "mouseFollow": true,
+        "click": true,
+        "idleChatter": true,
+        "voiceEnabled": true,
+        "voiceVolume": 0.5,
+        "wheelZoom": false,
+        "dragPan": false,
+        "magnificationInterpolation": true,
+        "background": {
+          "mode": "solid",
+          "color": "#263449",
+          "color2": "#65758c",
+          "blur": 24,
+          "brightness": 0.35
+        }
+      }
+    },
+    "audioStorageFormat": "ogg",
+    "videoCurrentState": true,
+    "taskNotifications": true,
+    "taskNotificationMode": "active",
+    "videoKeepEntrance": true,
+    "uiFontPercent": 100,
+    "downloads": {
+      "server": "JP",
+      "autoFallback": true,
+      "preferOriginalServer": false,
+      "includeCn": false,
+      "voiceServer": "auto",
+      "voiceVariant": 1,
+      "contents": {
+        "live2d": {
+          "voice": true,
+          "languages": [
+            "CN",
+            "JP",
+            "EN"
+          ]
+        },
+        "spine": {
+          "voice": false,
+          "languages": []
+        },
+        "picture": {
+          "voice": false,
+          "languages": []
+        }
+      }
+    }
+  },
+  "updateUrlPolicy": "permanent"
+}

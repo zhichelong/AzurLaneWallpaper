@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AzurLane Wallpaper — 设置</title>
+  <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="nav-pane">
+      <button id="navToggle" class="icon-button nav-toggle" type="button" aria-label="收起导航栏" aria-expanded="true" title="收起导航栏">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      </button>
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M4 15.5c2.8 0 3.4-7 6.2-7s3.4 7 6.2 7 3.6-2.5 3.6-2.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+            <path d="M6.5 19h11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity=".45"/>
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <strong>AzurLane Wallpaper</strong>
+          <span id="resourceKindLabel">Live2D 壁纸</span>
+        </div>
+      </div>
+
+      <nav id="mainNav" class="nav-list" aria-label="设置分类"></nav>
+
+      <div class="nav-footer">
+        <div class="runtime-line">
+          <span id="runtimeDot" class="status-dot"></span>
+          <span id="runtimeBadge">正在连接 Live2D…</span>
+        </div>
+        <div class="version-line"><span id="versionText">V0.2.3</span><span class="debug-chip" hidden>DEBUG</span></div>
+      </div>
+    </aside>
+
+    <main class="content-pane">
+      <header class="titlebar">
+        <div id="crumb" class="crumb">壁纸 / 已拥有</div>
+        <div class="titlebar-actions">
+          <button id="btnRefresh" class="icon-button" type="button" title="刷新状态" aria-label="刷新状态">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <button id="btnOpenLive2D" class="subtle-button" type="button">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect x="3.5" y="4.5" width="17" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M9 20h6M12 16.5V20" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+            显示角色窗口
+          </button>
+        </div>
+      </header>
+
+      <nav id="subNav" class="tab-bar" aria-label="页面"></nav>
+
+      <div id="scrollArea" class="scroll-area">
+        <section id="content" class="content"></section>
+      </div>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="settings-i18n.js"></script>
+  <script src="js/palette-similarity.js"></script>
+  <script src="js/wallpaper-policy.js"></script>
+  <script src="settings-wallpaper-tools.js"></script>
+  <script src="settings-library-ui.js"></script>
+  <script src="settings-favorites.js"></script>
+  <script src="settings-layers.js"></script>
+  <script src="settings-groups.js"></script>
+  <script src="settings-picture.js"></script>
+  <script src="settings-spine.js"></script>
+  <script src="js/library-index.js"></script>
+  <script src="js/online-library.js"></script>
+  <script src="settings-preferences.js"></script>
+  <script src="settings-export-sections.js"></script>
+  <script src="settings-external.js"></script>
+  <script src="settings-tasks.js"></script>
+  <script src="settings-assistance.js"></script>
+  <script src="js/loop-period-values.js"></script>
+  <script src="settings-export-background.js"></script>
+  <script src="settings-export-dialog.js"></script>
+  <script src="settings-context-defaults.js"></script>
+  <script src="settings-picking.js"></script>
+  <script src="settings-analysis.js"></script>
+  <script src="settings-audio-tools.js"></script>
+  <script src="js/palette-background.js"></script>
+  <script src="settings-personalization.js"></script>
+  <script src="settings-naming.js"></script>
+  <script src="settings.js"></script>
+</body>
+</html>

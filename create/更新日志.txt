@@ -1,0 +1,9 @@
+AzurLane Wallpaper 1.2.1 — 2026-12-13
+
+[Added] Source publication baseline: image sets, Spine and interactive Live2D resource browsing and exports.
+[Improved] Portable data, background tasks, collapsible settings/export controls and source fallback.
+
+[新增] 源码公开准备基线：图片集、Spine 与交互 Live2D 的统一资源浏览和导出。
+[优化] 便携数据、后台任务、折叠设置/导出分类与下载来源回退。
+
+Full public notes: CHANGELOG.md

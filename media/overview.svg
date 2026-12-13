@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="520" viewBox="0 0 1400 520" role="img" aria-labelledby="title desc">
+  <title id="title">AzurLane Wallpaper</title>
+  <desc id="desc">Original geometric illustration of an image, an animated scene and interactive controls.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#101b30"/><stop offset="1" stop-color="#273950"/></linearGradient>
+    <linearGradient id="art" x2=".8" y2="1"><stop stop-color="#668ed2"/><stop offset="1" stop-color="#5bd2c3"/></linearGradient>
+  </defs>
+  <rect width="1400" height="520" rx="24" fill="url(#bg)"/>
+  <circle cx="1220" cy="70" r="260" fill="#71dfdd" opacity=".045"/>
+  <text x="70" y="112" fill="#f2f6fc" font-family="Segoe UI,Arial,sans-serif" font-size="52" font-weight="650">AzurLane Wallpaper</text>
+  <text x="73" y="157" fill="#a8bbd5" font-family="Segoe UI,Arial,sans-serif" font-size="22">Browse. Interact. Adjust. Export.</text>
+  <rect x="1110" y="65" width="210" height="45" rx="22" fill="#34495e"/>
+  <text x="1150" y="95" fill="#a5f0e4" font-family="Segoe UI,Arial,sans-serif" font-size="22">Windows · 1.2.1</text>
+  <g transform="translate(70 207)">
+    <rect width="390" height="240" rx="16" fill="#19283b" stroke="#45627a"/>
+    <rect x="25" y="26" width="148" height="140" rx="11" fill="url(#art)"/>
+    <circle cx="138" cy="61" r="17" fill="#ffe2a5"/>
+    <path d="M25 148L83 81L124 135L155 102L173 148V166H25Z" fill="#1d4059"/>
+    <rect x="196" y="40" width="140" height="9" rx="4" fill="#aec3dc"/>
+    <rect x="196" y="68" width="110" height="7" rx="3" fill="#57708b"/>
+    <rect x="196" y="111" width="72" height="28" rx="8" fill="#3a6274"/>
+    <text x="25" y="211" fill="#e4eef9" font-family="Segoe UI,Arial,sans-serif" font-size="22">Image sets</text>
+  </g>
+  <g transform="translate(505 207)">
+    <rect width="390" height="240" rx="16" fill="#19283b" stroke="#45627a"/>
+    <path d="M49 139Q116 22 192 118T340 60" stroke="#77decd" stroke-width="3" stroke-dasharray="7 9" fill="none"/>
+    <path d="M85 125L151 56L212 104L275 50L315 141Z" fill="url(#art)" opacity=".7"/>
+    <g fill="#e3f9f4"><circle cx="85" cy="125" r="7"/><circle cx="151" cy="56" r="7"/><circle cx="212" cy="104" r="7"/><circle cx="275" cy="50" r="7"/></g>
+    <text x="25" y="211" fill="#e4eef9" font-family="Segoe UI,Arial,sans-serif" font-size="22">Spine animation</text>
+  </g>
+  <g transform="translate(940 207)">
+    <rect width="390" height="240" rx="16" fill="#19283b" stroke="#45627a"/>
+    <g stroke="#586f8c" stroke-width="3"><path d="M53 52H325M53 96H325M53 140H325"/></g>
+    <g fill="#77decd"><circle cx="110" cy="52" r="11"/><circle cx="251" cy="96" r="11"/><circle cx="174" cy="140" r="11"/></g>
+    <text x="25" y="211" fill="#e4eef9" font-family="Segoe UI,Arial,sans-serif" font-size="22">Live2D interaction</text>
+  </g>
+  <text x="74" y="488" fill="#718ba7" font-family="Segoe UI,Arial,sans-serif" font-size="15">Original illustration · No game assets included</text>
+</svg>

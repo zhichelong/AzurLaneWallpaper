@@ -1,0 +1,277 @@
+using System;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Media;
+using System.IO;
+using System.Text.Json.Nodes;
+using System.Threading.Tasks;
+using System.Windows.Interop;
+using System.Runtime.InteropServices;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.Wpf;
+
+namespace AzurLaneWallpaper;
+
+/// <summary>
+/// The Live2D display window. It owns only the renderer surface and its host
+/// bridge; the Settings window is a separate top-level window managed by
+/// AppRuntime.
+/// </summary>
+public sealed class Live2DWindow : Window
+{
+    private readonly AppRuntime _runtime;
+    private WebView2? _webView;
+    private string? _hostScript;
+    private string _baseHostJson="{}";
+    private string? _resourceHost;
+    private string? _cvHost;
+    private string? _supplementHost;
+    private string? _audioReloadHost;
+    private string? _currentAudioUrl;
+    public Task ReloadAudioAsync(LibraryItem item)
+    {
+        var core=_webView?.CoreWebView2;if(core is null)return Task.CompletedTask;
+        var manifest=WallpaperLibrary.AudioManifestPath(item);if(!File.Exists(manifest))return Task.CompletedTask;
+        var dataRoot=Path.GetFullPath(_runtime.Paths.DataDirectory)+Path.DirectorySeparatorChar;
+        string IndexUrl(string file)=>"https://index.local/"+string.Join('/',Path.GetRelativePath(_runtime.Paths.DataDirectory,file).Split(Path.DirectorySeparatorChar).Select(Uri.EscapeDataString));
+        var audioUrl=Path.GetFullPath(manifest).StartsWith(dataRoot,StringComparison.OrdinalIgnoreCase)?IndexUrl(manifest):_currentAudioUrl;
+        if(audioUrl is null)return Task.CompletedTask;
+        string? dialogueUrl=null;
+        if(item.SupplementDirectory is not null&&File.Exists(Path.Combine(item.SupplementDirectory,"dialogue.json"))){
+            dialogueUrl=IndexUrl(Path.Combine(item.SupplementDirectory,"dialogue.json"))+"?v="+DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        }
+        PostMessage(new{type="runtime.command",command="audio.reload",value=new{audioUrl=audioUrl.Split('?')[0]+"?v="+DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),dialogueUrl}});return Task.CompletedTask;
+    }
+    public void Reveal(){if(!IsVisible)Show();if(WindowState==System.Windows.WindowState.Minimized)WindowState=System.Windows.WindowState.Normal;Activate();var was=Topmost;Topmost=true;Topmost=was;Focus();}
+    public async Task NavigateItemAsync(LibraryItem? item,bool preview=false)
+    {
+        var core=_webView!.CoreWebView2;
+        try { await core.ExecuteScriptAsync("window.__ALW__?.dispose?.()"); } catch { }
+        if(_resourceHost is not null)core.ClearVirtualHostNameToFolderMapping(_resourceHost);
+        if(_cvHost is not null)core.ClearVirtualHostNameToFolderMapping(_cvHost);
+        if(_supplementHost is not null){core.ClearVirtualHostNameToFolderMapping(_supplementHost);_supplementHost=null;}
+        if(_audioReloadHost is not null){core.ClearVirtualHostNameToFolderMapping(_audioReloadHost);_audioReloadHost=null;}
+        var info=JsonNode.Parse(_baseHostJson)!.AsObject();
+        if(preview){info["test"]=true;info["preview"]=true;}
+        if(item is not null)
+        {
+            _resourceHost=item.Id+".resource.local";
+            _cvHost=item.Id+".cv.local";
+            var resourceUrl=$"https://{_resourceHost}/";
+            core.SetVirtualHostNameToFolderMapping(_resourceHost,item.ResourceDirectory,CoreWebView2HostResourceAccessKind.Allow);
+            var audioUrl=resourceUrl+"audio.json";
+            if(item.CvDirectory is not null)
+            {
+                core.SetVirtualHostNameToFolderMapping(_cvHost,item.CvDirectory,CoreWebView2HostResourceAccessKind.Allow);
+                if(File.Exists(Path.Combine(item.CvDirectory,"audio","audio.json")))audioUrl=$"https://{_cvHost}/audio/audio.json";
+                else if(!File.Exists(Path.Combine(item.ResourceDirectory,"audio.json")) && File.Exists(Path.Combine(item.CvDirectory,"audio.json")))audioUrl=$"https://{_cvHost}/audio.json";
+            }
+            string? dialogueUrl=null;
+            if(item.SupplementDirectory is not null&&Directory.Exists(item.SupplementDirectory)){
+                var supplementHost=_supplementHost=item.Id+".supplement.local";
+                core.SetVirtualHostNameToFolderMapping(supplementHost,item.SupplementDirectory,CoreWebView2HostResourceAccessKind.Allow);
+                dialogueUrl=$"https://{supplementHost}/dialogue.json";
+                if(File.Exists(Path.Combine(item.SupplementDirectory,"audio.json")))audioUrl=$"https://{supplementHost}/audio.json";
+            }
+            _currentAudioUrl=audioUrl;info["wallpaperId"]=item.Name;
+            info["animationIds"]=JsonSerializer.SerializeToNode(item.AnimationIds);
+            info["resource"]=JsonSerializer.SerializeToNode(new { customFonts=_runtime.FontFaces(),id=item.Id,name=item.Name,type=item.Kind,rootUrl=resourceUrl,modelFile=Path.GetRelativePath(item.ResourceDirectory,item.EntryFile).Replace('\\','/'),audioUrl,dialogueUrl,variants=item.Variants,defaultVariant=item.DefaultVariant,framingCache=_runtime.FramingCache(item),preferences=_runtime.EffectivePreferences(item),defaultPreferences=_runtime.DefaultPreferences(item.Kind),hasThumbnail=item.HasThumbnail },WallpaperLibrary.Json);
+        }
+        if(_hostScript is not null)core.RemoveScriptToExecuteOnDocumentCreated(_hostScript);
+        _hostScript=await core.AddScriptToExecuteOnDocumentCreatedAsync("window.__HOST__ = "+info.ToJsonString()+";");
+        core.Navigate(item is null?"https://azurlane.local/empty.html":item?.Kind=="picture"?"https://azurlane.local/picture.html":item?.Kind is "spine" or "video"?"https://azurlane.local/dynamic.html":"https://azurlane.local/index.html");
+    }
+    public Live2DWindow(AppRuntime runtime)
+    {
+        _runtime = runtime;
+        var options = runtime.Options;
+
+        Title = "AzurLane Wallpaper";
+        Background = new SolidColorBrush(Color.FromRgb(5, 8, 14));
+        Width = options.InitialWidth;
+        Height = options.InitialHeight;
+        MinWidth = 320;
+        MinHeight = 240;
+
+        if (options.Mode == HostMode.Lively)
+        {
+            WindowStyle = WindowStyle.None;
+            ResizeMode = ResizeMode.CanResize;
+            ShowInTaskbar = false;
+            Topmost = false;
+            WindowState = WindowState.Normal;
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Left = 0;
+            Top = 0;
+        }
+        else
+        {
+            WindowStyle = WindowStyle.SingleBorderWindow;
+            ResizeMode = ResizeMode.CanResize;
+            ShowInTaskbar = true;
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        }
+
+        Loaded += OnLoaded;
+        _runtime.AttachLive2D(this);
+    }
+
+    public void PostMessage(object payload)
+    {
+        try
+        {
+            _webView?.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(payload,WallpaperLibrary.Json));
+        }
+        catch
+        {
+            // The browser may be closing; the runtime remains valid.
+        }
+    }
+    public async Task<JsonElement?> ExportStateAsync(string? expectedId=null)
+    {
+        if(_webView?.CoreWebView2 is null)return null;
+        var json=await _webView.CoreWebView2.ExecuteScriptAsync("("+(expectedId is null?"true":"window.__HOST__?.resource?.id==="+JsonSerializer.Serialize(expectedId))+")?(window.__ALW__?.snapshotExportState?.()||null):null");
+        return JsonSerializer.Deserialize<JsonElement>(json);
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        if (_runtime.Options.Mode != HostMode.Lively) WindowAppearance.ApplyDarkTitleBar(this);
+        else HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(DesktopInput);
+    }
+    private IntPtr DesktopInput(IntPtr hwnd,int message,IntPtr wparam,IntPtr lparam,ref bool handled)
+    {
+        if(message==0x205 || message==0x100 && wparam.ToInt64()==0x79) { _runtime.OpenSettings();handled=true;return IntPtr.Zero; }
+        if(message is not (0x200 or 0x201 or 0x202 or 0x207 or 0x208 or 0x20a or 0x20e))return IntPtr.Zero;
+        if(_webView?.CoreWebView2 is not {} core)return IntPtr.Zero;
+        var x=(short)(lparam.ToInt64()&0xffff);var y=(short)((lparam.ToInt64()>>16)&0xffff);
+        var transform=PresentationSource.FromVisual(this)?.CompositionTarget?.TransformFromDevice??Matrix.Identity;
+        var wheel=message is 0x20a or 0x20e;var point=wheel?PointFromScreen(new Point(x,y)):new Point(x*transform.M11,y*transform.M22);
+        var middle=message is 0x207 or 0x208;var flags=wparam.ToInt64();
+        var input=new Dictionary<string,object>{["type"]=wheel?"mouseWheel":message is 0x201 or 0x207?"mousePressed":message is 0x202 or 0x208?"mouseReleased":"mouseMoved",["x"]=point.X,["y"]=point.Y,["button"]=middle?"middle":message is 0x201 or 0x202?"left":"none",["buttons"]=((flags&1)!=0?1:0)|((flags&16)!=0?4:0),["clickCount"]=wheel||message==0x200?0:1};
+        if(wheel){var delta=(short)((flags>>16)&0xffff);input["deltaX"]=message==0x20e?delta:0;input["deltaY"]=message==0x20a?-delta:0;}
+        var json=JsonSerializer.Serialize(input);
+        _=core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",json).ContinueWith(_=>{},TaskScheduler.Default);
+        handled=true;return IntPtr.Zero;
+    }
+
+    private async void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (!_runtime.Paths.HasFrontend)
+            {
+                MessageBox.Show(
+                    this,
+                    "Frontend not found.\n\nExpected:\n" + _runtime.Paths.FrontendDirectory,
+                    "AzurLane Wallpaper",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+                Close();
+                return;
+            }
+
+            var probe = await _runtime.GetProbeAsync();
+            var item = await _runtime.InitializeLibraryAsync();
+            var environment = await _runtime.GetEnvironmentAsync();
+
+            var webView = new WebView2
+            {
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch,
+                DefaultBackgroundColor = System.Drawing.Color.FromArgb(255, 5, 8, 14)
+            };
+            Content = webView;
+            _webView = webView;
+            await webView.EnsureCoreWebView2Async(environment);
+
+            var core = webView.CoreWebView2;
+            core.Settings.AreDefaultContextMenusEnabled = _runtime.Options.Debug;
+            core.Settings.AreDevToolsEnabled = _runtime.Options.Debug;
+            core.Settings.IsStatusBarEnabled = false;
+            core.Settings.AreBrowserAcceleratorKeysEnabled = _runtime.Options.Debug;
+            core.SetVirtualHostNameToFolderMapping(
+                "azurlane.local",
+                _runtime.Paths.FrontendDirectory,
+                CoreWebView2HostResourceAccessKind.Allow);
+            core.WebMessageReceived += (_, args) =>
+                _runtime.HandleMessage("live2d", args.WebMessageAsJson);
+            core.SetVirtualHostNameToFolderMapping("index.local",_runtime.Paths.DataDirectory,CoreWebView2HostResourceAccessKind.Allow);
+
+            var hostInfo = new
+            {
+                surface = "live2d",
+                mode = _runtime.Options.Mode == HostMode.Lively ? "lively" : "standalone",
+                wallpaperId = _runtime.Options.WallpaperId,
+                version = _runtime.Product.Version,
+                language = _runtime.InterfaceLanguage,
+                cacheDirectory = _runtime.Paths.CacheDirectory,
+                frontendDirectory = _runtime.Paths.FrontendDirectory,
+                assetsDirectory = _runtime.Paths.AssetsDirectory,
+                wallpapersDirectory = _runtime.Paths.WallpapersDirectory,
+                settingsUrl = "https://azurlane.local/settings.html",
+                debug = _runtime.Options.Debug,
+                cdp = _runtime.Options.Cdp,
+                test = _runtime.Options.TestMode,
+                settingsObserved = _runtime.Settings is not null || _runtime.ShouldOpenSettings,
+                ffmpeg = new
+                {
+                    path = probe.FfmpegPath,
+                    exists = probe.FfmpegExists,
+                    ok = probe.FfmpegOk,
+                    version = probe.FfmpegVersion
+                },
+                ffprobe = new
+                {
+                    path = probe.FfprobePath,
+                    exists = probe.FfprobeExists,
+                    ok = probe.FfprobeOk,
+                    version = probe.FfprobeVersion
+                }
+            };
+            _baseHostJson=JsonSerializer.Serialize(hostInfo);
+
+            core.NavigationCompleted += (_, args) =>
+            {
+                if (args.IsSuccess) return;
+                Dispatcher.Invoke(() =>
+                {
+                    MessageBox.Show(
+                        this,
+                        "WebView2 navigation failed: " + args.WebErrorStatus,
+                        "AzurLane Wallpaper",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error);
+                });
+            };
+
+            await NavigateItemAsync(item);
+            if (_runtime.Options.Debug) core.OpenDevToolsWindow();
+
+            if (_runtime.ShouldOpenSettings)
+            {
+                _ = Dispatcher.BeginInvoke(new Action(() => _runtime.OpenSettings()));
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                this,
+                "Host initialization failed.\n\n" + ex.Message,
+                "AzurLane Wallpaper",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            Close();
+        }
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _runtime.FlushUsage();
+        try { _webView?.Dispose(); } catch { }
+        _webView = null;
+        _runtime.DetachLive2D(this);
+        base.OnClosed(e);
+    }
+}
