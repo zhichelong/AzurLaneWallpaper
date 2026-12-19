@@ -13,6 +13,7 @@ public sealed class BackgroundJob
  public string? ItemId{get;set;}
  public string Status{get;set;}="queued";
  public string Progress{get;set;}="等待开始";
+ public double? Fraction{get;set;}
  public string? Error{get;set;}
  public string? Output{get;set;}
  public List<string> Files{get;set;}=[];
@@ -43,8 +44,8 @@ public sealed partial class AppRuntime
   var ended=Jobs.Where(j=>!j.IsActive).OrderByDescending(j=>j.CreatedAt).Skip(Performance.TaskHistoryLimit).ToArray();foreach(var job in ended)Jobs.Remove(job);
   OnlineService.Write(Path.Combine(Paths.DataDirectory,"tasks","history.json"),Jobs);
  }
- private object JobSummary(BackgroundJob j)=>new{j.Id,j.Kind,j.Title,j.ItemId,j.Status,j.Progress,j.Error,j.Output,j.CreatedAt,j.StartedAt,j.FinishedAt,fileCount=j.Files.Count,cancellable=(j.Kind is "video" or "image")&&j.Item is not null||j.Kind is "audio" or "analysis" or "palette"||j==_thumbnailRecord||j==_networkPreviewRecord,retryable=(j.Kind is "video" or "image")&&j.Item is not null};
- private IEnumerable<object> TaskSummaries()=>Jobs.Select(JobSummary).Concat(Online.Jobs.Select(j=>(object)new{id="download:"+j.Id,kind="download",title=j.Title,itemId=j.LibraryId,status=j.Status,progress=$"{j.CompletedFiles}/{j.Plan.Files.Count} · {j.DownloadedBytes/1048576d:F1} MiB",error=j.Error,output=j.Status=="completed"?j.Plan.Destination:null,createdAt=j.CreatedAt,startedAt=(DateTimeOffset?)null,finishedAt=(DateTimeOffset?)null,fileCount=j.CompletedFiles}));
+ private object JobSummary(BackgroundJob j)=>new{j.Id,j.Kind,j.Title,j.ItemId,j.Status,j.Progress,j.Fraction,j.Error,j.Output,j.CreatedAt,j.StartedAt,j.FinishedAt,fileCount=j.Files.Count,cancellable=(j.Kind is "video" or "image")&&j.Item is not null||j.Kind is "audio" or "analysis" or "palette" or "super-resolution"||j==_thumbnailRecord||j==_networkPreviewRecord,retryable=(j.Kind is "video" or "image")&&j.Item is not null};
+ private IEnumerable<object> TaskSummaries()=>Jobs.Select(JobSummary).Concat(Online.Jobs.Select(j=>(object)new{id="download:"+j.Id,kind="download",title=j.Title,itemId=j.LibraryId,status=j.Status,progress=$"{j.CompletedFiles}/{j.TotalFiles} · {j.DownloadedBytes/1048576d:F1} MiB",error=j.Error,output=j.Status=="completed"?j.Plan.Destination:null,createdAt=j.CreatedAt,startedAt=(DateTimeOffset?)null,finishedAt=(DateTimeOffset?)null,fileCount=j.CompletedFiles}));
  private void SendTasks(bool force=false){var now=Environment.TickCount64;var lifecycle=string.Join('|',Jobs.Select(j=>j.Id+":"+j.Status).Concat(Online.Jobs.Select(j=>"download:"+j.Id+":"+j.Status)));if(!force&&lifecycle==_lastTaskLifecycle&&now-_lastTaskPush<300)return;_lastTaskLifecycle=lifecycle;_lastTaskPush=now;Settings?.PostMessage(new{type="tasks.state",items=TaskSummaries(),performance=Performance});}
  private BackgroundJob BeginRecordedTask(string kind,string title,JsonObject? parameters=null){var j=new BackgroundJob{Kind=kind,Title=title,Status="running",StartedAt=DateTimeOffset.Now,Parameters=parameters??new()};Jobs.Add(j);PersistTasks();SendTasks(true);return j;}
  private void ReportTask(BackgroundJob job,string text){job.Progress=text;SendTasks();}
@@ -60,6 +61,10 @@ public sealed partial class AppRuntime
   if(video?source.Kind is not ("live2d" or "spine"):source.Kind is not ("picture" or "spine" or "live2d"))throw new InvalidDataException("当前对象不支持此导出类型");
   if(video&&source.Kind=="live2d")parameters["applyCurrentState"]??=Defaults.VideoCurrentState;
   var item=JsonSerializer.Deserialize<LibraryItem>(JsonSerializer.Serialize(source,WallpaperLibrary.Json),WallpaperLibrary.Json)!;
+  if((bool?)parameters["outputUpscale"]==true){if(video)throw new InvalidDataException("成图放大仅适用于图片导出");if((bool?)parameters["superResolution"]==true)throw new InvalidDataException("请选择贴图超分或成图放大中的一种方式");var o=SuperResolutionEngine.Copy(SrEngine.Options);SrEngine.Validate(o);parameters["srOptions"]=JsonSerializer.SerializeToNode(o,WallpaperLibrary.Json);item.SrVersionId=null;}
+  if((bool?)parameters["superResolution"]==true){SrEngine.Validate(SrEngine.Options);parameters["srOptions"]=JsonSerializer.SerializeToNode(SuperResolutionEngine.Copy(SrEngine.Options),WallpaperLibrary.Json);parameters["srRegenerate"]=!string.IsNullOrEmpty(item.SrVersionId);}
+  if(item.SrVersionId is{} srVersion)parameters["srVersion"]=srVersion;
+  using var srReservation=ReserveSrVersion(item.SrVersionId);
   item.Preferences=JsonSerializer.SerializeToElement(EffectivePreferences(item),WallpaperLibrary.Json);
   var background=parameters["background"]?.Deserialize<ExportBackgroundOptions>(WallpaperLibrary.Json)??new();background.Validate();if(background.Colors.Length==0&&Library.CachedPalette(id)?["colors"]is JsonArray colors)background.Colors=colors.Select(c=>c!.ToString()).ToArray();parameters["background"]=JsonSerializer.SerializeToNode(background,WallpaperLibrary.Json);
   // Capture only the matching foreground object. Other objects use their saved preferences.
@@ -87,6 +92,7 @@ public sealed partial class AppRuntime
   try{
    if(job.Item is null)throw new InvalidDataException("任务没有对象快照");
    if(!File.Exists(job.Item.EntryFile))throw new FileNotFoundException("任务资源已移动或删除");
+   await PrepareSrExport(job);
    var lively=(string?)job.Parameters["target"]=="lively";
    if(!lively||job.Output is null||!File.Exists(job.Output)){if(job.Kind=="video")await ExportVideoAsync(job);else await ExportPictureAsync(job);}
    if(lively)await SendExportToLively(job);
@@ -103,7 +109,7 @@ public sealed partial class AppRuntime
   }
  }
  private void CancelExportKind(string kind){foreach(var j in Jobs.Where(j=>j.Kind==kind&&j.IsActive).ToArray())CancelJob(j);}
- private void CancelJob(BackgroundJob job){if(job.Status=="queued"){job.Progress="已取消";FinishRecordedTask(job,"cancelled");}else job.Cancellation?.Cancel();SendTasks(true);}
+ private void CancelJob(BackgroundJob job){if(job.Kind=="super-resolution"){job.Cancellation?.Cancel();return;}if(job.Status=="queued"){job.Progress="已取消";FinishRecordedTask(job,"cancelled");}else job.Cancellation?.Cancel();SendTasks(true);}
  private void StopTaskQueue(){_tasksStopping=true;foreach(var job in Jobs.Where(j=>j.IsActive)){job.Cancellation?.Cancel();job.Status="interrupted";job.Progress="退出时中断，可重新加入队列";job.FinishedAt=DateTimeOffset.Now;}PersistTasks();}
  private readonly HashSet<string> _exportReservations=new(StringComparer.OrdinalIgnoreCase);
  private string ReserveExport(string directory,string stem,string extension,bool folder=false){for(var i=0;;i++){var path=UniqueExport(directory,stem+(i==0?"":"_"+i),extension,folder);if(_exportReservations.Add(Path.GetFullPath(path)))return path;}}

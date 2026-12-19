@@ -16,10 +16,34 @@ public sealed class ResourceMetadataStore
     private readonly Dictionary<string,JsonElement> _joined=new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string,(long Time,long Length,JsonElement Data)> _downloaded=new(StringComparer.OrdinalIgnoreCase);
     private static readonly string[] ProductFields=["identityStatus","matchMethod","resourceName","displayName","skinId","groupId","shipNames","skinNames","availableServers","tags","logicalKey","variant","sourceClient","releaseDates","voice","issues","candidateSkinIds"];
-    private void ReadWiki(){var path=Path.Combine(Path.GetDirectoryName(_path)!,"skin-wiki.json");var file=new FileInfo(path);var stamp=file.Exists?file.LastWriteTimeUtc.Ticks:0;if(stamp==_wikiStamp)return;try{_wiki=file.Exists?JsonNode.Parse(File.ReadAllText(path))?["skins"]?.Deserialize<Dictionary<string,JsonElement>>()??new():new();_wikiStamp=stamp;_joined.Clear();}catch(Exception e)when(e is IOException or JsonException){}}
-    private JsonElement WithWiki(string key,JsonElement metadata){
+    private Dictionary<string,JsonElement> _wikiCharacters = new();
+    private void ReadWiki()
+    {
+        var path=Path.Combine(Path.GetDirectoryName(_path)!,"skin-wiki.json");
+        var file=new FileInfo(path);
+        var stamp=file.Exists?file.LastWriteTimeUtc.Ticks ^ file.Length:0;
+        if(stamp==_wikiStamp)return;
+        try
+        {
+            var document=file.Exists?JsonNode.Parse(File.ReadAllText(path)):null;
+            _wiki=document?["skins"]?.Deserialize<Dictionary<string,JsonElement>>()??new();
+            _wikiCharacters=document?["characters"]?.Deserialize<Dictionary<string,JsonElement>>()??new();
+            _wikiStamp=stamp;_joined.Clear();
+        }
+        catch(Exception error) when(error is IOException or JsonException){}
+    }
+    private JsonElement WithWiki(string key,JsonElement metadata)
+    {
         if(_joined.TryGetValue(key,out var saved))return saved;
-        if(metadata.TryGetProperty("identityStatus",out var identity)&&identity.GetString()=="confirmed"&&metadata.TryGetProperty("skinId",out var skin)&&skin.GetString()is{} sid&&_wiki.TryGetValue(sid,out var wiki)){var combined=JsonNode.Parse(metadata.GetRawText())!.AsObject();combined["wikiInfo"]=JsonNode.Parse(wiki.GetRawText());metadata=JsonSerializer.SerializeToElement(combined);}
+        if(metadata.TryGetProperty("identityStatus",out var identity)&&identity.GetString()=="confirmed")
+        {
+            var combined=JsonNode.Parse(metadata.GetRawText())!.AsObject();
+            if(metadata.TryGetProperty("skinId",out var skin)&&_wiki.TryGetValue(skin.ToString(),out var wiki))
+                combined["wikiInfo"]=JsonNode.Parse(wiki.GetRawText());
+            if(metadata.TryGetProperty("groupId",out var group)&&_wikiCharacters.TryGetValue(group.ToString(),out var character))
+                combined["wikiCharacter"]=JsonNode.Parse(character.GetRawText());
+            metadata=JsonSerializer.SerializeToElement(combined);
+        }
         _joined[key]=metadata;return metadata;
     }
     public ResourceMetadataStore(string root) => _path=Path.Combine(root,"metadata","local-resources.json");

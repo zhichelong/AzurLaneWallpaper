@@ -19,10 +19,33 @@ globalThis.ResourceCatalogIndex=class {
    row.groupId=(m.identityStatus==='confirmed'&&m.groupId)||remote?.groupId;
    const names=(m.identityStatus==='confirmed'&&m.shipNames)||remote?.shipNames||{};
    row.character=globalThis.WallpaperPolicy?WallpaperPolicy.text(names)||row.title:names.CN||names.EN||names.JP||row.title;
-   row.search=[row.title,remote?.asset,remote?.groupId,remote?.skinId,...Object.values(remote?.shipNames||{}),...Object.values(remote?.skinNames||{}),...row.locals.flatMap(i=>[i.name,i.notes?.title,i.metadata?.groupId,i.metadata?.skinId,...Object.values(i.metadata?.shipNames||{}),...Object.values(i.metadata?.skinNames||{})])].filter(Boolean).join(' ').toLowerCase();
+   row.search=[row.title,remote?.asset,remote?.groupId,remote?.skinId,remote?.wikiCharacter?.number,m.wikiCharacter?.number,...Object.values(remote?.shipNames||{}),...Object.values(remote?.skinNames||{}),...row.locals.flatMap(i=>[i.name,i.notes?.title,i.metadata?.groupId,i.metadata?.skinId,...Object.values(i.metadata?.shipNames||{}),...Object.values(i.metadata?.skinNames||{})])].filter(Boolean).join(' ').toLowerCase();
+   row.catalogFirstSeenAt=remote?.catalogFirstSeenAt||local?.catalogFirstSeenAt||null;
    row.editions=new Set([...(remote?.servers||[]).map(s=>s==='CN'?'CN':'International'),...row.locals.map(i=>this.edition(i))]);
   }
   return rows;
+ }
+ static wikiCharacter(row){return row.local?.metadata?.wikiCharacter||row.remote?.wikiCharacter;}
+ static date(value){const time=/^\d{4}-\d{2}-\d{2}$/.test(value||'')?Date.parse(value):NaN;return Number.isFinite(time)?time:null;}
+ static wikiReleaseDate(row){
+  for(const record of [row.remote?.wikiInfo,row.local?.metadata?.wikiInfo,...row.locals.map(item=>item.metadata?.wikiInfo)]){
+   const date=record?.status==='reported_by_wiki'?this.date(record.date):null;
+   if(date!==null)return date;
+  }
+  return null;
+ }
+ static characterNumber(row){
+  const match=/^(?:no\.\s*)?([a-z]*)(\d+)$/i.exec(this.wikiCharacter(row)?.number?.trim()||'');
+  if(!match)return null;
+  const prefix=match[1].toLowerCase();
+  const family={collab:'联动编号 · NO.Collab',plan:'方案编号 · NO.Plan',meta:'META 编号 · NO.META'}[prefix]||
+   (prefix?'其他编号 · '+match[1]:'常规编号 · NO.');
+  return {prefix,family,sort:prefix+match[2]};
+ }
+ static compareMetric(a,b,direction='asc'){
+  if(a==null)return b==null?0:1;
+  if(b==null)return -1;
+  return (direction==='asc'?1:-1)*(typeof a==='number'&&typeof b==='number'?a-b:String(a).localeCompare(String(b),'zh',{numeric:true}));
  }
  static releaseDate(row,edition='all'){
   const values=[];
@@ -38,6 +61,10 @@ globalThis.ResourceCatalogIndex=class {
   const local=row.local;
   if(sort==='random')return ranks.get(row.key)??0;
   if(sort==='release')return this.releaseDate(row,edition);
+  if(sort==='characterNumber')return this.characterNumber(row)?.sort??null;
+  if(sort==='characterRelease')return this.date(this.wikiCharacter(row)?.releaseDate);
+  if(sort==='mixedRelease')return this.wikiReleaseDate(row)??this.date(this.wikiCharacter(row)?.releaseDate);
+  if(sort==='catalogFirstSeen'){const at=Date.parse(row.catalogFirstSeenAt||'');return Number.isFinite(at)?at:null;}
   if(sort==='characterId')return row.groupId?Number(row.groupId):null;
   if(sort==='id')return row.remote?.skinId||local?.metadata?.skinId?Number(row.remote?.skinId||local?.metadata?.skinId):null;
   if(sort==='modified'){const t=Date.parse(local?.resourceModifiedAt||'');return Number.isFinite(t)?t:null;}
@@ -49,6 +76,14 @@ globalThis.ResourceCatalogIndex=class {
   return row.title;
  }
  static group(row,group){
+  const character=this.wikiCharacter(row);
+  if(group==='characterNumber'||group==='rarity'||group==='faction'){
+   const number=group==='characterNumber'?this.characterNumber(row):null;
+   const value=group==='characterNumber'?number?.family:character?.[group];
+   const unknown={characterNumber:'角色编号未确认',rarity:'稀有度未确认',faction:'阵营未确认'};
+   return {key:group+':'+(value||'unknown'),label:value||unknown[group],rank:value?0:1};
+  }
+  if(group==='catalogFirstSeen'){const at=Date.parse(row.catalogFirstSeenAt||'');return Number.isFinite(at)?{key:'catalog:'+new Date(at).toISOString(),label:'资源刷新获取时间 · '+new Date(at).toLocaleString(),rank:0}:{key:'catalog:unknown',label:'资源刷新获取时间未确认',rank:1};}
   if(['date','addedDate','viewedDate'].includes(group)){const raw=group==='date'?this.releaseDate(row):Date.parse(group==='viewedDate'?row.local?.lastViewedAt||row.local?.lastAccess||'':row.local?.resourceModifiedAt||''),d=raw!=null&&Number.isFinite(raw)?new Date(raw):null,key=d?(group==='date'?d.toISOString().slice(0,7):d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')):'unknown';return {key:group+':'+key,label:d?key:'日期未确认',rank:d?0:1};}
   if(group==='ownership')return {key:row.owned?'owned':'unowned',label:row.owned?'已拥有':'未拥有',rank:row.owned?0:1};
   if(group==='character')return {key:row.groupId?'ship:'+row.groupId:row.key,label:row.character,rank:0};
@@ -58,17 +93,16 @@ globalThis.ResourceCatalogIndex=class {
  static select(rows,{query='',kind='all',edition='all',ownership='all',group='ownership',sort='name',direction='asc',ranks=new Map(),groupRanks=new Map(),randomScope={groups:true,items:true},filters=null}={}){
   const found=rows.filter(r=>(kind==='all'||r.kind===kind)&&(edition==='all'||r.editions.has(edition))&&(ownership==='all'||(ownership==='owned'?r.owned:!r.owned))&&r.search.includes(query.toLowerCase().trim()));
   const compareText=(a,b)=>String(a).localeCompare(String(b),'zh',{numeric:true});
-  const directionSign=direction==='asc'?1:-1;
-  const metricSort=(a,b)=>{if(a==null)return b==null?0:1;if(b==null)return -1;return directionSign*(typeof a==='number'&&typeof b==='number'?a-b:compareText(a,b));};
+  const metricSort=(a,b)=>this.compareMetric(a,b,direction);
   const buckets=new Map();for(const row of found){const g=this.group(row,group);if(!buckets.has(g.key))buckets.set(g.key,{...g,rows:[]});buckets.get(g.key).rows.push(row);}
   const groupMetric=g=>{
    if(sort==='count')return g.rows.length;
    if(sort==='random')return groupRanks.get(g.key)??0;
    if(sort==='name')return g.label;
-   const values=g.rows.map(row=>this.metric(row,sort,edition,ranks,filters?.palette)).filter(v=>v!=null).map(Number).filter(Number.isFinite);
+   const values=g.rows.map(row=>this.metric(row,sort,edition,ranks,filters?.palette)).filter(v=>v!=null);
    if(!values.length)return null;
    if(['size','used','poses','drags'].includes(sort))return values.reduce((n,v)=>n+v,0);
-   return direction==='desc'?Math.max(...values):Math.min(...values);
+   return values.reduce((first,value)=>metricSort(first,value)>0?value:first);
   };
   const groups=[...buckets.values()].sort((a,b)=>{
    const delta=sort==='count'||randomScope.groups!==false?metricSort(groupMetric(a),groupMetric(b)):0;

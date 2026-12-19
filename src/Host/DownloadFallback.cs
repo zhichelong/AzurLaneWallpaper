@@ -45,7 +45,7 @@ public sealed partial class OnlineService
                 replacement.RequestedServer=old.RequestedServer??old.Server;replacement.AutoFallback=true;replacement.SourceAttempts=attempts;replacement.Mode=old.Mode;replacement.ForceDownload=old.ForceDownload;replacement.ReplaceItemId=old.ReplaceItemId;replacement.TargetPath=old.TargetPath;
                 if(old.ReplaceItemId is {} id)replacement.Destination=Path.Combine(_root,"data","repairs",id,replacement.Server,Find(old.Key).Kind,Find(old.Key).Asset);
                 if(replacement.Mode=="redownload")PreserveRepairComponents(replacement);
-                DescribeFallback(replacement);job.Plan=replacement;job.CompletedFiles=0;job.CurrentFile=null;job.Error=null;PersistJobs();_changed();
+                DescribeFallback(replacement);job.Plan=replacement;job.CompletedFiles=0;job.CurrentFile=null;job.Error=null;if(_persistDownloadQueue)PersistJobs();_changed();
             }
         }
     }

@@ -34,3 +34,7 @@ Dependency hashes in [third-party/dependencies.json](third-party/dependencies.js
 仓库不包含上述运行库二进制、游戏素材或个人资源目录。第三方许可文本只适用于对应组件，不为整个程序提供统一授权；没有擅自创建项目 MIT、GPL 或其他 LICENSE。
 
 公开完整便携包前，仍需核对 Live2D Core/Framework 的实际版本和发布/可扩展应用许可、Spine 集成及编辑器授权、FFmpeg GPL 构建与相应源码要求、libvips/vgmstream 所带 DLL、WebView2 的分发条件，以及游戏资源和社区数据的使用范围。保留 NOTICE 并不自动完成这些义务。
+
+## Optional Real-ESRGAN extension
+
+Super-resolution engines and weights are downloaded or supplied separately, not included in this source repository. Real-ESRGAN uses BSD-3-Clause; its ncnn Vulkan implementation uses MIT (including the upstream realsr notice); downloaded packages must retain their notices. Python installations additionally obtain PyTorch, torchvision, BasicSR, OpenCV, NumPy and their dependencies under their own terms. Model files and backend formats are listed in `src/Host/SuperResolutionEngine.cs`. Sources: https://github.com/xinntao/Real-ESRGAN and https://github.com/xinntao/Real-ESRGAN-ncnn-vulkan.

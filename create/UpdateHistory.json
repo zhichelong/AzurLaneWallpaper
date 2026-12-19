@@ -2,24 +2,152 @@
   "entries": [
     {
       "version": "1.2.2",
-      "date": "2026-12-13",
+      "date": "2026-12-19",
       "changes": {
         "zh-CN": [
           {
             "type": "added",
+            "text": "实验性功能：Real-ESRGAN 超分需要按需安装引擎和模型。效果、速度及显存占用因资源和显卡而异，可切回原始画质。"
+          },
+          {
+            "type": "added",
             "text": "设置/关于新增GitHub项目主页和版本发布入口，保留原Telegram固定更新入口。"
+          },
+          {
+            "type": "added",
+            "text": "新增可选 Real-ESRGAN 超分扩展：支持便携 Vulkan 引擎、已有 Python/PyTorch 环境、独立环境配置、模型下载与导入。"
+          },
+          {
+            "type": "added",
+            "text": "工具/超分支持图片集、Live2D 和动态壁纸生成与切换独立画质版本，保留骨骼、交互、图层坐标和图片表情差分；支持拖入外部图片或文件夹批量处理。"
+          },
+          {
+            "type": "added",
+            "text": "超分版本管理支持删除、打开目录、有效性检查和折叠分区；设置/资源统计超分版本、扩展及模型占用。"
+          },
+          {
+            "type": "added",
+            "text": "图片与视频导出可生成或复用超分版本；当前已使用增强版本时可从原始资源重新超分；图片另支持导出后成图放大2×。"
+          },
+          {
+            "type": "added",
+            "text": "壁纸/显示支持仅查看超分过对象，卡片类型旁显示已生成倍率；后台任务显示超分进度、取消及错误详情，性能设置可调并发。"
+          },
+          {
+            "type": "added",
+            "text": "工具/超分顶部新增画质版本下拉框，直接切换原始、2×、4×及其他已生成版本；模型倍率固定，Vulkan动漫模型按2×/3×/4×分别选择。"
+          },
+          {
+            "type": "added",
+            "text": "画面缩放默认上限提高到100×；设置/默认可自定义最小与最大缩放范围，保存后同步用于三种壁纸的滑条、滚轮和重新加载。"
+          },
+          {
+            "type": "optimized",
+            "text": "壁纸卡片类型旁统一显示“超分”，具体倍率和模型在超分版本选择及管理中查看。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复Spine 3.8在已选超分版本下重新进入后网格UV错位、切回原始仍异常；原始逻辑纹理尺寸贯穿图集解析和网格创建。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复切换Spine超分纹理后放大插值被底层重置；重新应用用户的线性或最近邻设置，图片输出同样遵循插值选项。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复Live2D放大插值开关只改变设置值、已上传纹理仍使用旧显卡过滤方式的问题；每次绘制前同步待更新采样参数，覆盖原始/超分、图层预览和上下文恢复。"
           }
         ],
         "en": [
           {
             "type": "added",
+            "text": "Experimental: Real-ESRGAN super-resolution uses optional engines and models. Results, speed and memory use vary with the resource and GPU. You can switch back to the original quality."
+          },
+          {
+            "type": "added",
             "text": "Add GitHub project and release links to Settings/About, retaining the permanent Telegram update link."
+          },
+          {
+            "type": "added",
+            "text": "Add optional Real-ESRGAN integration with portable Vulkan, existing Python/PyTorch environments, isolated environment setup and model downloads/imports."
+          },
+          {
+            "type": "added",
+            "text": "Generate and switch texture-quality versions for image sets, Live2D and Spine, preserving authored geometry and expressions. Process external images and folders."
+          },
+          {
+            "type": "added",
+            "text": "Manage and delete enhanced versions in collapsible sections, inspect validity and storage, and filter library cards by generated upscale versions."
+          },
+          {
+            "type": "added",
+            "text": "Reuse or regenerate enhanced textures for image/video exports; optionally upscale a finished image by 2x. Track jobs and configure processing concurrency."
+          },
+          {
+            "type": "added",
+            "text": "Add a current-quality selector for original and generated 2x/4x/other versions. Each model now has a fixed native scale; Vulkan anime models are separate 2x/3x/4x choices."
+          },
+          {
+            "type": "added",
+            "text": "Raise default zoom limit to 100x and add configurable zoom bounds shared by all wallpaper types, sliders, wheel controls and reloads."
+          },
+          {
+            "type": "optimized",
+            "text": "Use a Super resolution badge on library cards; show actual scales in version management."
+          },
+          {
+            "type": "fixed",
+            "text": "Preserve source atlas dimensions throughout Spine 3.8 mesh UV creation, fixing corrupted enhanced cold loads and switches back to originals."
+          },
+          {
+            "type": "fixed",
+            "text": "Reapply the selected magnification filter after Spine texture changes; image capture also respects interpolation settings."
+          },
+          {
+            "type": "fixed",
+            "text": "Fix Live2D interpolation toggles leaving already uploaded textures on stale GPU filters. Synchronize pending texture styles before each draw, including enhanced textures, layer previews and restored contexts."
           }
         ],
         "ja": [
           {
             "type": "added",
+            "text": "試験機能：Real-ESRGAN 超解像のエンジンとモデルは必要に応じて追加します。画質、速度、メモリ使用量はリソースと GPU によって異なり、元の画質に戻せます。"
+          },
+          {
+            "type": "added",
             "text": "設定/このアプリについてにGitHubプロジェクト・更新リンクを追加。既存のTelegram更新先は保持。"
+          },
+          {
+            "type": "added",
+            "text": "Real-ESRGAN拡張を追加。Vulkan版、既存Python環境、独立環境の構成、モデルのダウンロードとインポートに対応。"
+          },
+          {
+            "type": "added",
+            "text": "画像セット・Live2D・Spineの超解像版を生成・切替。表情差分とモデル座標を保持し、外部画像やフォルダーも処理可能。"
+          },
+          {
+            "type": "added",
+            "text": "超解像版の削除・保存容量・折りたたみ管理、一覧フィルター・倍率表示、画像／動画出力連携と並列処理設定を追加。"
+          },
+          {
+            "type": "added",
+            "text": "超解像ページ上部に画質版の切替を追加。各モデルの倍率を固定し、2倍・3倍・4倍モデルを個別選択。"
+          },
+          {
+            "type": "added",
+            "text": "ズーム上限の初期値を100倍に変更。設定で倍率範囲を指定し、スライダー・ホイール・再読込に反映。"
+          },
+          {
+            "type": "optimized",
+            "text": "壁紙カードは倍率の代わりに超解像ラベルを表示。"
+          },
+          {
+            "type": "fixed",
+            "text": "Spine 3.8の超解像版を再度開いた際のUV破損と、テクスチャ切替後の補間設定リセットを修正。"
+          },
+          {
+            "type": "fixed",
+            "text": "Live2Dの拡大補間を切り替えてもGPU側の古い設定が残る問題を修正。描画前にテクスチャのサンプリング設定を同期。"
           }
         ]
       }

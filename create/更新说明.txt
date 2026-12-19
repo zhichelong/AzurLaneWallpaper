@@ -1,8 +1,9 @@
-AzurLane Wallpaper V1.2.2
+AzurLane Wallpaper 1.2.2 · 2026-12-19
 
-[新增] 设置/关于新增GitHub项目主页与更新入口，原Telegram入口保留。
-GitHub: https://github.com/zhichelong/AzurLaneWallpaper
-Releases: https://github.com/zhichelong/AzurLaneWallpaper/releases
+Windows x64 便携版程序更新
 
-既有1.2.1压缩包保持原样，未重新标记为1.2.2。
-升级时先关闭程序并保留完整root目录。
+关闭程序。将更新包解压到现有 1.2.1 便携版目录，覆盖同名文件，保留完整 root 和 dependencies 目录。首次使用先解压 1.2.1 基础包，再覆盖更新。
+
+超分为实验性功能，Real-ESRGAN 引擎和模型按需安装。
+
+详细改动见更新日志。

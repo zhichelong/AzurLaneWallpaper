@@ -28,6 +28,7 @@ public sealed class Live2DWindow : Window
     private string? _supplementHost;
     private string? _audioReloadHost;
     private string? _currentAudioUrl;
+    private CancellationTokenSource? _srSwitchCancellation;
     public Task ReloadAudioAsync(LibraryItem item)
     {
         var core=_webView?.CoreWebView2;if(core is null)return Task.CompletedTask;
@@ -45,6 +46,7 @@ public sealed class Live2DWindow : Window
     public void Reveal(){if(!IsVisible)Show();if(WindowState==System.Windows.WindowState.Minimized)WindowState=System.Windows.WindowState.Normal;Activate();var was=Topmost;Topmost=true;Topmost=was;Focus();}
     public async Task NavigateItemAsync(LibraryItem? item,bool preview=false)
     {
+        _srSwitchCancellation?.Cancel();
         var core=_webView!.CoreWebView2;
         try { await core.ExecuteScriptAsync("window.__ALW__?.dispose?.()"); } catch { }
         if(_resourceHost is not null)core.ClearVirtualHostNameToFolderMapping(_resourceHost);
@@ -55,6 +57,7 @@ public sealed class Live2DWindow : Window
         if(preview){info["test"]=true;info["preview"]=true;}
         if(item is not null)
         {
+            if(item.SrVersionId is not null&&_runtime.SuperResolutionDescriptor(item)is null){item.SrVersionId=null;_runtime.Library.SetSuperResolution(item.Id,null);_runtime.Settings?.PostMessage(new{type="sr.error",error="所选超分版本已失效，本次使用原始贴图；请在工具 / 超分重新生成。"});}
             _resourceHost=item.Id+".resource.local";
             _cvHost=item.Id+".cv.local";
             var resourceUrl=$"https://{_resourceHost}/";
@@ -75,7 +78,7 @@ public sealed class Live2DWindow : Window
             }
             _currentAudioUrl=audioUrl;info["wallpaperId"]=item.Name;
             info["animationIds"]=JsonSerializer.SerializeToNode(item.AnimationIds);
-            info["resource"]=JsonSerializer.SerializeToNode(new { customFonts=_runtime.FontFaces(),id=item.Id,name=item.Name,type=item.Kind,rootUrl=resourceUrl,modelFile=Path.GetRelativePath(item.ResourceDirectory,item.EntryFile).Replace('\\','/'),audioUrl,dialogueUrl,variants=item.Variants,defaultVariant=item.DefaultVariant,framingCache=_runtime.FramingCache(item),preferences=_runtime.EffectivePreferences(item),defaultPreferences=_runtime.DefaultPreferences(item.Kind),hasThumbnail=item.HasThumbnail },WallpaperLibrary.Json);
+            info["resource"]=JsonSerializer.SerializeToNode(new { zoomRange=_runtime.ZoomRange,superResolution=_runtime.SuperResolutionDescriptor(item),customFonts=_runtime.FontFaces(),id=item.Id,name=item.Name,type=item.Kind,rootUrl=resourceUrl,modelFile=Path.GetRelativePath(item.ResourceDirectory,item.EntryFile).Replace('\\','/'),audioUrl,dialogueUrl,variants=item.Variants,defaultVariant=item.DefaultVariant,framingCache=_runtime.FramingCache(item),preferences=_runtime.EffectivePreferences(item),defaultPreferences=_runtime.DefaultPreferences(item.Kind),hasThumbnail=item.HasThumbnail },WallpaperLibrary.Json);
         }
         if(_hostScript is not null)core.RemoveScriptToExecuteOnDocumentCreated(_hostScript);
         _hostScript=await core.AddScriptToExecuteOnDocumentCreatedAsync("window.__HOST__ = "+info.ToJsonString()+";");
@@ -126,6 +129,16 @@ public sealed class Live2DWindow : Window
         {
             // The browser may be closing; the runtime remains valid.
         }
+    }
+    public async Task ApplySuperResolutionAsync(object? descriptor)
+    {
+        var core=_webView?.CoreWebView2??throw new InvalidOperationException("壁纸尚未就绪");
+        using var cancellation=new CancellationTokenSource();_srSwitchCancellation=cancellation;
+        var request=Guid.NewGuid().ToString("N");var pending=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        EventHandler<CoreWebView2WebMessageReceivedEventArgs> handler=(_,args)=>{using var d=JsonDocument.Parse(args.WebMessageAsJson);var v=d.RootElement;if(!v.TryGetProperty("type",out var t)||t.GetString()!="sr.applied"||v.GetProperty("request").GetString()!=request)return;if(v.TryGetProperty("error",out var error))pending.TrySetException(new IOException(error.GetString()));else pending.TrySetResult(true);};
+        core.WebMessageReceived+=handler;
+        try{await core.ExecuteScriptAsync("void(async()=>{try{await window.__ALW__.applySuperResolution("+JsonSerializer.Serialize(descriptor,WallpaperLibrary.Json)+");chrome.webview.postMessage({type:'sr.applied',request:"+JsonSerializer.Serialize(request)+"});}catch(e){chrome.webview.postMessage({type:'sr.applied',request:"+JsonSerializer.Serialize(request)+",error:String(e)});}})()");await pending.Task.WaitAsync(TimeSpan.FromSeconds(180),cancellation.Token);}
+        finally{core.WebMessageReceived-=handler;if(_srSwitchCancellation==cancellation)_srSwitchCancellation=null;}
     }
     public async Task<JsonElement?> ExportStateAsync(string? expectedId=null)
     {

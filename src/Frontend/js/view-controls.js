@@ -1,5 +1,10 @@
 // Shared camera input. Character interactions retain left-button priority.
-export const clampViewScale=value=>Math.max(.1,Math.min(50,Number.isFinite(Number(value))?Number(value):1));
+export function viewScaleLimits(range=globalThis.window?.__HOST__?.resource?.zoomRange){
+ const min=Number(range?.min),max=Number(range?.max);
+ return {min:Number.isFinite(min)&&min>=.01&&min<=1?min:.1,max:Number.isFinite(max)&&max>=1&&max<=1000?max:100};
+}
+export const clampViewScale=value=>{const {min,max}=viewScaleLimits();return Math.max(min,Math.min(max,Number.isFinite(Number(value))?Number(value):1));};
+export function setViewScaleRange(range){const value=viewScaleLimits(range);if(globalThis.window?.__HOST__?.resource)window.__HOST__.resource.zoomRange=value;return value;}
 export function installViewControls({canvas,get,set,enabled,canPan=()=>true,changed=()=>{}}){
  let drag=null,saveTimer=null,disposed=false,lastUpdate=0;
  const notify=commit=>{const now=performance.now();if(commit||now-lastUpdate>=80){lastUpdate=now;changed(commit);}};

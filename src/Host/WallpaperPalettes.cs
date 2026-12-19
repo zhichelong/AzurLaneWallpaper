@@ -26,17 +26,23 @@ public sealed partial class AppRuntime
  private async Task ComputePalettes(JsonElement value){
   if(_paletteBusy){if(value.TryGetProperty("ids",out var queued))foreach(var id in queued.EnumerateArray())_palettePending.Add(id.GetString()!);else _palettePendingAll=true;_palettePendingForce|=value.TryGetProperty("force",out var queuedForce)&&queuedForce.GetBoolean();return;}_paletteBusy=true;
   var force=value.TryGetProperty("force",out var f)&&f.GetBoolean();var ids=value.TryGetProperty("ids",out var a)?a.EnumerateArray().Select(v=>v.GetString()).ToHashSet():null;
-  var items=Library.Snapshot().Items.Where(i=>i.Valid&&(ids is null||ids.Contains(i.Id))).ToArray();int done=0,skipped=0,failed=0,active=0,peak=0;
-  var work=new Queue<LibraryItem>();foreach(var item in items){if(!force&&Library.CachedPalette(item.Id)is{} cached){skipped++;if(ids is not null)Settings?.PostMessage(new{type="palette.updated",id=item.Id,palette=cached,cached=true});}else work.Enqueue(item);}
+  int done=0,skipped=0,failed=0,active=0,peak=0;
   BackgroundJob? job=null;
-  try{if(work.Count>0){var concurrency=Performance.PaletteConcurrency;job=BeginRecordedTask("palette","获取壁纸色系",new(){["count"]=items.Length,["force"]=force,["concurrency"]=concurrency});job.Cancellation=new();var token=job.Cancellation.Token;using var generateLimit=new SemaphoreSlim(Performance.ThumbnailConcurrency);
+  try{
+   var items=await Task.Run(()=>Library.Snapshot().Items.Where(i=>i.Valid&&(ids is null||ids.Contains(i.Id))).ToArray());
+   var work=new Queue<LibraryItem>();
+   foreach(var item in items){
+    if(!force&&item.Palette is{} cached){skipped++;if(ids is not null)Settings?.PostMessage(new{type="palette.updated",id=item.Id,palette=cached,cached=true});}
+    else work.Enqueue(item);
+   }
+   if(work.Count>0){var concurrency=Performance.PaletteConcurrency;job=BeginRecordedTask("palette","获取壁纸色系",new(){["count"]=items.Length,["force"]=force,["concurrency"]=concurrency});job.Cancellation=new();var token=job.Cancellation.Token;using var generateLimit=new SemaphoreSlim(Performance.ThumbnailConcurrency);
    async Task Run(){while(work.TryDequeue(out var item)){token.ThrowIfCancellationRequested();string? temporary=null;try{
-    var existing=!force?Library.CachedPalette(item.Id):null;if(existing is not null){skipped++;Settings?.PostMessage(new{type="palette.updated",id=item.Id,palette=existing,cached=true});continue;}
+    var existing=!force?await Task.Run(()=>Library.CachedPalette(item.Id),token):null;if(existing is not null){skipped++;Settings?.PostMessage(new{type="palette.updated",id=item.Id,palette=existing,cached=true});continue;}
     var thumbnail=Library.PreviewImages.FindActual(item);
     if(thumbnail is null){await generateLimit.WaitAsync(token);try{thumbnail=Library.PreviewImages.FindActual(item);if(thumbnail is null){string data;if(item.Kind=="spine"){using var w=await VideoExportWorker.CreateAsync(this,item,token);data=(await w.CallAsync("__ALW__.capture('512')",token)).GetString()!;}else{using var w=await ThumbnailWorker.CreateAsync(this,[item],token);data=await w.CaptureAsync(item,token);}Library.Thumbnails([(item.Id,FitThumbnail(data))]);thumbnail=Library.PreviewImages.FindActual(item)??throw new IOException("实际缩略图生成失败");}}finally{generateLimit.Release();}}
     active++;peak=Math.Max(peak,active);try{
      var decoded=thumbnail;if(Path.GetExtension(thumbnail).Equals(".webp",StringComparison.OrdinalIgnoreCase)){temporary=Path.Combine(Paths.CacheDirectory,"palette",Guid.NewGuid().ToString("N")+".png");Directory.CreateDirectory(Path.GetDirectoryName(temporary)!);await RunVipsAsync(Path.Combine(Paths.RuntimeDirectory,"Vips/bin/vips.exe"),["thumbnail",thumbnail,temporary,"160","--height","160"],token);decoded=temporary;}
-     var colors=await Task.Run(()=>ExtractPalette(decoded,token),token);var result=new JsonObject{["colors"]=colors,["createdAt"]=DateTimeOffset.UtcNow.ToString("O"),["thumbnail"]=Path.GetRelativePath(Paths.DataDirectory,thumbnail).Replace('\\','/'),["source"]="actual-thumbnail"};Library.SetPalette(item.Id,result);Settings?.PostMessage(new{type="palette.updated",id=item.Id,palette=result,cached=false});done++;
+     var colors=await Task.Run(()=>ExtractPalette(decoded,token),token);var result=new JsonObject{["colors"]=colors,["createdAt"]=DateTimeOffset.UtcNow.ToString("O"),["thumbnail"]=Path.GetRelativePath(Paths.DataDirectory,thumbnail).Replace('\\','/'),["source"]="actual-thumbnail"};await Task.Run(()=>Library.SetPalette(item.Id,result),token);Settings?.PostMessage(new{type="palette.updated",id=item.Id,palette=result,cached=false});done++;
     }finally{active--;}
    }catch(OperationCanceledException){throw;}catch(Exception e){failed++;LogHostError("palette",e);}finally{if(temporary is not null&&File.Exists(temporary))File.Delete(temporary);}
    ReportTask(job,$"获取色系 {done+failed+skipped}/{items.Length} · 并行 {active}/{concurrency}");await Task.Yield();}}

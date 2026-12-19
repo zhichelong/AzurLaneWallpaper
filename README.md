@@ -2,9 +2,9 @@
 
 **集中浏览碧蓝航线插画、动态立绘与 Live2D，按需获取，制作自己的壁纸。**
 
-[下载便携版](https://github.com/zhichelong/AzurLaneWallpaper/releases/latest) · [English](README.en.md) · [界面预览](#界面预览) · [构建与运行](BUILDING.md) · [更新记录](CHANGELOG.md)
+[下载 1.2.2 更新包](https://github.com/zhichelong/AzurLaneWallpaper/releases/latest) · [English](README.en.md) · [界面预览](#界面预览) · [构建与运行](BUILDING.md) · [更新记录](CHANGELOG.md)
 
-Windows x64 · 当前源码 1.2.2 · 便携发行版 1.2.1
+Windows x64 · 1.2.2 · 2026-12-19
 
 ![AzurLane Wallpaper：图片、Spine 与 Live2D](media/overview.svg)
 
@@ -36,10 +36,13 @@ AzurLane Wallpaper 将《碧蓝航线》的**角色插画、换装立绘、Spine
 | Live2D | 渲染 Cubism 模型，按当前姿态与资源规则响应点击、拖动、状态和动作切换；提供指导框、语音与字幕 |
 | 图层与构图 | 独立预览、显隐、透明度、分组、画面定位、点击寻找网格、背景识别及参考贴图画幅 |
 | 资源库 | 搜索、筛选、分组排序、收藏夹、备注、相关壁纸、使用记录、网络/实际缩略图和色系 |
+| AI 超分（实验性） | 可选 Real-ESRGAN 扩展，生成并切换图片集、Spine、Live2D 的增强贴图版本；批量处理外部图片，支持导出联动和版本管理 |
 | 导出 | 后台任务队列，画幅预览、分辨率、质量、编码器、输出目录与命名模板，透明区域补充背景 |
 | 桌面使用 | 将生成的图片或 MP4 交给外部 Lively Wallpaper；关闭本工具后由 Lively 独立播放 |
 
 Live2D 视频还可选择保留入场动画、应用当前交互状态及贴图效果，并查看和微调姿态/特效循环周期。设置页和导出页均支持可记忆的折叠分类。
+
+超分目前为实验性功能。引擎与模型按需安装，画质和显存占用因资源和设备而异。使用方式见[壁纸超分](SUPER_RESOLUTION.md)。
 
 ## 界面预览
 
@@ -55,10 +58,10 @@ Live2D 视频还可选择保留入场动画、应用当前交互状态及贴图�
 
 面向 **Windows x64**。完整便携包采用自包含 .NET 10、固定版 WebView2 和媒体工具；用户不需要 .NET SDK 或 Chrome。需要能够使用 WebGL 的显卡驱动。NVENC 选项需要对应 NVIDIA 编码硬件；软件编码不要求 NVIDIA。具体最低 Windows Build、GPU 型号及显存需求尚未形成完整验证矩阵。
 
-1. 从经过审阅的完整便携包解压，保留 `dependencies/`，运行 `AzurLaneWallpaper.exe`。下载现有 [1.2.1 便携版](https://github.com/zhichelong/AzurLaneWallpaper/releases/tag/v1.2.1)；当前源码为 1.2.2，新增关于页 GitHub 入口。1.2.2 暂无独立便携包，可按[构建说明](BUILDING.md)准备。
+1. 首次使用先解压 [1.2.1 便携版](https://github.com/zhichelong/AzurLaneWallpaper/releases/tag/v1.2.1)，再将 [1.2.2 更新包](https://github.com/zhichelong/AzurLaneWallpaper/releases/tag/v1.2.2-20261219)解压到同一目录并覆盖同名文件。已有 1.2.1 的用户可以直接覆盖更新。
 2. 在“壁纸 / 添加”中扫描或导入已经组织好的本地资源，或刷新在线目录后选择下载。
 3. 调整画面、图层和播放选项；在“工具 / 导出”中保存图片/视频，任务页查看后台进度。
-4. 升级时先关闭程序，将旧的完整 `root` 数据目录保留并迁移至新便携目录；外部资源引用仍要求原文件存在。
+4. 升级前先关闭程序，保留 `root/` 和 `dependencies/`。如换到新目录，迁移完整的 `root/`；外部资源仍需保留。
 
 默认个人数据目录：`root/`。图片输出到 `root/Screenshots/`，视频输出到 `root/Video/`。这些文件均不属于源码仓库。
 

@@ -38,6 +38,9 @@ public sealed class SpineLayer
 }
 public sealed class LibraryItem
 {
+    public string? CatalogFirstSeenAt{get;set;}
+    public string? SrVersionId{get;set;}
+    public int[] SrScales{get;set;}=[];
     public JsonObject? Palette{get;set;}
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
@@ -189,14 +192,15 @@ public sealed partial class WallpaperLibrary
         var node=JsonSerializer.SerializeToNode(state,Json)!;AppRuntime.RewritePaths(node,oldRoot,newRoot);var changed=node.Deserialize<LibraryCatalog>(Json)!;
         state.Items=changed.Items;state.Sources=changed.Sources;foreach(var item in state.Items)SaveItem(item);return true;
     });
-    public void AddSource(string path) => Edit(s=> {
+    public void AddSource(string path) => Edit(s=> { AddSource(s,path);return true; });
+    private void AddSource(LibraryCatalog catalog,string path)
+    {
         path=Canonical(path);
         // Index/cache/output directories must never become source libraries.
         if((path.Equals(Canonical(_root),StringComparison.OrdinalIgnoreCase)||path.StartsWith(Canonical(_root)+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)) && !path.StartsWith(Path.Combine(_root,"data")+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase) && !path.Equals(Path.Combine(_root,"data"),StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("索引目录不能作为资源扫描目录。");
-        if(!s.Sources.Any(r=>r.Path.Equals(path,StringComparison.OrdinalIgnoreCase))) s.Sources.Add(new(){Path=path});
-        return true;
-    });
+        if(!catalog.Sources.Any(r=>r.Path.Equals(path,StringComparison.OrdinalIgnoreCase)))catalog.Sources.Add(new(){Path=path});
+    }
     public void RemoveSource(string path) => Edit(s=> {
         s.Sources.RemoveAll(r=>r.Path.Equals(Canonical(path),StringComparison.OrdinalIgnoreCase));return true;
     });
@@ -330,6 +334,87 @@ public sealed partial class WallpaperLibrary
             Validate(item);return item.Valid;
         }catch(Exception e)when(e is IOException or JsonException or InvalidOperationException or KeyNotFoundException){return false;}
     }
+    private LibraryItem? ReadResourceDirectory(string dir,Func<bool>? insideIndexedSpine=null)
+    {
+        var files=Directory.GetFiles(dir);
+        var model=files.FirstOrDefault(f=>Path.GetFileName(f).Equals("model3.json",StringComparison.OrdinalIgnoreCase))??files.FirstOrDefault(f=>f.EndsWith(".model3.json",StringComparison.OrdinalIgnoreCase));
+        LibraryItem? item=null;
+        if(model is not null)item=Build(dir,model,"live2d");
+        else if(files.FirstOrDefault(f=>Path.GetFileName(f).Equals("data.json",StringComparison.OrdinalIgnoreCase)) is {} dataFile)
+        {
+            var data=Read(dataFile);
+            if(Text(data,"kind")=="picture"||Text(data,"base")is not null)item=Build(dir,dataFile,"picture");
+            if(data.TryGetProperty("variants",out var variants)&&variants.ValueKind==JsonValueKind.Array)
+            {
+                item=Build(dir,dataFile,"spine");item.Name=Text(data,"name")??item.Name;item.DefaultVariant=Text(data,"default_variant");
+                foreach(var v in variants.EnumerateArray())if(Text(v,"skel") is {} skel&&Text(v,"atlas") is {} atlas)item.Variants.Add(new(){Id=Text(v,"id")??Path.GetFileNameWithoutExtension(skel),Skel=skel,Atlas=atlas,Layers=v.TryGetProperty("layers",out var layers)?layers.Deserialize<List<SpineLayer>>(Json)??[]:[]});
+            }
+        }
+        if(item is null && files.FirstOrDefault(f=>f.EndsWith(".skel",StringComparison.OrdinalIgnoreCase)) is {} skeleton)
+        {
+            // Do not index variant subfolders as separate wallpapers.
+            if(insideIndexedSpine?.Invoke()==true)return null;
+            var atlas=Path.ChangeExtension(skeleton,".atlas");
+            if(File.Exists(atlas)) { item=Build(dir,skeleton,"spine");item.Variants.Add(new(){Id=item.Name,Skel=Path.GetFileName(skeleton),Atlas=Path.GetFileName(atlas)}); }
+        }
+        return item;
+    }
+
+    private static void ReadResourceSize(LibraryItem item)
+    {
+        try
+        {
+            item.ResourceBytes=Directory.EnumerateFiles(item.ResourceDirectory,"*",new EnumerationOptions
+            {
+                RecurseSubdirectories=true, IgnoreInaccessible=true, AttributesToSkip=FileAttributes.ReparsePoint
+            }).Sum(file=>new FileInfo(file).Length);
+            item.ResourceModifiedAt=File.GetLastWriteTimeUtc(item.EntryFile);
+        }
+        catch(IOException) { }
+    }
+
+    private LibraryItem? MergeScannedResource(LibraryCatalog catalog, LibraryItem item, bool prepared=false)
+    {
+        if(catalog.Items.Any(i=>i.ResourceOrigins.Any(entry=>entry.Equals(item.EntryFile,StringComparison.OrdinalIgnoreCase))
+            &&!i.EntryFile.Equals(item.EntryFile,StringComparison.OrdinalIgnoreCase)))return null;
+        var retained=catalog.Items.FirstOrDefault(i=>i.EntryFile.Equals(item.EntryFile,StringComparison.OrdinalIgnoreCase));
+        if(retained is not null)
+        {
+            item.Id=retained.Id;item.IndexPath=retained.IndexPath;item.ResourceOrigins=retained.ResourceOrigins;
+            item.ResourceRevision=retained.ResourceRevision;item.ResourcePreferenceHistory=retained.ResourcePreferenceHistory;
+        }
+        var old=catalog.Items.FirstOrDefault(i=>i.Id==item.Id);
+        if(old is not null)
+        {
+            item.SrVersionId=old.SrVersionId;item.Palette=old.Palette?.DeepClone().AsObject();item.SupplementDirectory=old.SupplementDirectory;
+            item.LastAccess=old.LastAccess;item.LastViewedAt=old.LastViewedAt??old.LastAccess;item.Notes=old.Notes;
+            item.FavoriteFolderIds=old.FavoriteFolderIds;item.LayerGroups=old.LayerGroups;item.AnimationIds=old.AnimationIds;
+            item.Preferences=old.Preferences;item.HasThumbnail=old.HasThumbnail;item.ThumbnailVersion=old.ThumbnailVersion;
+            item.UsageSeconds=old.UsageSeconds;catalog.Items.Remove(old);
+        }
+        if(!prepared){ReadResourceSize(item);Validate(item);}
+        catalog.Items.Add(item);
+        item.HasThumbnail=HasThumbnailFile(item);AttachPalette(item);SaveItem(item);
+        return item;
+    }
+
+    internal LibraryItem RegisterSource(string directory,string kind)
+    {
+        directory=Canonical(directory);
+        var item=ReadResourceDirectory(directory);
+        if(item is null||item.Kind!=kind)throw new IOException("文件已下载，但资源尚未被播放器识别");
+        ReadResourceSize(item);
+        Validate(item);
+        if(!item.Valid)throw new IOException(item.InvalidReason);
+        return Edit(catalog=>
+        {
+            var indexed=MergeScannedResource(catalog,item,prepared:true)??throw new IOException("旧资源位置已由其他版本替代");
+            AddSource(catalog,directory);
+            catalog.Items.Sort((first,second)=>StringComparer.OrdinalIgnoreCase.Compare(first.Name,second.Name));
+            return indexed;
+        });
+    }
+
     public Task<LibraryCatalog> ScanAsync() => Task.Run(()=>Edit(s=> {
         var found=new Dictionary<string,LibraryItem>();
         var visited=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -354,30 +439,12 @@ public sealed partial class WallpaperLibrary
                 if(!visited.Add(dir)||((dir.Equals(_root,StringComparison.OrdinalIgnoreCase)||dir.StartsWith(_root+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))&&!dir.StartsWith(Path.Combine(_root,"data"),StringComparison.OrdinalIgnoreCase)))continue;
                 try
                 {
-                    var files=Directory.GetFiles(dir);
-                    var model=files.FirstOrDefault(f=>Path.GetFileName(f).Equals("model3.json",StringComparison.OrdinalIgnoreCase))??files.FirstOrDefault(f=>f.EndsWith(".model3.json",StringComparison.OrdinalIgnoreCase));
-                    LibraryItem? item=null;
-                    if(model is not null)item=Build(dir,model,"live2d");
-                    else if(files.FirstOrDefault(f=>Path.GetFileName(f).Equals("data.json",StringComparison.OrdinalIgnoreCase)) is {} dataFile)
+                    var item=ReadResourceDirectory(dir,()=>
                     {
-                        var data=Read(dataFile);
-                        if(Text(data,"kind")=="picture"||Text(data,"base")is not null)item=Build(dir,dataFile,"picture");
-                        if(data.TryGetProperty("variants",out var variants)&&variants.ValueKind==JsonValueKind.Array)
-                        {
-                            item=Build(dir,dataFile,"spine");item.Name=Text(data,"name")??item.Name;item.DefaultVariant=Text(data,"default_variant");
-                            foreach(var v in variants.EnumerateArray())if(Text(v,"skel") is {} skel&&Text(v,"atlas") is {} atlas)item.Variants.Add(new(){Id=Text(v,"id")??Path.GetFileNameWithoutExtension(skel),Skel=skel,Atlas=atlas,Layers=v.TryGetProperty("layers",out var layers)?layers.Deserialize<List<SpineLayer>>(Json)??[]:[]});
-                        }
-                    }
-                    if(item is null && files.FirstOrDefault(f=>f.EndsWith(".skel",StringComparison.OrdinalIgnoreCase)) is {} skeleton)
-                    {
-                        // A scan root may point inside a known package. Resolve
-                        // its ancestor manifest before treating a raw variant as an object.
                         var ancestor=Directory.GetParent(dir);
-                        while(ancestor is not null && !File.Exists(Path.Combine(ancestor.FullName,"data.json")))ancestor=ancestor.Parent;
-                        if(ancestor is not null && found.Values.Any(i=>i.ResourceDirectory.Equals(ancestor.FullName,StringComparison.OrdinalIgnoreCase)))continue;
-                        var atlas=Path.ChangeExtension(skeleton,".atlas");
-                        if(File.Exists(atlas)) { item=Build(dir,skeleton,"spine");item.Variants.Add(new(){Id=item.Name,Skel=Path.GetFileName(skeleton),Atlas=Path.GetFileName(atlas)}); }
-                    }
+                        while(ancestor is not null&&!File.Exists(Path.Combine(ancestor.FullName,"data.json")))ancestor=ancestor.Parent;
+                        return ancestor is not null&&found.Values.Any(i=>i.ResourceDirectory.Equals(ancestor.FullName,StringComparison.OrdinalIgnoreCase));
+                    });
                     if(item is not null){found[item.Id]=item;continue;} // package descendants are not separate wallpapers
                     foreach(var sub in Directory.GetDirectories(dir))if(!Path.GetFileName(sub).EndsWith("_cv",StringComparison.OrdinalIgnoreCase)&&!File.GetAttributes(sub).HasFlag(FileAttributes.ReparsePoint))stack.Push(sub);
                 }
@@ -388,14 +455,7 @@ public sealed partial class WallpaperLibrary
         s.Items.RemoveAll(i=>i.Kind=="video");
         foreach(var item in found.Values)
         {
-            if(s.Items.Any(i=>i.ResourceOrigins.Any(entry=>entry.Equals(item.EntryFile,StringComparison.OrdinalIgnoreCase))&&!i.EntryFile.Equals(item.EntryFile,StringComparison.OrdinalIgnoreCase)))continue;
-            var retained=s.Items.FirstOrDefault(i=>i.EntryFile.Equals(item.EntryFile,StringComparison.OrdinalIgnoreCase));
-            if(retained is not null){item.Id=retained.Id;item.IndexPath=retained.IndexPath;item.ResourceOrigins=retained.ResourceOrigins;item.ResourceRevision=retained.ResourceRevision;item.ResourcePreferenceHistory=retained.ResourcePreferenceHistory;}
-            var old=s.Items.FirstOrDefault(i=>i.Id==item.Id);
-            if(old is not null){item.Palette=old.Palette?.DeepClone().AsObject();item.SupplementDirectory=old.SupplementDirectory;item.LastAccess=old.LastAccess;item.LastViewedAt=old.LastViewedAt??old.LastAccess;item.Notes=old.Notes;item.FavoriteFolderIds=old.FavoriteFolderIds;item.LayerGroups=old.LayerGroups;item.AnimationIds=old.AnimationIds;item.Preferences=old.Preferences;item.HasThumbnail=old.HasThumbnail;item.ThumbnailVersion=old.ThumbnailVersion;item.UsageSeconds=old.UsageSeconds;s.Items.Remove(old);}
-            try {item.ResourceBytes=Directory.EnumerateFiles(item.ResourceDirectory,"*",new EnumerationOptions{RecurseSubdirectories=true,IgnoreInaccessible=true,AttributesToSkip=FileAttributes.ReparsePoint}).Sum(file=>new FileInfo(file).Length);item.ResourceModifiedAt=File.GetLastWriteTimeUtc(item.EntryFile);}catch(IOException){}
-            Validate(item);s.Items.Add(item);
-            item.HasThumbnail=HasThumbnailFile(item);AttachPalette(item);SaveItem(item);
+            MergeScannedResource(s,item);
         }
         foreach(var item in s.Items.Where(i=>!found.ContainsKey(i.Id))){Validate(item);SaveItem(item);}
         s.Items=s.Items.OrderBy(i=>i.Name,StringComparer.OrdinalIgnoreCase).ToList();s.ScannedAt=DateTimeOffset.UtcNow;return s;
@@ -460,7 +520,20 @@ public sealed partial class WallpaperLibrary
         if(groups.DistinctBy(group=>group.Id).Count()!=groups.Count)throw new InvalidDataException("分组 ID 重复");
         var item=s.Items.First(i=>i.Id==id);item.LayerGroups=groups;SaveItem(item);return true;
     });
-    public void Note(string id,string key,string value) => Edit(s=>{var item=s.Items.First(i=>i.Id==id);item.Notes[key]=value;if(key=="favorite"){if(value=="true"&&item.FavoriteFolderIds.Count==0)item.FavoriteFolderIds.Add("default");if(value!="true")item.FavoriteFolderIds.Clear();}SaveItem(item);return true;});
+    private LibraryItem UpdateNote(string id,string key,string value)=>Edit(catalog=>
+    {
+        var item=catalog.Items.First(i=>i.Id==id);
+        item.Notes[key]=value;
+        if(key=="favorite")
+        {
+            if(value=="true"&&item.FavoriteFolderIds.Count==0)item.FavoriteFolderIds.Add("default");
+            if(value!="true")item.FavoriteFolderIds.Clear();
+        }
+        SaveItem(item);
+        return item;
+    });
+    public void Note(string id,string key,string value)=>UpdateNote(id,key,value);
+    internal LibraryItem SetFavorite(string id,bool favorite)=>UpdateNote(id,"favorite",favorite?"true":"false");
     public void FavoriteAssign(string id,IEnumerable<string> folders)=>Edit(s=>{var item=s.Items.First(i=>i.Id==id);item.FavoriteFolderIds=folders.Distinct().Where(f=>s.FavoriteFolders.Any(g=>g.Id==f)).ToList();item.Notes["favorite"]=item.FavoriteFolderIds.Count>0?"true":"false";SaveItem(item);return true;});
     public void FavoriteFolderEdit(string action,string? id,string? name)=>Edit(s=>{
         name=name?.Trim();if(action is "create" or "rename"&&(string.IsNullOrWhiteSpace(name)||name.Length>60))throw new InvalidDataException("收藏夹名称须为1–60个字符");

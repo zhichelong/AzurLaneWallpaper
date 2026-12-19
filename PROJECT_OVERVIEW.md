@@ -1,6 +1,6 @@
 # Project overview / 项目概览
 
-Current baseline: **1.2.1**. This document describes the public source layout and implemented boundaries. It is not the private development log or a permission to redistribute game content.
+Current release: **1.2.2** (2026-12-19). This document describes the public source layout and implemented boundaries. It is not the private development log or a permission to redistribute game content.
 
 ## Purpose
 
@@ -15,7 +15,7 @@ The application does not implement game account login, purchases or the entire g
 | Host | `src/Host/Program.cs`, `AppRuntime.cs`, `Live2DWindow.cs`, `SettingsWindow.cs` |
 | Portable paths | `src/Host/PathManager.cs`, `ProductInformation.cs` |
 | Library and metadata | `WallpaperLibrary.cs`, `LibrarySnapshots.cs`, `ResourceMetadataStore.cs`, `WikiSkinInfo.cs` |
-| Online catalogue and transfers | `OnlineCatalog.cs`, `OnlineDownloads.cs`, `DownloadFallback.cs`, `OnlineValidation.cs`, `SpineAtlasDependencies.cs` |
+| Online catalogue and transfers | `OnlineCatalog.cs`, `OnlineDownloads.cs`, `DownloadWorker.cs`, `DownloadFallback.cs`, `OnlineValidation.cs`, `SpineAtlasDependencies.cs` |
 | Image composition | `src/Frontend/js/picture.js`, `picture-compositor.js` |
 | Live2D | `app.js`, `live2d-renderer.js`, `motion-runner.js`, `interaction-engine.js`, `interaction-config.js`, `interaction-resolver.js`, `drag-controller.js`, `behavior-state.js` |
 | Spine | `dynamic.js`, `spine-runtime.js`, `spine-atlas.js`, `spine-animation-bindings.js`, `spine-scene-images.js`, `spine-inspector.js` |
@@ -23,6 +23,7 @@ The application does not implement game account login, purchases or the entire g
 | Layers | `layer-inspector.js`, `layer-analysis.js`, `layer-picking.js`; host `LayerGroups.cs`, `LayerAnalysis.cs` |
 | Audio and subtitles | `audio-controller.js`, `resource-audio.js`, `subtitles.js`; host `AudioTools.cs`, `AudioMaintenance.cs` |
 | Export and jobs | `BackgroundTasks.cs`, `VideoExportWorker.cs`, `VideoExport.cs`, `PictureExport.cs`, `ExportPreview.cs`, `OutputNaming.cs` |
+| Experimental super-resolution | `SuperResolution.cs`, `SuperResolutionEngine.cs`, `SuperResolutionPixels.cs`, `SuperResolutionStore.cs` |
 | Lively | `ExternalPrograms.cs`, `LivelyIntegration.cs`, `LivelyMedia.cs` |
 
 Paths without a full prefix in the table belong to the indicated Host or Frontend/js directory.

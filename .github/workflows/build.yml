@@ -24,3 +24,9 @@ jobs:
         run: dotnet run --project tests/Naming/Naming.csproj -c Release
       - name: Resource-free frontend tests
         run: node tests/frontend.mjs
+
+      - name: Super-resolution storage and geometry tests
+        run: |
+          dotnet run --project tests/SuperResolutionTests/SuperResolutionTests.csproj -c Release
+          node tests/super-resolution.mjs
+          node tests/live2d-texture-sampling.mjs

@@ -8,7 +8,7 @@ import {
 } from "./host.js";
 import {applySceneBackground} from './scene-background.js';
 import {capturePalette} from './palette.js';
-import {installViewControls,clampViewScale} from './view-controls.js';
+import {installViewControls,clampViewScale,setViewScaleRange,viewScaleLimits} from './view-controls.js';
 import { Logger } from "./logger.js";
 import { fetchJson, deferred } from "./utils.js";
 import { analyzeModel } from "./model-analyzer.js";
@@ -265,6 +265,8 @@ async function handleHostCommand(message) {
       alw.renderer.wallpaper[command.slice(4)]=Boolean(value);if(!value)alw.viewControls?.cancel();
     } else if(command==='set.magnificationInterpolation'&&alw.renderer){
       alw.renderer.wallpaper.magnificationInterpolation=Boolean(value);alw.renderer.setMagnificationInterpolation();alw.renderer.app.renderer.render(alw.renderer.app.stage);
+    } else if (command === "set.zoomRange" && alw.renderer) {
+      setViewScaleRange(value);alw.renderer.wallpaper.scale=clampViewScale(alw.renderer.wallpaper.scale);alw.renderer.resize();
     } else if (command === "set.scale" && alw.renderer) {
       alw.renderer.wallpaper.scale = clampViewScale(value);
       alw.renderer.resize();
@@ -710,7 +712,7 @@ async function boot() {
       wallpaper.magnificationInterpolation=preferences.magnificationInterpolation!==false;
       for(const key of ['offsetPercentX','offsetPercentY','renderEdge'])if(Number.isFinite(preferences[key]))wallpaper[key]=preferences[key];
       for(const key of ["wheelZoom","dragPan"])wallpaper[key]=preferences[key]===true;
-      for (const [key, min, max] of [["scale", 0.1, 50], ["offsetX", -10000, 10000], ["offsetY", -10000, 10000]]) {
+      for (const [key, min, max] of [["scale", viewScaleLimits().min, viewScaleLimits().max], ["offsetX", -10000, 10000], ["offsetY", -10000, 10000]]) {
         if (typeof preferences[key] === "number" && Number.isFinite(preferences[key])) wallpaper[key] = Math.max(min, Math.min(max, preferences[key]));
       }
     }
@@ -736,6 +738,7 @@ async function boot() {
 
     const renderer = new Live2DRenderer({ canvas, wallpaper, logger });
     alw.renderer = renderer;
+    alw.applySuperResolution=descriptor=>renderer.applySuperResolution(descriptor);
     setLoadingText("加载 moc3 / 纹理与动作索引");
     const model = await renderer.load(model3Url);
     alw.model = model;

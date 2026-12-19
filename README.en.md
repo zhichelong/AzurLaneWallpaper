@@ -2,9 +2,9 @@
 
 **Browse Azur Lane artwork, animated illustrations and Live2D in one place. Download what you like and make your own wallpapers.**
 
-[Download portable app](https://github.com/zhichelong/AzurLaneWallpaper/releases/latest) · [简体中文](README.md) · [Screenshots](#screenshots) · [Build and run](BUILDING.md) · [Changelog](CHANGELOG.md)
+[Download 1.2.2 update](https://github.com/zhichelong/AzurLaneWallpaper/releases/latest) · [简体中文](README.md) · [Screenshots](#screenshots) · [Build and run](BUILDING.md) · [Changelog](CHANGELOG.md)
 
-Windows x64 · Current source: 1.2.2 · Portable release: 1.2.1
+Windows x64 · 1.2.2 · 2026-12-19
 
 ![AzurLane Wallpaper: images, Spine and Live2D](media/overview.svg)
 
@@ -36,10 +36,13 @@ This is an independent community tool. Online content depends on community resou
 | Live2D | Render Cubism models with resource-driven clicks, drags, state/pose transitions, interaction guides, voice lines and subtitles |
 | Layers and framing | Independent previews, visibility, opacity, groups, on-screen location, point picking, background analysis and reference-layer export framing |
 | Library | Search, filters, grouped sorting, favorites, notes, related wallpapers, usage records, network/actual previews and palettes |
+| AI super-resolution (experimental) | Optional Real-ESRGAN engines, selectable enhanced texture versions for image sets/Spine/Live2D, external image batches, version management and export integration |
 | Export | Background task queues, short framing previews, resolution, quality, encoders, output naming and optional backgrounds for transparent areas |
 | Desktop handoff | Send generated images or MP4 files to the external Lively Wallpaper application for independent playback |
 
 Live2D video export can retain entrance animations, current interaction state and layer effects. It also exposes source/effective pose and effect periods for loop adjustment. Default settings and export options use remembered collapsible sections.
+
+Super-resolution is experimental. Engines and models are installed on demand. Results and VRAM use vary by resource and device. See the [super-resolution guide](SUPER_RESOLUTION.md) (Chinese).
 
 ## Screenshots
 
@@ -55,10 +58,10 @@ These are actual application screens using original geometric demo content creat
 
 The current target is **Windows x64**. A complete portable package includes self-contained .NET 10, a fixed WebView2 runtime and media tools; end users do not need the .NET SDK or Chrome. WebGL-capable graphics drivers are required. NVENC options need compatible NVIDIA encoding hardware, while software encoding does not. A complete minimum Windows/GPU/VRAM compatibility matrix has not been established.
 
-1. Extract an audited complete portable package, keep `dependencies/`, and run `AzurLaneWallpaper.exe`. Download the existing [1.2.1 portable package](https://github.com/zhichelong/AzurLaneWallpaper/releases/tag/v1.2.1). Current source is 1.2.2, adding GitHub links in About. No separate 1.2.2 portable package is provided yet. See [BUILDING.md](BUILDING.md) to build it.
+1. For a new setup, extract the [1.2.1 portable package](https://github.com/zhichelong/AzurLaneWallpaper/releases/tag/v1.2.1) first. Extract the [1.2.2 update](https://github.com/zhichelong/AzurLaneWallpaper/releases/tag/v1.2.2-20261219) into the same folder and replace matching app files. Existing 1.2.1 users can apply the update directly.
 2. Use Wallpaper / Add to scan or import supported, already organized local resources, or refresh the online catalogue and review a download plan.
 3. Adjust the view, playback and layers. Export from Tools / Export and inspect progress under Tasks.
-4. Close the application before upgrading. Retain and move the entire personal `root` directory to the new portable folder. External resource references still require their original files.
+4. Close the application before upgrading and keep `root/` and `dependencies/`. If moving to a new folder, migrate the whole `root/` directory and retain any referenced external files.
 
 Personal data lives in `root/`. Default outputs are `root/Screenshots/` and `root/Video/`. These directories are not source repository content.
 

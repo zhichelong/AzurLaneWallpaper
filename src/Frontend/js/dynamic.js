@@ -1,10 +1,12 @@
+import {srEntry,srImage,checkTextureLimit} from './super-resolution.js';
+import {preserveSpineTextureSize} from './spine-texture-size.js';
 import {installExportBackground} from './export-background.js';
 import {loadCustomFonts} from './custom-fonts.js';
 await loadCustomFonts(window.__HOST__?.resource?.customFonts||[]);
 import {installLayerPicking} from './layer-picking.js';
 import {createSharedFrameStream} from './shared-frame-stream.js';
 import {applySceneBackground} from './scene-background.js';
-import {installViewControls,clampViewScale} from './view-controls.js';
+import {installViewControls,clampViewScale,setViewScaleRange,viewScaleLimits} from './view-controls.js';
 import {measureSpineBounds,unionBounds,nativeSize} from './spine-framing.js';
 import {createSpineInspector} from './spine-inspector.js';
 import {resourceAudio} from './resource-audio.js';
@@ -42,7 +44,7 @@ function save(){post({type:'library.preferences',itemId:resource.id,value:prefs}
 function exportSize(resolution='native') {
   const textureEdge=Object.keys(textures).length?Math.max(...Object.values(textures).flatMap(t=>[t.width,t.height])):Math.max(originalWidth,originalHeight);
   const rect=exportFrame||bounds;
-  if(resolution==='native')return {...nativeSize(rect,textureEdge),textureEdge};
+  if(resolution==='native'){const scale=resource.superResolution?.scale||1,size=nativeSize(rect,textureEdge);return {width:size.width*scale,height:size.height*scale,textureEdge:textureEdge*scale};}
   const edge=resolution==='canvas'?Math.max(originalWidth,originalHeight):Number(resolution);
   if(!Number.isFinite(edge)||edge<1||edge>32768)throw Error('不支持的导出分辨率');
   return {width:Math.max(1,Math.round(rect.width*edge/Math.max(rect.width,rect.height))),height:Math.max(1,Math.round(rect.height*edge/Math.max(rect.width,rect.height))),textureEdge};
@@ -70,7 +72,7 @@ async function loadLayer(desc){
   const pages=text.split(/\r?\n/).filter(line=>line.trim()&&!/^\s/.test(line)&&/\.(png|jpe?g|webp)$/i.test(line.trim())).map(line=>line.trim()),pageTextures={};
   await Promise.all(pages.map(async name=>{
     const source=new URL(name,atlasUrl).href;
-    if(!textures[source])textures[source]=await new Promise((resolve,reject)=>{const img=new Image();img.crossOrigin='anonymous';img.onload=()=>resolve({image:img,width:img.naturalWidth,height:img.naturalHeight,gl:modern?new rt.GLTexture(context,img,modernAtlas.pages.find(p=>p.name===name)?.pma??false,true):new spine.webgl.GLTexture(managed,img,true)});img.onerror=()=>reject(Error('无法加载图集 '+name));img.src=source;});
+    if(!textures[source]){const img=await srImage(resource,source);checkTextureLimit(managed.gl,img);const entry=srEntry(resource,source);textures[source]={image:img,width:entry?.width||img.naturalWidth,height:entry?.height||img.naturalHeight,gl:modern?new rt.GLTexture(context,img,modernAtlas.pages.find(p=>p.name===name)?.pma??false,true):new spine.webgl.GLTexture(managed,img,true)};}
     pageTextures[name]=textures[source];
   }));
   const lines=text.split(/\r?\n/).map(line=>line.replace(/[ \t]+$/,''));
@@ -80,6 +82,7 @@ async function loadLayer(desc){
     lines[n+1]=`size: ${img.width},${img.height}`;
     for(let k=n+2;k<lines.length&&!pageTextures[lines[k].trim()];k++)lines[k]=lines[k].replace(/^(\s*)(xy|size|orig|offset):\s*(-?[\d.]+),\s*(-?[\d.]+)(.*)$/,(_,space,key,x,y,end)=>`${space}${key}: ${Number(x)*fx},${Number(y)*fy}${end}`);
   }
+  if(!modern)for(const t of Object.values(pageTextures))preserveSpineTextureSize(t.gl,t.width,t.height);
   const atlas=modernAtlas||new spine.TextureAtlas(lines.join('\n'),name=>pageTextures[name]?.gl||null);
   if(modern)for(const page of atlas.pages)page.setTexture(pageTextures[page.name].gl);
   const loader=new rt.AtlasAttachmentLoader(atlas),reader=selected.json?new rt.SkeletonJson(loader):new rt.SkeletonBinary(loader),data=reader.readSkeletonData(selected.json||bytes),skeleton=modern?adaptSkeleton43(new rt.Skeleton(data),rt):new rt.Skeleton(data);
@@ -99,7 +102,7 @@ async function spineLoad(){
   for(const [index,desc]of descriptions.entries()){const layer=await loadLayer(desc);layer.id=(variant.id||'original')+':'+desc.skel+'@'+(desc.sortingOrder||0)+'#'+index;spineLayers.push(layer);}
   const main=spineLayers.find(l=>l.desc.skel===variant.skel)||spineLayers[0];({skeleton,state,data,animation}=main);
   for(const [index,desc]of(variant.images||[]).entries()){
-   const source=url(desc.file);if(!textures[source])textures[source]=await new Promise((resolve,reject)=>{const image=new Image();image.crossOrigin='anonymous';image.onload=()=>resolve({image,width:image.naturalWidth,height:image.naturalHeight,gl:createSceneImageTexture(managed,image)});image.onerror=()=>reject(Error('无法加载外部场景图片 '+desc.file));image.src=source;});
+   const source=url(desc.file);if(!textures[source]){const image=await srImage(resource,source);checkTextureLimit(managed.gl,image);const entry=srEntry(resource,source);textures[source]={image,width:entry?.width||image.naturalWidth,height:entry?.height||image.naturalHeight,gl:createSceneImageTexture(managed,image)};}
    const layer=createSceneImageLayer(desc,textures[source]);layer.id=(variant.id||'original')+':image:'+desc.file+'#'+index;spineLayers.push(layer);
   }
   animationBindings=spineAnimationBindings(spineLayers,main);
@@ -183,6 +186,7 @@ async function command(message){
     case 'set.renderEdge':prefs.renderEdge=Number(value)||0;resize();break;
     case 'set.offsetPercent':prefs.offsetPercentX=Number(value.x)||0;prefs.offsetPercentY=Number(value.y)||0;resize();break;
     case 'set.wheelZoom':case 'set.dragPan':prefs[message.command.slice(4)]=Boolean(value);if(!value)viewControls.cancel();break;
+    case 'set.zoomRange':setViewScaleRange(value);prefs.scale=clampViewScale(prefs.scale);draw();break;
     case 'set.scale':prefs.scale=clampViewScale(value);draw();break;
     case 'set.magnificationInterpolation':prefs.magnificationInterpolation=Boolean(value);setMagnificationInterpolation();draw();break;
     case 'set.offset':delete prefs.offsetPercentX;delete prefs.offsetPercentY;prefs.offsetX=Number(value.x)||0;prefs.offsetY=Number(value.y)||0;draw();break;
@@ -196,6 +200,12 @@ async function command(message){
   if(message.command.startsWith('set.')||message.command==='reset.view')save();send();
 }
 function dispose(){if(disposed)return;layerPicking.dispose();frameStream.dispose();viewControls.dispose();inspector?.dispose();disposed=true;sound?.dispose();cancelAnimationFrame(frame);clearInterval(timer);video.pause();Object.values(textures).forEach(t=>t.gl.dispose());renderer?.dispose();renderer43?.dispose();}
+api.applySuperResolution=async descriptor=>{
+ const replacements=[];for(const[file,t]of Object.entries(textures)){const image=await srImage(resource,file,descriptor);checkTextureLimit(managed.gl,image);replacements.push({t,image,old:t.image});}
+ try{for(const{t,image}of replacements){t.gl._image=image;t.gl.update(t.gl.useMipMaps);if(managed.gl.getError()!==managed.gl.NO_ERROR)throw Error('无法加载超分纹理，显存可能不足');t.image=image;}}
+ catch(e){for(const{t,old}of replacements){t.gl._image=old;t.gl.update(t.gl.useMipMaps);t.image=old;}setMagnificationInterpolation();throw e;}
+ resource.superResolution=descriptor;setMagnificationInterpolation();draw();send();return true;
+};
 api.setPaused=p=>command({type:'runtime.command',command:'set.paused',value:p});api.capture=options=>capture(typeof options==='string'?options:options?.resolution);api.getStatus=()=>({loaded:!disposed,elapsed,paused,measuring,animation,durationSeconds:data?.findAnimation(animation)?.duration||0,error:api.error,bounds,framing:framingReport,layers:spineLayers.length,declared:{x:data?.x,y:data?.y,width:data?.width,height:data?.height}});
 api.snapshotExportState=()=>({kind:'spine',animation,variant:prefs.variant||resource.defaultVariant,spineBoundsMode:prefs.spineBoundsMode||'content',framingBounds:{...bounds},spineLayers:structuredClone(prefs.spineLayers||{}),tracks:spineLayers.map(l=>({id:l.id,animation:l.state.getCurrent(0)?.animation.name,time:l.state.getCurrent(0)?.trackTime||0}))});
 api.restoreExportState=(value,apply=true)=>{if(value?.spineBoundsMode)prefs.spineBoundsMode=value.spineBoundsMode;if(framingReport)applyFraming(framingReport);if(value?.framingBounds)bounds={...value.framingBounds};if(apply&&value?.spineLayers)prefs.spineLayers=structuredClone(value.spineLayers);else if(!apply)delete prefs.spineLayers;return true;};

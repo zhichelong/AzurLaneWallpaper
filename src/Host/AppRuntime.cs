@@ -34,8 +34,11 @@ public sealed partial class AppRuntime
         Library = new WallpaperLibrary(Paths.DataDirectory,()=>WallpaperTools.ThumbnailFormat,Path.Combine(Paths.RuntimeDirectory,"Vips","bin","vips.exe"));
         RelocatePortableData();
         LoadDefaults();
-        Online=new OnlineService(Paths.DataDirectory,Library,()=>System.Windows.Application.Current.Dispatcher.BeginInvoke(()=>SendOnlineState()));
+        Online=new OnlineService(Paths.DataDirectory,Library,QueueOnlineUpdate);
+        Online.UseDownloadWorker=true;
         Online.DownloadSettings=()=>Defaults.Downloads;
+        Online.DownloadParallelism=()=>Performance.DownloadConcurrency;
+        Online.MixedDownloadServers=()=>Performance.MixedDownloadServers;
         Online.AudioStorageFormat=()=>Defaults.AudioStorageFormat;Online.AudioConcurrency=()=>Performance.AudioConcurrency;Online.AudioFfmpeg=Paths.FfmpegExe;Online.AudioMutationBlocked=()=>_audioMutationActive;
         if(Library.SourceCount==0 && Directory.Exists(Paths.WallpapersDirectory)) Library.AddSource(Paths.WallpapersDirectory);
         _usageTimer=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromSeconds(30)};
@@ -48,21 +51,49 @@ public sealed partial class AppRuntime
     public OnlineService Online {get;}
     private int _onlineRevision;
     private string? _audioSupplementSignature;
-    public void SendOnlineState(bool includeCatalog=false)
+    private int _onlineUpdateQueued;
+    private void QueueOnlineUpdate()
     {
-        Settings?.PostMessage(new{type="online.state",state=Online.State(includeCatalog)});SendTasks();
+        if(Interlocked.Exchange(ref _onlineUpdateQueued,1)!=0)return;
+        var dispatcher=System.Windows.Application.Current.Dispatcher;
+        dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background,(Action)(async()=>
+        {
+            await Task.Delay(150);
+            Interlocked.Exchange(ref _onlineUpdateQueued,0);
+            SendOnlineState(includePlan:false);
+        }));
+    }
+    public void SendOnlineState(bool includeCatalog=false,bool includePlan=true)
+    {
+        Settings?.PostMessage(new{type="online.state",state=Online.State(includeCatalog,includePlan)});SendTasks();
         if(_onlineRevision==Online.LibraryRevision)return;
         _onlineRevision=Online.LibraryRevision;LibraryRevision++;
-        if(CurrentItem is not null&&Library.Find(CurrentItem.Id)is {} refreshed){
-            var resourceChanged=CurrentItem.ResourceDirectory!=refreshed.ResourceDirectory||CurrentItem.ResourceRevision!=refreshed.ResourceRevision;
+        _=RefreshDownloadedLibrary();
+    }
+    private async Task RefreshDownloadedLibrary()
+    {
+        var current=CurrentItem;
+        if(current is not null)
+        {
+            try
+            {
+                var refreshed=await Task.Run(()=>Library.Find(current.Id));
+                if(refreshed is not null&&ReferenceEquals(CurrentItem,current))
+                    RefreshDownloadedItem(current,refreshed);
+            }
+            catch(Exception error){LogHostError("download-library-state",error);}
+        }
+        SendLibraryState();
+    }
+    private void RefreshDownloadedItem(LibraryItem current,LibraryItem refreshed)
+    {
+            var resourceChanged=current.ResourceDirectory!=refreshed.ResourceDirectory||current.ResourceRevision!=refreshed.ResourceRevision;
             CurrentItem=refreshed;
             if(resourceChanged)_ = Live2D?.NavigateItemAsync(refreshed);
             var signature=refreshed.Id+":"+refreshed.SupplementDirectory+":"+(refreshed.SupplementDirectory is not null?Directory.GetLastWriteTimeUtc(refreshed.SupplementDirectory).Ticks:0);
             if(signature!=_audioSupplementSignature&&refreshed.SupplementDirectory is not null){
                 _audioSupplementSignature=signature;if(!resourceChanged)_ = Live2D?.ReloadAudioAsync(refreshed);
             }
-        }
-        SendLibraryState();
     }
     public LibraryItem? CurrentItem { get; private set; }
     private readonly System.Windows.Threading.DispatcherTimer _usageTimer;
@@ -79,7 +110,7 @@ public sealed partial class AppRuntime
         if(id is null && Options.WallpaperId=="default")id=catalog.SelectedId;
         if(id is null)
         {
-            var name=Options.WallpaperId;
+            var name=Options.WallpaperId=="default"?"sebao_2":Options.WallpaperId;
             id=catalog.Items.Find(i=>i.ResourceDirectory.Equals(Path.Combine(Paths.WallpapersDirectory,name),StringComparison.OrdinalIgnoreCase))?.Id;
         }
         if(id is not null)
@@ -404,6 +435,8 @@ public sealed partial class AppRuntime
         if(await HandleConfigurationAsync(command,root.TryGetProperty("value",out var cv)?cv:default))return;
         if(HandleWallpaperTools(command,root.TryGetProperty("value",out var wt)?wt:default))return;
         if(HandleExternalPrograms(command,root.TryGetProperty("value",out var externalValue)?externalValue:default))return;
+        if(await HandleSr(command,root.TryGetProperty("value",out var srValue)?srValue:default))return;
+        if(await HandleFavoriteAsync(command,root.TryGetProperty("value",out var favoriteValue)?favoriteValue:default))return;
         if(command.StartsWith("online."))
         {
             try
@@ -411,6 +444,7 @@ public sealed partial class AppRuntime
                 var v=root.TryGetProperty("value",out var ov)?ov:default;
                 if(command=="online.refresh")await Online.RefreshCatalogAsync();
                 else if(command=="online.metadata.refresh")await Online.RefreshWikiAsync();
+                else if(command=="online.metadata.item")await Online.RefreshItemMetadataAsync(v.TryGetProperty("id",out var metadataId)?metadataId.GetString():null,v.TryGetProperty("key",out var metadataKey)?metadataKey.GetString():null);
                 else if(command=="online.state")SendOnlineState(true);
                 else if(command=="online.audio.identify"){
                     var target=await Online.IdentifyAudioItemAsync(v.GetProperty("id").GetString()!);SendOnlineState(true);
@@ -434,7 +468,8 @@ public sealed partial class AppRuntime
                 }
                 else if(command=="online.batch"){
                     var keys=v.GetProperty("keys").EnumerateArray().Select(x=>x.GetString()!).Distinct().ToArray();
-                    await Online.BatchAsync(keys,v.GetProperty("server").GetString()!,v.TryGetProperty("voice",out var bv)&&bv.ValueKind!=JsonValueKind.Null?bv.GetBoolean():null);
+                    var sources=v.TryGetProperty("sources",out var sourceMap)?sourceMap.Deserialize<Dictionary<string,string>>():null;
+                    await Online.BatchAsync(keys,v.GetProperty("server").GetString()!,v.TryGetProperty("voice",out var bv)&&bv.ValueKind!=JsonValueKind.Null?bv.GetBoolean():null,sources);
                 }
                 else if(command=="online.batch.control")await Online.ControlBatchAsync(v.GetString()!);
                 else if(command=="online.link"){
@@ -447,7 +482,8 @@ public sealed partial class AppRuntime
                 }
                 else if(command=="online.control")Online.Control(v.GetProperty("id").GetString()!,v.GetProperty("action").GetString()!);
                 else if(command=="online.controlAll")Online.ControlAll(v.GetString()!);
-                SendOnlineState(command is "online.refresh" or "online.metadata.refresh");SendLibraryState();
+                SendOnlineState(command is "online.refresh" or "online.metadata.refresh" or "online.metadata.item");
+                if(command is "online.refresh" or "online.metadata.refresh" or "online.metadata.item" or "online.link")SendLibraryState();
             }
             catch(Exception e){Settings?.PostMessage(new{type="online.error",error=e.Message});}
             return;
@@ -581,10 +617,11 @@ public sealed partial class AppRuntime
     }
     private async Task PushLibraryState(){
         var window=Settings;if(window is null)return;
+        var characterFavorites=CharacterFavorites.ToArray();
         var currentId=CurrentItem?.Id;var busy=LibraryBusy;var error=LibraryError;var revision=LibraryRevision;var thumbnailProgress=ThumbnailProgress;var thumbnailBusy=ThumbnailBusy;var videoBusy=VideoBusy;var videoProgress=VideoProgress;var videoError=VideoError;var videoPath=VideoPath;var shortcuts=new{enabled=ShortcutsEnabled,commands=ShortcutCommands,errors=ShortcutErrors};
         var result=await Task.Run(()=>{
-            var clock=Stopwatch.StartNew();var catalog=Library.Snapshot();var snapshotMs=clock.Elapsed.TotalMilliseconds;
-            var json=JsonSerializer.Serialize(new{type="library.state",catalog,currentId,busy,error,revision,dataDirectory=Paths.DataDirectory,thumbnailProgress,thumbnailBusy,videoBusy,videoProgress,videoError,videoPath,music=LocalMusic(),shortcuts},SettingsWindow.BridgeJson);
+            var clock=Stopwatch.StartNew();var catalog=Library.Snapshot();DecorateSuperResolution(catalog.Items);Online.DecorateCatalogInfo(catalog.Items);var snapshotMs=clock.Elapsed.TotalMilliseconds;
+            var json=JsonSerializer.Serialize(new{type="library.state",catalog,characterFavorites,currentId,busy,error,revision,dataDirectory=Paths.DataDirectory,thumbnailProgress,thumbnailBusy,videoBusy,videoProgress,videoError,videoPath,music=LocalMusic(),shortcuts},SettingsWindow.BridgeJson);
             return(json,snapshotMs,totalMs:clock.Elapsed.TotalMilliseconds,items:catalog.Items.Count);
         });
         if(Settings!=window)return;window.PostSerialized(result.json);

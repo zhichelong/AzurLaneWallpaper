@@ -175,6 +175,7 @@ export class InteractionEngine {
     const started = await this.playOneShot(motion, {
       kind: "transient",
       returnTo,
+      targetPoseId: targetIdle == null ? null : this.state.idlePoseId,
       priority,
       reason,
       fadeIn: 0.25,
@@ -345,10 +346,16 @@ export class InteractionEngine {
       returnTo: done.returnTo,
       targetPose: done.targetPoseId
     });
+    const finishedRevision = this.sequence;
     if (done.kind === "transient") {
       await this.resume(done.returnTo);
     } else if (done.kind === "transition") {
       await this.startIdle(done.targetPoseId, { fadeIn: 0.3, reason: "transition finished" });
+    }
+    // Apply accepted toggles after the entrance has released its parameters.
+    if (done.toggles && this.sequence === finishedRevision + 1
+      && this.state.idlePoseId === done.targetPoseId && this.runner.active?.loop) {
+      for (const spec of done.toggles) await this.executeResourceRule(spec);
     }
     this.emit();
   }
@@ -375,7 +382,16 @@ export class InteractionEngine {
   async executeResourceRule(spec, { targetIdle = undefined, bypassGate = false, stepIndex = undefined } = {}) {
     const trigger = spec.trigger || {};
     if(!bypassGate && !this.matchesRuleCondition(spec))return {result:'CONDITION_UNMET'};
-    if (!bypassGate && spec.ignoreAction && this.pending && !trigger.focus) return { result: "REJECTED_BUSY" };
+    if (!bypassGate && spec.ignoreAction && this.pending && !trigger.focus) {
+      const parameterToggle = trigger.type === 2 && trigger.circle && Number.isFinite(trigger.target)
+        && !trigger.action && !trigger.actionList?.length && spec.idle === undefined
+        && this.behavior?.rules.some(rule => rule.spec.id === spec.id);
+      if (parameterToggle && this.pending.targetPoseId === this.state.idlePoseId) {
+        (this.pending.toggles ??= []).push(spec);
+        return { result: "QUEUED" };
+      }
+      return { result: "REJECTED_BUSY" };
+    }
     const cursor = this.ruleCursors ??= new Map();
     const list = trigger.action === undefined ? trigger.actionList : null;
     const position = stepIndex ?? cursor.get(spec.id) ?? 0;

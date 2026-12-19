@@ -29,30 +29,38 @@ public sealed class DownloadJob
 {
     public string Id {get;set;}=Guid.NewGuid().ToString("N");public DownloadPlan Plan {get;set;}=new();public string Title {get;set;}="";
     public string Status {get;set;}="queued";public string? Error {get;set;}public int CompletedFiles {get;set;}public long DownloadedBytes {get;set;}public long ReusedBytes {get;set;}
+    [System.Text.Json.Serialization.JsonIgnore] internal int? TransferFileCount {get;set;}
+    [System.Text.Json.Serialization.JsonIgnore] public int TotalFiles=>TransferFileCount??Plan.Files.Count;
     public string? CurrentFile {get;set;}public string? LibraryId {get;set;}public DateTimeOffset CreatedAt {get;set;}=DateTimeOffset.UtcNow;
 }
 public sealed class DownloadBatch
 {
     public string Id {get;set;}=Guid.NewGuid().ToString("N");public string[] Keys {get;set;}=[];public int Cursor {get;set;}
     public string Server {get;set;}="JP";public bool? Voice {get;set;}public string Status {get;set;}="planning";
+    public Dictionary<string,string> Sources {get;set;}=new(StringComparer.Ordinal);
     public int Added {get;set;}public int Skipped {get;set;}public List<string> Errors {get;set;}=[];
 }
 public sealed partial class OnlineService
 {
     public DownloadPlan? CurrentPlan {get;private set;}
     public List<DownloadJob> Jobs {get;private set;}=[];
-    private CancellationTokenSource? _activeCancellation;
-    private string? _activeJob;
-    private bool _pumping;
+    private readonly Dictionary<string,(DownloadJob Job,CancellationTokenSource Cancellation)> _activeDownloads=new();
+    private readonly object _downloadGate=new();
+    private FileStream? _transferLease;
+    private bool _downloadsStopped;
+    public Func<int> DownloadParallelism {get;set;}=()=>1;
+    public Func<bool> MixedDownloadServers {get;set;}=()=>false;
     private long _planRequest;
     public DownloadBatch? Batch {get;private set;}
     public bool BatchBusy {get;private set;}public string? BatchSummary {get;private set;}
-    public async Task BatchAsync(string[] keys,string server,bool? voice=null)
+    public async Task BatchAsync(string[] keys,string server,bool? voice=null,Dictionary<string,string>? sources=null)
     {
-        if(Batch is {Status:"planning" or "paused"})throw new InvalidOperationException("请先完成或取消当前批量规划");
+        if(BatchBusy||Batch is {Status:"planning" or "paused"})throw new InvalidOperationException("请先完成或取消当前批量规划");
         keys=keys.Distinct().ToArray();if(keys.Length==0||keys.Length>10000)throw new InvalidDataException("请选择1–10000项资源");
         if(!new[]{"JP","CN","EN"}.Contains(server))throw new InvalidDataException("下载服务器无效");
-        Batch=new(){Keys=keys,Server=server,Voice=voice};SaveBatch();await ContinueBatchAsync();
+        if(sources is {Count:>0}&&(!MixedDownloadServers()||sources.Any(p=>!keys.Contains(p.Key)||!Find(p.Key).Servers.Contains(p.Value)||p.Value is not ("JP" or "EN" or "CN"))))
+            throw new InvalidDataException("请启用多服务器下载，并为对象选择目录中可用的来源");
+        Batch=new(){Keys=keys,Server=server,Voice=voice,Sources=sources??new()};SaveBatch();await ContinueBatchAsync();
     }
     private void SaveBatch(){if(Batch is not null)Write(Path.Combine(_root,"network","batch.json"),Batch);}
     public async Task ControlBatchAsync(string action)
@@ -71,14 +79,17 @@ public sealed partial class OnlineService
                     // Batch operations never silently download a second copy
                     // of a local candidate. Other versions remain an explicit
                     // choice in the individual dependency inspector.
-                    var matches=Matches(Find(key),batch.Server);
+                    var server=batch.Sources.GetValueOrDefault(key,batch.Server);
+                    var matches=await Task.Run(()=>Matches(Find(key),server));
+                    if(batch.Status!="planning")break;
                     if(matches.Any(m=>m.Valid&&m.Confirmed))batch.Skipped++;
                     else{
                         if(matches.Any(m=>m.Valid&&!m.Confirmed))throw new InvalidOperationException("存在同名本地候选，请在详情中核对后选择");
                         var content=DownloadSettings().Contents[Find(key).Kind];
-                        var plan=await BuildPlanAsync(key,batch.Server,batch.Voice??content.Voice,content.Languages,DownloadSettings().VoiceServer=="auto"?null:DownloadSettings().VoiceServer,DownloadSettings().VoiceVariant);
+                        var plan=await BuildPlanAsync(key,server,batch.Voice??content.Voice,content.Languages,DownloadSettings().VoiceServer=="auto"?null:DownloadSettings().VoiceServer,DownloadSettings().VoiceVariant);
                         if(batch.Status!="planning")break;
                         if(DownloadSettings().IncludeCn&&plan.Server!="CN"&&Find(key).Servers.Contains("CN"))plan.RelatedPlans.Add(await BuildPlanAsync(key,"CN",plan.Voice,plan.Languages,DownloadSettings().VoiceServer=="auto"?null:DownloadSettings().VoiceServer,plan.VoiceVariant,autoFallback:false));
+                        if(batch.Status!="planning")break;
                         EnqueuePlanSet(plan);batch.Added++;
                     }
                 }catch(Exception e){batch.Errors.Add(key+": "+e.Message);}
@@ -95,7 +106,7 @@ public sealed partial class OnlineService
         Batch=ReadObject(Path.Combine(_root,"network","batch.json"))?.Deserialize<DownloadBatch>(Json);
         if(Batch?.Status=="planning")Batch.Status="paused";
     }
-    private void PersistJobs()=>Write(Path.Combine(_root,"network","jobs.json"),new{jobs=Jobs});
+    private void PersistJobs(){lock(_downloadGate)Write(Path.Combine(_root,"network","jobs.json"),new{jobs=Jobs});}
     private static string AssetBase(OnlineResource item,string server)=>$"https://azlassets.nagami.moe/{server}/{(item.Kind=="spine"?"spinepainting":item.Kind=="picture"?"paintingface":"live2d")}/{Uri.EscapeDataString(item.Asset)}/";
     public async Task<DownloadPlan> PlanAsync(string key,string server,bool voice,string[] languages,bool includeCn=false,string? voiceServer=null,int voiceVariant=1,bool? autoFallback=null)
     {
@@ -111,8 +122,8 @@ public sealed partial class OnlineService
     {
         var request=++_planRequest;var resource=Find(key);LibraryItem? target=null;
         if(replaceId is not null){
-            target=_library.Snapshot().Items.FirstOrDefault(i=>i.Id==replaceId)??throw new InvalidOperationException("本地对象已不存在");
-            if(!Matches(resource,server).Any(m=>m.Id==replaceId&&m.Confirmed))throw new InvalidOperationException("资源身份未精确确认，不能替换引用");
+            target=await Task.Run(()=>_library.Find(replaceId))??throw new InvalidOperationException("本地对象已不存在");
+            if(!await Task.Run(()=>Matches(resource,server).Any(m=>m.Id==replaceId&&m.Confirmed)))throw new InvalidOperationException("资源身份未精确确认，不能替换引用");
         }
         var plan=await BuildPlanAsync(key,server,voice,languages,voiceServer,voiceVariant,refresh:true,autoFallback:autoFallback);
         plan.Mode="redownload";plan.ForceDownload=true;plan.ReplaceItemId=replaceId;
@@ -149,7 +160,7 @@ public sealed partial class OnlineService
         languages=languages.Where(x=>new[]{"CN","JP","EN"}.Contains(x)).Distinct().ToArray();
         var legacy=Path.Combine(_root,"data","downloads",server,item.Kind,item.Asset);
         var destination=Directory.Exists(legacy)?legacy:Path.Combine(_root,"data","downloads",server=="CN"?"CN":"International",item.Kind,item.Asset);
-        var plan=new DownloadPlan{Key=key,Server=server,Voice=voice,Languages=languages,Destination=destination,LocalMatches=Matches(item,server)};
+        var plan=new DownloadPlan{Key=key,Server=server,Voice=voice,Languages=languages,Destination=destination,LocalMatches=await Task.Run(()=>Matches(item,server))};
         plan.VoiceServer=voiceServer??server;plan.VoiceVariant=voiceVariant;
         plan.VoiceFollowsServer=voiceServer is null;
         var baseUrl=AssetBase(item,server);
@@ -202,7 +213,8 @@ public sealed partial class OnlineService
     {
         var request=++_planRequest;var item=Find(key);
         if(!new[]{"JP","CN","EN"}.Contains(server)||!item.Servers.Contains(server))throw new InvalidDataException("该服务器尚无此资源");
-        var match=Matches(item,server).FirstOrDefault(m=>m.Valid&&m.Path.Equals(path,StringComparison.OrdinalIgnoreCase))??throw new InvalidOperationException("没有可补充的完整本地对象");
+        var match=await Task.Run(()=>Matches(item,server).FirstOrDefault(m=>m.Valid&&m.Path.Equals(path,StringComparison.OrdinalIgnoreCase)))
+            ??throw new InvalidOperationException("没有可补充的完整本地对象");
         var plan=new DownloadPlan{Mode="supplement",TargetPath=match.Path,Key=key,Server=server,Voice=voice,Languages=languages.Where(x=>new[]{"CN","JP","EN"}.Contains(x)).Distinct().ToArray(),Destination=Path.Combine(_root,"data","supplements",Hash(match.Path.ToUpperInvariant())[..16],server),LocalMatches=[match]};
         plan.VoiceServer=voiceServer??server;plan.VoiceVariant=voiceVariant;
         void Add(string relative,string? url){SafePath(plan.Destination,relative);if(url is null)throw new InvalidDataException("补充来源缺失");if(plan.Files.All(f=>f.Relative!=relative))plan.Files.Add(new(){Relative=relative,Url=url});}
@@ -276,10 +288,29 @@ public sealed partial class OnlineService
     }
     public DownloadJob Enqueue(DownloadPlan plan)
     {
-        var duplicate=Jobs.FirstOrDefault(j=>j.Plan.Destination==plan.Destination&&j.Status is "queued" or "downloading" or "validating");
-        if(duplicate is not null){if(plan.ForceDownload)throw new InvalidOperationException("该目录已有进行中的任务，请完成或取消后重新下载");return duplicate;}
-        var job=new DownloadJob{Plan=plan,Title=Find(plan.Key).Title};Jobs.Add(job);PersistJobs();_changed();_ = PumpAsync();return job;
+        DownloadJob job;
+        lock(_downloadGate)
+        {
+            var duplicate=Jobs.FirstOrDefault(j=>SameDownloadTarget(j.Plan,plan)&&j.Status is "queued" or "downloading" or "validating");
+            if(duplicate is not null)
+            {
+                if(plan.ForceDownload)throw new InvalidOperationException("该目录已有进行中的任务，请完成或取消后重新下载");
+                return duplicate;
+            }
+            job=new DownloadJob{Plan=plan,Title=Find(plan.Key).Title};
+            Jobs.Add(job);
+            PersistJobs();
+        }
+        _changed();
+        ScheduleDownloads();
+        return job;
     }
+    private static bool SamePath(string? a,string? b)=>a is not null&&b is not null&&a.Equals(b,StringComparison.OrdinalIgnoreCase);
+    private static bool SameDownloadTarget(DownloadPlan a,DownloadPlan b)=>SamePath(a.Destination,b.Destination)||
+        a.ReplaceItemId is not null&&a.ReplaceItemId==b.ReplaceItemId||SamePath(a.TargetPath,b.TargetPath);
+    // Reserve the logical object too: a transfer may fall back to another
+    // server and start using that server's staging path.
+    private static bool Conflicts(DownloadPlan a,DownloadPlan b)=>a.Key==b.Key||SameDownloadTarget(a,b);
     public void EnqueuePlanSet(DownloadPlan plan)
     {
         foreach(var related in plan.RelatedPlans.Prepend(plan)){
@@ -290,47 +321,156 @@ public sealed partial class OnlineService
     }
     public void Control(string id,string action)
     {
-        var job=Jobs.First(j=>j.Id==id);
-        if(action is "pause" or "cancel"){job.Status=action=="pause"?"paused":"cancelled";if(_activeJob==id)_activeCancellation?.Cancel();}
-        else if(action=="retry"&&job.Status is "paused" or "failed" or "cancelled"){job.Status="queued";job.Error=null;}
-        PersistJobs();_changed();if(!_pumping)_ = PumpAsync();
+        lock(_downloadGate)
+        {
+            var job=Jobs.First(j=>j.Id==id);
+            if((action is "pause" or "cancel") && (job.Status is "queued" or "downloading" or "validating" or "paused"))
+            {
+                job.Status=action=="pause"?"paused":"cancelled";
+                if(_activeDownloads.TryGetValue(id,out var active))active.Cancellation.Cancel();
+            }
+            else if(action=="retry"&&job.Status is "paused" or "failed" or "cancelled")
+            {
+                job.Status="queued";
+                job.Error=null;
+            }
+            PersistJobs();
+        }
+        _changed();
+        ScheduleDownloads();
     }
     public void ControlAll(string action)
     {
-        if(action is "pause" or "cancel"){
-            foreach(var job in Jobs.Where(j=>j.Status is "queued" or "downloading" or "validating" or "paused"))job.Status=action=="pause"?"paused":"cancelled";
-            _activeCancellation?.Cancel();
-            if(Batch is {Status:"planning" or "paused"}){Batch.Status=action=="pause"?"paused":"cancelled";SaveBatch();}
-        }else if(action=="resume"){
-            foreach(var job in Jobs.Where(j=>j.Status=="paused")){job.Status="queued";job.Error=null;}
-            if(Batch is {Status:"paused"}){Batch.Status="planning";SaveBatch();_ = ContinueBatchAsync();}
-        }else throw new InvalidOperationException("未知队列操作");
-        PersistJobs();_changed();if(!_pumping)_ = PumpAsync();
+        var resumeBatch=false;
+        lock(_downloadGate)
+        {
+            if(action is "pause" or "cancel")
+            {
+                foreach(var job in Jobs.Where(j=>j.Status is "queued" or "downloading" or "validating" or "paused"))
+                    job.Status=action=="pause"?"paused":"cancelled";
+                foreach(var active in _activeDownloads.Values)active.Cancellation.Cancel();
+                if(Batch is {Status:"planning" or "paused"})
+                {
+                    Batch.Status=action=="pause"?"paused":"cancelled";
+                    SaveBatch();
+                }
+            }
+            else if(action=="resume")
+            {
+                foreach(var job in Jobs.Where(j=>j.Status=="paused"))
+                {
+                    job.Status="queued";
+                    job.Error=null;
+                }
+                if(Batch is {Status:"paused"})
+                {
+                    Batch.Status="planning";
+                    SaveBatch();
+                    resumeBatch=true;
+                }
+            }
+            else throw new InvalidOperationException("未知队列操作");
+            PersistJobs();
+        }
+        if(resumeBatch)_ = ContinueBatchAsync();
+        _changed();
+        ScheduleDownloads();
     }
-    public void Stop(){_activeCancellation?.Cancel();if(Batch is {Status:"planning"}){Batch.Status="paused";SaveBatch();}}
-    private async Task PumpAsync()
+    public void Stop()
     {
-        if(_pumping)return;_pumping=true;
+        lock(_downloadGate)
+        {
+            _downloadsStopped=true;
+            foreach(var active in _activeDownloads.Values)active.Cancellation.Cancel();
+            if(Batch is {Status:"planning"})
+            {
+                Batch.Status="paused";
+                SaveBatch();
+            }
+        }
+    }
+    public void ScheduleDownloads()
+    {
+        lock(_downloadGate)
+        {
+            if(_downloadsStopped)return;
+            var limit=Math.Clamp(DownloadParallelism(),1,8);
+            while(_activeDownloads.Count<limit)
+            {
+                var mixed=MixedDownloadServers();
+                var job=Jobs.FirstOrDefault(j=>j.Status=="queued"&&!_activeDownloads.ContainsKey(j.Id)&&
+                    _activeDownloads.Values.All(a=>!Conflicts(a.Job.Plan,j.Plan)&&(mixed||a.Job.Plan.Server==j.Plan.Server)));
+                if(job is null)break;
+                if(_transferLease is null)
+                {
+                    var ownership=Path.Combine(_root,"network","transfer.lock");
+                    try
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(ownership)!);
+                        _transferLease=new FileStream(ownership,FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
+                    }
+                    catch(IOException)
+                    {
+                        job.Status="failed";
+                        job.Error="另一程序实例正在使用下载目录，请结束后重试";
+                        PersistJobs();
+                        _changed();
+                        break;
+                    }
+                }
+                var cancellation=new CancellationTokenSource();
+                _activeDownloads.Add(job.Id,(job,cancellation));
+                job.Status="downloading";
+                job.TransferFileCount=null;
+                _=RunDownloadAsync(job,cancellation);
+            }
+            if(_activeDownloads.Count==0)
+            {
+                _transferLease?.Dispose();
+                _transferLease=null;
+            }
+        }
+    }
+    private async Task RunDownloadAsync(DownloadJob job,CancellationTokenSource cancellation)
+    {
+        await Task.Yield();
         try
         {
-            while(Jobs.FirstOrDefault(j=>j.Status=="queued")is {} job)
+            cancellation.Token.ThrowIfCancellationRequested();
+            if(UseDownloadWorker)await RunDownloadWorkerAsync(job,cancellation.Token);
+            else await InstallWithFallbackAsync(job,cancellation.Token);
+        }
+        catch(OperationCanceledException) when(cancellation.IsCancellationRequested)
+        {
+            if(job.Status is not("paused" or "cancelled" or "queued")||_downloadsStopped)job.Status="paused";
+        }
+        catch(Exception error)
+        {
+            job.Status="failed";
+            job.Error=error.Message;
+            Write(Path.Combine(_root,"network","last-download-error.json"),new{job.Id,job.CurrentFile,error=error.ToString()});
+        }
+        finally
+        {
+            lock(_downloadGate)
             {
-                using var cancellation=new CancellationTokenSource();_activeCancellation=cancellation;_activeJob=job.Id;
-                try{await InstallWithFallbackAsync(job,cancellation.Token);}
-                catch(OperationCanceledException){if(job.Status is not("paused"or"cancelled"))job.Status="paused";}
-                catch(Exception e){job.Status="failed";job.Error=e.Message;Write(Path.Combine(_root,"network","last-download-error.json"),new{job.Id,job.CurrentFile,error=e.ToString()});}
-                finally{_activeJob=null;_activeCancellation=null;PersistJobs();_changed();}
+                _activeDownloads.Remove(job.Id);
+                if(_activeDownloads.Count==0){_transferLease?.Dispose();_transferLease=null;}
+                cancellation.Dispose();
+                PersistJobs();
             }
-        }finally{_pumping=false;}
+            _changed();
+            ScheduleDownloads();
+        }
     }
     private async Task InstallAsync(DownloadJob job,CancellationToken token)
     {
         while(AudioMutationBlocked())await Task.Delay(200,token);
-        var ownership=Path.Combine(_root,"network","transfer.lock");Directory.CreateDirectory(Path.GetDirectoryName(ownership)!);
-        using var lease=new FileStream(ownership,FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
+        token.ThrowIfCancellationRequested();
         var plan=job.Plan;var item=Find(plan.Key);job.Status="downloading";job.CompletedFiles=0;job.DownloadedBytes=0;job.ReusedBytes=0;_changed();
         var stage=Path.Combine(_root,"network","staging",plan.ForceDownload?Hash(plan.Destination)+"-"+job.Id:Hash(plan.Destination));Directory.CreateDirectory(stage);
         var receipts=ReadObject(Path.Combine(stage,"receipts.json"))??new JsonObject();
+        var installedReceipts=plan.ForceDownload?null:ReadObject(Path.Combine(plan.Destination,"download-manifest.json"))?["files"];
         for(var fileIndex=0;fileIndex<plan.Files.Count;fileIndex++)
         {
             var file=plan.Files[fileIndex];
@@ -346,7 +486,7 @@ public sealed partial class OnlineService
             {
                 // Reuse a previous verified managed download; never overwrite
                 // arbitrary external resources while supplementing components.
-                var installed=SafePath(plan.Destination,file.Relative);var old=ReadObject(Path.Combine(plan.Destination,"download-manifest.json"))?["files"]?[file.Relative];
+                var installed=SafePath(plan.Destination,file.Relative);var old=installedReceipts?[file.Relative];
                 var verified=!plan.ForceDownload&&File.Exists(installed)&&old is not null&&await FileHash(installed,token)==(string?)old["sha256"];
                 if(verified&&(string?)old!["url"]==file.Url){File.Copy(installed,target,true);job.ReusedBytes+=new FileInfo(target).Length;receipts[file.Relative]=old.DeepClone();}
                 else{
@@ -355,13 +495,13 @@ public sealed partial class OnlineService
                         plan.Warning=(plan.Warning+" 来源缺少音频："+file.Relative).Trim();
                         void RemoveMissing(JsonNode node){if(node is JsonObject obj){foreach(var key in obj.Select(pair=>pair.Key).ToArray()){if(obj[key]is JsonObject child&&(string?)child["file"]==file.Relative)obj.Remove(key);else if(obj[key]is {} value)RemoveMissing(value);}}else if(node is JsonArray array){for(var i=array.Count-1;i>=0;i--){if(array[i]is JsonObject line&&(string?)line["file"]==file.Relative)array.RemoveAt(i);else if(array[i]is {} value)RemoveMissing(value);}}}
                         if(plan.Generated.TryGetValue("audio.json",out var manifest))RemoveMissing(manifest);
-                        job.CompletedFiles++;PersistJobs();_changed();continue;
+                        job.CompletedFiles++;_changed();continue;
                     }
                 }
                 Write(Path.Combine(stage,"receipts.json"),receipts);
             }
             if(plan.Key.StartsWith("spine:")&&Path.GetExtension(file.Relative).Equals(".atlas",StringComparison.OrdinalIgnoreCase))AddAtlasDependencies(plan,file,await File.ReadAllTextAsync(target,token));
-            job.CompletedFiles++;_changed();PersistJobs();
+            job.CompletedFiles++;_changed();
         }
         job.Status="validating";job.CurrentFile=null;_changed();
         // A paused plan may be replaced by one with fewer components. Commit
@@ -396,10 +536,8 @@ public sealed partial class OnlineService
             }
             _library.AddSource(plan.Destination);job.LibraryId=plan.ReplaceItemId;job.Status="completed";LibraryRevision++;return;
         }
-        _library.AddSource(plan.Destination);var catalog=await _library.ScanAsync();
-        job.LibraryId=catalog.Items.FirstOrDefault(i=>i.ResourceDirectory.Equals(plan.Destination,StringComparison.OrdinalIgnoreCase))?.Id;
-        if(job.LibraryId is null)throw new IOException("文件已下载，但资源尚未被播放器识别");
-        var installedItem=catalog.Items.First(i=>i.Id==job.LibraryId);if(!installedItem.Valid)throw new IOException(installedItem.InvalidReason);
+        var installedItem=_library.RegisterSource(plan.Destination,item.Kind);
+        job.LibraryId=installedItem.Id;
         job.Status="completed";
         LibraryRevision++;
     }

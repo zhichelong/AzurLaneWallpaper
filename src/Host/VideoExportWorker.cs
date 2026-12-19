@@ -12,12 +12,13 @@ public sealed class VideoExportWorker:IDisposable
     private readonly WebView2 _view=new();
     private readonly Window _window;
     private TaskCompletionSource<JsonElement>? _pending;
+    private IDisposable? _srLease;
     private string? _request;
     public Action<JsonElement>? Progress {get;set;}
     private VideoExportWorker(){_window=new Window{Width=640,Height=360,Left=-32000,Top=-32000,WindowStyle=WindowStyle.None,ShowInTaskbar=false,ShowActivated=false,Content=_view};}
     public static async Task<VideoExportWorker> CreateAsync(AppRuntime runtime,LibraryItem item,CancellationToken token,bool applyLayerEffects=true)
     {
-        var worker=new VideoExportWorker();
+        var worker=new VideoExportWorker();worker._srLease=runtime.ReserveSrVersion(item.SrVersionId);
         try {
             worker._window.Show();await worker._view.EnsureCoreWebView2Async(await runtime.GetExportEnvironmentAsync());
             var core=worker._view.CoreWebView2;
@@ -35,7 +36,7 @@ public sealed class VideoExportWorker:IDisposable
             }
             var preferences=runtime.EffectivePreferences(item);
             if(!applyLayerEffects&&preferences is JsonObject prefs){prefs.Remove("rawParts");prefs.Remove("rawMeshes");prefs.Remove("spineLayers");}
-            var resource=new {customFonts=runtime.FontFaces(),id=item.Id,name=item.Name,type=item.Kind,rootUrl=$"https://{resourceHost}/",modelFile=Path.GetRelativePath(item.ResourceDirectory,item.EntryFile).Replace('\\','/'),audioUrl,dialogueUrl,framingCache=runtime.FramingCache(item),preferences,defaultPreferences=runtime.DefaultPreferences(item.Kind),variants=item.Variants,defaultVariant=item.DefaultVariant,hasThumbnail=true};
+            var resource=new {zoomRange=runtime.ZoomRange,superResolution=runtime.SuperResolutionDescriptor(item),customFonts=runtime.FontFaces(),id=item.Id,name=item.Name,type=item.Kind,rootUrl=$"https://{resourceHost}/",modelFile=Path.GetRelativePath(item.ResourceDirectory,item.EntryFile).Replace('\\','/'),audioUrl,dialogueUrl,framingCache=runtime.FramingCache(item),preferences,defaultPreferences=runtime.DefaultPreferences(item.Kind),variants=item.Variants,defaultVariant=item.DefaultVariant,hasThumbnail=true};
             var host=JsonSerializer.Serialize(new {mode="standalone",wallpaperId=item.Name,test=true,preview=true,applyLayerEffects,resource},WallpaperLibrary.Json);
             await core.AddScriptToExecuteOnDocumentCreatedAsync("window.__HOST__="+host+";");
             core.WebMessageReceived+=(_,args)=>{
@@ -86,5 +87,5 @@ public sealed class VideoExportWorker:IDisposable
         }finally{core.WebMessageReceived-=handler;if(pendingWrite is not null)try{await pendingWrite;}catch{}ArrayPool<byte>.Shared.Return(pixelBytes);}
     }
 
-    public void Dispose(){_pending?.TrySetCanceled();_view.Dispose();_window.Close();}
+    public void Dispose(){_srLease?.Dispose();_srLease=null;_pending?.TrySetCanceled();_view.Dispose();_window.Close();}
 }

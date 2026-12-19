@@ -8,7 +8,7 @@ public sealed partial class AppRuntime
 {
     private LivelyIntegration? _livelyIntegration;
     private LivelyIntegration Lively=>_livelyIntegration??=new(Paths.BaseDirectory,Paths.DataDirectory,settings:Options.TestMode&&Environment.GetEnvironmentVariable("ALW_TEST_LIVELY_SETTINGS")is{} file?()=>[file]:null);
-    private object ExternalProgramsState()=>new{lively=Lively.Status};
+    private object ExternalProgramsState()=>new{lively=Lively.Status,superResolution=SrEngine.Status()};
     private void SendExternalPrograms()=>Settings?.PostMessage(new{type="external.state",state=ExternalProgramsState()});
     private bool HandleExternalPrograms(string command,JsonElement value)
     {

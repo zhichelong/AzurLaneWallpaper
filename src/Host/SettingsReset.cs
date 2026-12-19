@@ -11,6 +11,6 @@ public sealed partial class AppRuntime
    case "personalization":Defaults.Personalization=source.Personalization;break;
    default:throw new System.IO.InvalidDataException("此设置页不支持恢复默认");
   }
-  ValidateDefaults(Defaults);OnlineService.Write(DefaultsFile,Defaults);Settings?.PostMessage(new{type="defaults.saved",defaults=Defaults});
+  ValidateDefaults(Defaults);PublishZoomRange();OnlineService.Write(DefaultsFile,Defaults);Settings?.PostMessage(new{type="defaults.saved",defaults=Defaults});
  }catch(Exception e){Settings?.PostMessage(new{type="defaults.error",error=e.Message});}return true;}
 }

@@ -26,7 +26,9 @@ public sealed partial class AppRuntime
   var marker=Path.Combine(Paths.DataDirectory,"portable-location.json");var previous=OnlineService.ReadObject(marker);var old=(string?)previous?["dataDirectory"];
   if(old is not null&&!old.Equals(Paths.DataDirectory,StringComparison.OrdinalIgnoreCase)){
    Library.RelocateData(old,Paths.DataDirectory);
-   foreach(var relative in new[]{"app-settings.json","tasks/history.json","network/jobs.json","network/batch.json","metadata/local-resources.json"}){
+   var sr=Path.Combine(Paths.DataDirectory,"data","super-resolution");
+   var srFiles=Directory.Exists(sr)?Directory.EnumerateFiles(sr,"version.json",SearchOption.AllDirectories).Select(f=>Path.GetRelativePath(Paths.DataDirectory,f)):[];
+   foreach(var relative in new[]{"app-settings.json","super-resolution.json","tasks/history.json","network/jobs.json","network/batch.json","metadata/local-resources.json"}.Concat(srFiles)){
     var file=Path.Combine(Paths.DataDirectory,relative);if(!File.Exists(file))continue;var node=JsonNode.Parse(File.ReadAllText(file));if(node is not null){RewritePaths(node,old,Paths.DataDirectory);OnlineService.Write(file,node);}
    }
   }

@@ -1,3 +1,4 @@
+import {srImage} from './super-resolution.js';
 import {installExportBackground} from './export-background.js';
 import {loadCustomFonts} from './custom-fonts.js';
 await loadCustomFonts(window.__HOST__?.resource?.customFonts||[]);
@@ -5,7 +6,7 @@ import {installLayerPicking,triangleContains} from './layer-picking.js';
 // Paintingface geometry is expressed in sixteenths of a pixel.
 import {applySceneBackground} from './scene-background.js';
 import {capturePalette} from './palette.js';
-import {installViewControls,clampViewScale} from './view-controls.js';
+import {installViewControls,clampViewScale,setViewScaleRange,viewScaleLimits} from './view-controls.js';
 import {resourceAudio} from './resource-audio.js';
 import {tileQuad,normalizePicture,PictureCompositor} from './picture-compositor.js';
 const host=window.__HOST__,resource=host.resource,bridge=window.chrome?.webview;
@@ -16,8 +17,9 @@ prefs.background=applySceneBackground(prefs.background);prefs.scale=clampViewSca
 const images=new Map();let manifest,source,variant,face='',composite,sound,statusTimer,requestId=0,disposed=false;
 let resolveReady,rejectReady;const ready=new Promise((r,j)=>{resolveReady=r;rejectReady=j});
 const api={ready,capture,exportSize:(resolution='native')=>{const edge=['native','canvas'].includes(resolution)?Math.max(composite.width,composite.height):Number(resolution),s=edge/Math.max(composite.width,composite.height);return {width:Math.max(1,Math.round(composite.width*s)),height:Math.max(1,Math.round(composite.height*s))};},settings:prefs,dispose,getPictureInventory:()=>inventory(),composePicture:async(options={})=>{const merged={...prefs,...options},out=await compositor.compose(merged);return captureCanvas(out,options);},pictureFaces:()=>source.faces.map(f=>({id:f.id,label:f.label||f.id}))};window.__ALW__=api;
-async function image(file){if(!images.has(file))images.set(file,new Promise((resolve,reject)=>{const img=new Image();img.crossOrigin='anonymous';img.onload=()=>resolve(img);img.onerror=()=>reject(Error('缺少图片：'+file));img.src=url(file);}));return images.get(file);}
+async function image(file){if(!images.has(file))images.set(file,srImage(resource,file).then(img=>{img.alwTextureScale=resource.superResolution?.scale||1;return img;}));return images.get(file);}
 let compositor,solo=null,locate=null;
+api.applySuperResolution=async descriptor=>{const old=resource.superResolution,previous=new Map(images);try{resource.superResolution=descriptor;images.clear();compositor.textureScale=descriptor?.scale||1;await compose();}catch(e){resource.superResolution=old;images.clear();for(const[k,v]of previous)images.set(k,v);compositor.textureScale=old?.scale||1;await compose();throw e;}return true;};
 const viewControls=installViewControls({canvas,enabled:()=>prefs,get:()=>({scale:prefs.scale,offsetX:prefs.offsetX||0,offsetY:prefs.offsetY||0,centerX:innerWidth/2+(prefs.offsetX||0),centerY:innerHeight/2+(prefs.offsetY||0)}),set:next=>{Object.assign(prefs,next);prefs.offsetPercentX=100*prefs.offsetX/innerWidth;prefs.offsetPercentY=100*prefs.offsetY/innerHeight;draw();},changed:commit=>{send();if(commit&&!host.preview)post({type:'library.preferences',itemId:resource.id,value:prefs});}});
 async function compose(){const request=++requestId;const result=await compositor.compose(prefs,{only:solo,locate});if(request!==requestId||disposed)return;composite=result;const selection=compositor.selection(prefs);variant=selection.variant;face=selection.face?.id||'';draw();send();}
 function inventory(){return {pictureLayers:compositor.inventory(prefs),parts:[],drawables:[],counts:{parts:0,drawables:0}};}
@@ -36,7 +38,7 @@ function draw(){
  const sx=canvas.width/composite.width,sy=canvas.height/composite.height,fit=prefs.fit==='width'?sx:prefs.fit==='height'?sy:prefs.fit==='cover'?Math.max(sx,sy):Math.min(sx,sy),scale=fit*prefs.scale;
  ctx.drawImage(composite,canvas.width/2-composite.width*scale/2+(prefs.offsetX||0)*dpr,canvas.height/2-composite.height*scale/2+(prefs.offsetY||0)*dpr,composite.width*scale,composite.height*scale);
 }
-function captureCanvas(input,options={}){const resolution=options.resolution||'native',edge=['native','canvas'].includes(resolution)?Math.max(input.width,input.height):Number(resolution);if(!(edge>0&&edge<=16384))throw Error('分辨率无效');const out=document.createElement('canvas'),s=edge/Math.max(input.width,input.height);out.width=Math.max(1,Math.round(input.width*s));out.height=Math.max(1,Math.round(input.height*s));out.getContext('2d').drawImage(input,0,0,out.width,out.height);return out.toDataURL('image/png');}
+function captureCanvas(input,options={}){const resolution=options.resolution||'native',edge=['native','canvas'].includes(resolution)?Math.max(input.width,input.height):Number(resolution);if(!(edge>0&&edge<=16384))throw Error('分辨率无效');const out=document.createElement('canvas'),s=edge/Math.max(input.width,input.height);out.width=Math.max(1,Math.round(input.width*s));out.height=Math.max(1,Math.round(input.height*s));const context=out.getContext('2d');context.imageSmoothingEnabled=prefs.magnificationInterpolation!==false;context.drawImage(input,0,0,out.width,out.height);return out.toDataURL('image/png');}
 function capture(options={}){return captureCanvas(composite,options);}
 function send(){if(!composite||disposed)return;post({type:'live2d.status',inventory:inventory(),status:{title:resource.name,engine:{idlePoseId:variant?.id||'base',currentMotion:face||'原始表情',activeMotion:{loop:true}},settings:{...prefs,audio:sound?.audio.snapshot(),subtitles:sound?.subtitles.options},model:{originalWidth:composite.width,originalHeight:composite.height,textures:images.size,viewport:{width:innerWidth,height:innerHeight},exportDefault:{textureEdge:Math.max(composite.width,composite.height)}},config:{capabilities:{picture:true,video:false,live2d:false,pictureLayers:true},animations:[],activePictureFace:face,pictureVariants:(source?.variants||[]).map(v=>({id:v.id,label:v.label})),pictureFaces:source?[{id:'',label:'原始表情'},...source.faces.map(f=>({id:f.id,label:f.label||'表情 '+f.id}))]:[{id:'',label:'原始表情'},...(manifest.faces||[]).map((f,i)=>({id:f,label:'表情 '+(i+1)}))],activeHitAreas:[]}}});}
 const layerPicking=installLayerPicking({canvas,resource,post,pick:(clientX,clientY)=>{
@@ -61,6 +63,7 @@ async function command(message){
  else if(command==='picture.face'){prefs.pictureFace=value;recompose=true;}
  else if(command==='set.fit'){prefs.fit=value;prefs.scale=1;}
  else if(command==='set.wheelZoom'||command==='set.dragPan'){prefs[command.slice(4)]=Boolean(value);if(!value)viewControls.cancel();}
+ else if(command==='set.zoomRange'){setViewScaleRange(value);prefs.scale=clampViewScale(prefs.scale);}
  else if(command==='set.scale')prefs.scale=clampViewScale(value);
  else if(command==='set.magnificationInterpolation'){prefs.magnificationInterpolation=Boolean(value);recompose=true;}
  else if(command==='set.renderEdge')prefs.renderEdge=Number(value)||0;
@@ -77,7 +80,7 @@ bridge?.addEventListener('message',e=>command(e.data).catch(fail));window.addEve
 function fail(error){if(disposed)return;api.error=String(error);document.querySelector('#loading').hidden=true;const e=document.querySelector('#error');e.hidden=false;e.textContent=String(error);rejectReady(error);}
 (async()=>{
  const audioLoading=host.preview?Promise.resolve(null):resourceAudio(resource,prefs);
- manifest=await fetch(url(resource.modelFile)).then(r=>r.json());if(manifest.painting)source=await fetch(url(manifest.painting)).then(r=>r.json());source=normalizePicture(manifest,source);compositor=new PictureCompositor(source,image);
+ manifest=await fetch(url(resource.modelFile)).then(r=>r.json());if(manifest.painting)source=await fetch(url(manifest.painting)).then(r=>r.json());source=normalizePicture(manifest,source);compositor=new PictureCompositor(source,image);compositor.textureScale=resource.superResolution?.scale||1;
  sound=await audioLoading;api.audio=sound?.audio;api.subtitles=sound?.subtitles;if(source.layouts.some(l=>l.originalCanvas&&(l.canvas.width>l.originalCanvas.width*1.01||l.canvas.height>l.originalCanvas.height*1.01))&&prefs.pictureFramingVersion!==2){api.layoutRepaired=true;Object.assign(prefs,{scale:resource.defaultPreferences?.scale??1,offsetX:0,offsetY:0,pictureFramingVersion:2});delete prefs.offsetPercentX;delete prefs.offsetPercentY;if(!host.preview)post({type:'library.preferences',itemId:resource.id,value:prefs});}await compose();if(disposed)return;document.querySelector('#loading').hidden=true;installExportBackground(api);api.thumbnailReady=true;api.getStatus=()=>({loaded:true,error:api.error});post({type:'live2d.ready',inventory:inventory(),animations:[]});
  if(!host.preview&&(!resource.hasThumbnail||api.layoutRepaired)){const thumb=document.createElement('canvas');thumb.width=480;thumb.height=270;const c=thumb.getContext('2d'),s=Math.min(480/composite.width,270/composite.height);c.drawImage(composite,(480-composite.width*s)/2,(270-composite.height*s)/2,composite.width*s,composite.height*s);post({type:'library.thumbnail',itemId:resource.id,dataUrl:thumb.toDataURL('image/png')});}statusTimer=setInterval(send,1000);resolveReady(true);
 })().catch(fail);

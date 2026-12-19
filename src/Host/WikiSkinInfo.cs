@@ -17,37 +17,93 @@ public sealed partial class OnlineService
     public bool WikiBusy {get;private set;}public string? WikiSummary {get;private set;}
     private void AttachWiki()
     {
-        var records=ReadObject(Path.Combine(_root,"metadata","skin-wiki.json"))?["skins"]?.Deserialize<Dictionary<string,WikiSkinRecord>>(Json)??new();
-        foreach(var item in Items)item.WikiInfo=records.GetValueOrDefault(item.SkinId);
+        var saved = ReadObject(Path.Combine(_root,"metadata","skin-wiki.json"));
+        var skins = saved?["skins"]?.Deserialize<Dictionary<string,WikiSkinRecord>>(Json) ?? new();
+        var characters = saved?["characters"]?.Deserialize<Dictionary<string,WikiCharacterRecord>>(Json) ?? new();
+        foreach (var item in Items)
+        {
+            item.WikiInfo = skins.GetValueOrDefault(item.SkinId);
+            item.WikiCharacter = item.GroupId is null ? null : characters.GetValueOrDefault(item.GroupId);
+        }
     }
     private static string WikiName(string? value)=>Regex.Replace((value??"").Normalize(System.Text.NormalizationForm.FormKC),@"\s+","");
-    public async Task RefreshWikiAsync()
+    public async Task RefreshWikiAsync(string? skinId=null)
     {
-        if(WikiBusy)return;if(Items.Count==0)throw new InvalidOperationException("请先获取在线目录，以核对皮肤身份");
-        WikiBusy=true;WikiSummary="正在核对换装图鉴…";_changed();
-        try{
-            const string page="Module:ClothList/json";
-            var url="https://wiki.biligame.com/blhx/api.php?action=query&prop=revisions&titles="+Uri.EscapeDataString(page)+"&rvprop=content%7Cids%7Ctimestamp&rvslots=main&format=json";
-            var response=await FetchJson(url,refresh:true);
-            var node=(response["query"]?["pages"]as JsonObject)?.FirstOrDefault().Value??throw new InvalidDataException("Wiki数据页未返回");
-            var revision=node["revisions"]?.AsArray().FirstOrDefault()??throw new InvalidDataException("Wiki修订缺失");
-            var records=JsonNode.Parse((string)revision["slots"]!["main"]!["*"]!)as JsonArray??throw new InvalidDataException("Wiki换装表不是JSON数组");
-            var names=Items.Where(i=>i.ShipNames.ContainsKey("CN")&&i.SkinNames.ContainsKey("CN")).GroupBy(i=>(WikiName(i.ShipNames["CN"]),WikiName(i.SkinNames["CN"]))).ToDictionary(g=>g.Key,g=>g.Select(i=>i.SkinId).Distinct().ToArray());
-            var next=new Dictionary<string,WikiSkinRecord>();var now=DateTimeOffset.UtcNow.ToString("O");var unmatched=0;
-            foreach(var row in records){
-                var ship=(string?)row?["船名"];var skin=(string?)row?["换装名称"];var date=(string?)row?["实装时间"];
-                var match=Regex.Match(date??"",@"^(\d{4})年(\d{1,2})月(\d{1,2})日$");
-                if(!match.Success||!DateOnly.TryParseExact($"{match.Groups[1].Value}-{int.Parse(match.Groups[2].Value):00}-{int.Parse(match.Groups[3].Value):00}","yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out var day))continue;
-                if(!names.TryGetValue((WikiName(ship),WikiName(skin)),out var ids)||ids.Length!=1){unmatched++;continue;}
-                var record=new WikiSkinRecord{SkinId=ids[0],ShipName=ship!,SkinName=skin!,Date=day.ToString("yyyy-MM-dd"),SourceUrl="https://wiki.biligame.com/blhx/"+Uri.EscapeDataString(page)+"?oldid="+revision["revid"]!.ToString(),SourceRevision=revision["revid"]!.ToString(),RetrievedAt=now};
-                // Ambiguous/conflicting table entries stay unresolved.
-                if(next.TryGetValue(record.SkinId,out var previous)&&previous.Date!=record.Date){next.Remove(record.SkinId);unmatched++;continue;}
-                next[record.SkinId]=record;
+        if(WikiBusy)throw new InvalidOperationException("已有资料补充任务正在进行");
+        if(Items.Count==0)throw new InvalidOperationException("请先获取在线目录，以核对皮肤身份");
+        WikiBusy=true;WikiSummary="正在读取Wiki资料…";_changed();
+        try
+        {
+            var path=Path.Combine(_root,"metadata","skin-wiki.json");
+            var saved=ReadObject(path)??new JsonObject();
+            var skins=saved["skins"]?.Deserialize<Dictionary<string,WikiSkinRecord>>(Json)??new();
+            var characters=saved["characters"]?.Deserialize<Dictionary<string,WikiCharacterRecord>>(Json)??new();
+            var errors=new List<string>();
+            var skinCount=0;var characterCount=0;
+            JsonObject? clothResponse=null;
+            try
+            {
+                const string page="Module:ClothList/json";
+                var url="https://wiki.biligame.com/blhx/api.php?action=query&prop=revisions&titles="+
+                    Uri.EscapeDataString(page)+"&rvprop=content%7Cids%7Ctimestamp&rvslots=main&format=json";
+                var response=await FetchJson(url,refresh:true);
+                var node=(response["query"]?["pages"]as JsonObject)?.FirstOrDefault().Value??throw new InvalidDataException("Wiki换装页未返回");
+                var revision=node["revisions"]?.AsArray().FirstOrDefault()??throw new InvalidDataException("Wiki修订缺失");
+                var rows=JsonNode.Parse((string)revision["slots"]!["main"]!["*"]!)as JsonArray??throw new InvalidDataException("Wiki换装表格式错误");
+                var matched=ParseWikiSkins(rows,Items,revision["revid"]!.ToString(),DateTimeOffset.UtcNow.ToString("O"));
+                foreach(var pair in matched.Where(p=>skinId is null||p.Key==skinId)){skins[pair.Key]=pair.Value;skinCount++;}
+                clothResponse=response;
             }
-            if(next.Count==0)throw new InvalidDataException("没有可精确核对的换装记录，保留原资料");
-            Write(Path.Combine(_root,"metadata","skin-wiki.json"),new{schemaVersion=1,skins=next,sourceUrl=url,sourceRevision=revision["revid"]!.ToString(),retrievedAt=now,unmatched});
-            AttachWiki();LibraryRevision++;WikiSummary=$"已核对 {next.Count} 款皮肤的Wiki实装记录；{unmatched} 条未精确对应，保持未知。服务器范围未标注。";
-        }catch(Exception e){WikiSummary="资料更新失败，保留已有记录："+e.Message;}
+            catch(Exception error){errors.Add("换装资料获取失败："+error.Message);}
+            try
+            {
+                var matched=await FetchWikiCharactersAsync(skinId);
+                foreach(var pair in matched){characters[pair.Key]=pair.Value;characterCount++;}
+            }
+            catch(Exception error){errors.Add("角色资料获取失败："+error.Message);}
+            if(clothResponse is null&&characterCount==0)throw new IOException(string.Join("；",errors));
+            // Merge exact matches so a temporarily incomplete Wiki export does
+            // not erase previously sourced dates or unrelated single-item data.
+            saved["schemaVersion"]=2;
+            saved["skins"]=JsonSerializer.SerializeToNode(skins,Json);
+            saved["characters"]=JsonSerializer.SerializeToNode(characters,Json);
+            saved["retrievedAt"]=DateTimeOffset.UtcNow.ToString("O");
+            saved["characterSource"]="https://wiki.biligame.com/blhx/舰船图鉴";
+            if(clothResponse is not null)
+            {
+                var page=(clothResponse["query"]!["pages"]as JsonObject)!.First().Value!;
+                saved["sourceRevision"]=page["revisions"]![0]!["revid"]!.ToString();
+            }
+            Write(path,saved);AttachWiki();LibraryRevision++;
+            WikiSummary=$"已补充 {characterCount} 个角色资料、{skinCount} 条换装日期";
+            if(skinId is not null&&!skins.ContainsKey(skinId))WikiSummary+="；此换装日期待确认，角色实装日期已单独显示";
+            if(errors.Count>0)WikiSummary+="；"+string.Join("；",errors);
+        }
+        catch(Exception error){WikiSummary="资料更新失败，保留已有记录："+error.Message;}
         finally{WikiBusy=false;_changed();}
+    }
+
+    public static Dictionary<string,WikiSkinRecord> ParseWikiSkins(JsonArray rows,IEnumerable<OnlineResource> items,string revision,string now)
+    {
+        var names=items.Where(i=>i.ShipNames.ContainsKey("CN")&&i.SkinNames.ContainsKey("CN"))
+            .GroupBy(i=>(WikiName(i.ShipNames["CN"]),WikiName(i.SkinNames["CN"])))
+            .ToDictionary(g=>g.Key,g=>g.Select(i=>i.SkinId).Distinct().ToArray());
+        var result=new Dictionary<string,WikiSkinRecord>();
+        var conflicts=new HashSet<string>();
+        foreach(var row in rows)
+        {
+            var ship=(string?)row?["船名"];var skin=(string?)row?["换装名称"];
+            var date=WikiCharacterParser.Date((string?)row?["实装时间"]);
+            if(date is null||!names.TryGetValue((WikiName(ship),WikiName(skin)),out var ids)||ids.Length!=1||conflicts.Contains(ids[0]))continue;
+            var record=new WikiSkinRecord{SkinId=ids[0],ShipName=ship!,SkinName=skin!,Date=date,
+                SourceUrl="https://wiki.biligame.com/blhx/Module:ClothList/json?oldid="+Uri.EscapeDataString(revision),
+                SourceRevision=revision,RetrievedAt=now};
+            if(result.TryGetValue(record.SkinId,out var previous)&&previous.Date!=record.Date)
+            {
+                result.Remove(record.SkinId);conflicts.Add(record.SkinId);continue;
+            }
+            result[record.SkinId]=record;
+        }
+        return result;
     }
 }

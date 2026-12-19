@@ -27,7 +27,7 @@ public sealed partial class AppRuntime
    var next=value.Deserialize<WallpaperToolOptions>(WallpaperLibrary.Json)??throw new InvalidDataException("配置为空");
    if(next.ThumbnailFormat is not ("png" or "webp"))throw new InvalidDataException("缩略图格式无效");
    if(next.Blacklist.Count>200||next.Blacklist.Any(r=>r.Type is not ("name" or "characterId" or "skinId")||string.IsNullOrWhiteSpace(r.Value)||r.Value.Length>150||r.Type!="name"&&!System.Text.RegularExpressions.Regex.IsMatch(r.Value,@"^\d+$")))throw new InvalidDataException("关键字或数字ID无效");
-   var keys=new[]{"name","size","variants","duration","poses","release","used","type","characterId","skinId"};
+   var keys=new[]{"name","size","variants","duration","poses","release","used","type","characterId","skinId","characterNumber","faction","rarity","hullType","classification","characterRelease","catalogFirstSeen"};
    if(next.CardFields.Count>8||next.CardFields.Select(f=>f.Key).Distinct().Count()!=next.CardFields.Count||next.CardFields.Any(f=>!keys.Contains(f.Key)||!System.Text.RegularExpressions.Regex.IsMatch(f.Color??"",@"^#[a-fA-F0-9]{6}$")))throw new InvalidDataException("最多选择8项信息，颜色须为有效HEX值");
    OnlineService.Write(Path.Combine(Paths.DataDirectory,"wallpaper-tools.json"),next);_wallpaperTools=next;Settings?.PostMessage(new{type="wallpaper.tools.saved",options=next});
   }catch(Exception e){Settings?.PostMessage(new{type="wallpaper.tools.error",error=e.Message});}return true;

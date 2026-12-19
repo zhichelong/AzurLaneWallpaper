@@ -1,3 +1,5 @@
+import {srImage,checkTextureLimit} from './super-resolution.js';
+import {installLive2DTextureSampling} from './live2d-texture-sampling.js';
 ﻿import { installCubismColors } from './cubism-colors.js';
 import { installMeshOverrides } from './layer-inspector.js';
 
@@ -48,7 +50,12 @@ export class Live2DRenderer {
       autoUpdate: false,
       motionPreload: "NONE"
     });
-    this.model = model;this.setMagnificationInterpolation();
+    this.model = model;
+    installLive2DTextureSampling(model);
+    const resource=window.__HOST__?.resource;
+    this.textureFiles=(await fetch(modelUrl).then(r=>r.json())).FileReferences.Textures.map(f=>new URL(f,new URL(modelUrl,location.href)).href);
+    if(resource?.superResolution)await this.applySuperResolution(resource.superResolution);
+    this.setMagnificationInterpolation();
     if(window.__HOST__?.preview)this.app.ticker.stop();
     model.anchor.set(0.5, 0.5);
     model.interactive = false;
@@ -74,6 +81,13 @@ export class Live2DRenderer {
     return model;
   }
 
+  async applySuperResolution(descriptor){
+    const resource=window.__HOST__.resource,next=[];
+    try{for(const file of this.textureFiles){const image=await srImage(resource,file,descriptor);checkTextureLimit(this.app.renderer.gl,image);const texture=PIXI.Texture.from(image);next.push(texture);this.app.renderer.texture.bind(texture.baseTexture,0);if(this.app.renderer.gl.getError()!==this.app.renderer.gl.NO_ERROR)throw Error('无法加载超分纹理，显存可能不足');}}
+    catch(e){for(const t of next)t.destroy(true);throw e;}
+    const old=this.model.textures;this.model.textures=next;resource.superResolution=descriptor;this.setMagnificationInterpolation();for(const t of old)t.destroy(true);
+    this.app.renderer.render(this.app.stage);return true;
+  }
   setMagnificationInterpolation(){const enabled=this.wallpaper.magnificationInterpolation!==false;this.canvas.style.imageRendering=enabled?'auto':'pixelated';for(const t of this.model?.textures||[])t.baseTexture.setStyle(enabled?PIXI.SCALE_MODES.LINEAR:PIXI.SCALE_MODES.NEAREST);}
 
   scheduleResize() {

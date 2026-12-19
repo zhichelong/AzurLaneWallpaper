@@ -20,6 +20,8 @@ public sealed class OnlineResource
     public string[] Tags {get;set;}=[];
     public string? Fidelity {get;set;}
     public WikiSkinRecord? WikiInfo {get;set;}
+    public WikiCharacterRecord? WikiCharacter {get;set;}
+    public string? CatalogFirstSeenAt {get;set;}
     private static string? DisplayName(Dictionary<string,string> names)=>new[]{"CN","EN","JP"}.Select(k=>names.GetValueOrDefault(k)).FirstOrDefault(s=>!string.IsNullOrWhiteSpace(s)&&!s.Contains("{namecode:"));
     public string Title=>string.Join(" · ",new[]{DisplayName(ShipNames),DisplayName(SkinNames)}.Where(s=>!string.IsNullOrWhiteSpace(s)).Distinct());
     public string CoverUrl=>$"https://azlassets.nagami.moe/{(Servers.Contains("JP")?"JP":Servers.FirstOrDefault()??"EN")}/shipyardicon/{Uri.EscapeDataString(Asset)}.png";
@@ -43,31 +45,39 @@ public sealed partial class OnlineService
     private readonly WallpaperLibrary _library;
     private readonly HttpClient _http;
     private readonly Action _changed;
+    private readonly bool _persistDownloadQueue;
     private JsonObject? _versions;
+    private readonly object _matchGate=new();
     private JsonObject? _matchEnriched;private long _matchEnrichedStamp=-1;
     private LibraryCatalog? _matchLibrary;private (long Library,long Enriched,long Wiki) _matchStamp;
     private static long Stamp(string path){var info=new FileInfo(path);return info.Exists?info.LastWriteTimeUtc.Ticks^info.Length:0;}
     private (LibraryCatalog Library,JsonObject? Enriched) MatchSources()
     {
-        var metadataPath=Path.Combine(_root,"metadata","local-resources.json");var enrichedStamp=Stamp(metadataPath);
-        if(enrichedStamp!=_matchEnrichedStamp){_matchEnriched=ReadObject(metadataPath);_matchEnrichedStamp=enrichedStamp;}
-        var stamp=(Stamp(Path.Combine(_root,"library.json")),enrichedStamp,Stamp(Path.Combine(_root,"metadata","skin-wiki.json")));
-        if(_matchLibrary is null||stamp!=_matchStamp){_matchLibrary=_library.Snapshot();_matchStamp=stamp;}
-        return (_matchLibrary,_matchEnriched);
+        lock(_matchGate)
+        {
+            var metadataPath=Path.Combine(_root,"metadata","local-resources.json");var enrichedStamp=Stamp(metadataPath);
+            if(enrichedStamp!=_matchEnrichedStamp){_matchEnriched=ReadObject(metadataPath);_matchEnrichedStamp=enrichedStamp;}
+            var stamp=(Stamp(Path.Combine(_root,"library.json")),enrichedStamp,Stamp(Path.Combine(_root,"metadata","skin-wiki.json")));
+            if(_matchLibrary is null||stamp!=_matchStamp){_matchLibrary=_library.Snapshot();_matchStamp=stamp;}
+            return (_matchLibrary,_matchEnriched);
+        }
     }
     public List<OnlineResource> Items {get;private set;}=[];
     public string? CatalogError {get;private set;}
     public bool CatalogBusy {get;private set;}
     public string? CatalogFetchedAt {get;private set;}
     private static readonly JsonSerializerOptions Json=WallpaperLibrary.Json;
-    public OnlineService(string root,WallpaperLibrary library,Action changed,HttpMessageHandler? handler=null)
+    public OnlineService(string root,WallpaperLibrary library,Action changed,HttpMessageHandler? handler=null,bool worker=false)
     {
-        _root=root;_library=library;_changed=changed;
+        _root=root;_library=library;_changed=changed;_persistDownloadQueue=!worker;
         _http=new HttpClient(handler??new HttpClientHandler{AutomaticDecompression=DecompressionMethods.All,AllowAutoRedirect=false}){Timeout=TimeSpan.FromSeconds(90)};
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("AzurLaneWallpaper/0.7 (personal resource viewer)");
         _http.DefaultRequestHeaders.Referrer=new Uri("https://azurlane.nagami.moe/");
+        if(worker)return;
         var snapshot=ReadObject(Path.Combine(root,"network","catalog.json"));
         if(snapshot is not null){Items=snapshot["items"]?.Deserialize<List<OnlineResource>>(Json)??[];CatalogFetchedAt=(string?)snapshot["fetchedAt"];_versions=snapshot["versions"]as JsonObject;}
+        LoadCatalogHistory(snapshot);
+        RestoreCatalogFirstSeen(snapshot);
         AttachWiki();
         LoadJobs();
     }
@@ -111,38 +121,38 @@ public sealed partial class OnlineService
     private static string[] Strings(JsonNode? n)=>n?.Deserialize<string[]>()??[];
     public async Task RefreshCatalogAsync()
     {
-        if(CatalogBusy)return;CatalogBusy=true;CatalogError=null;_changed();
+        if(CatalogBusy)return;CatalogBusy=true;CatalogError=null;CatalogSummary="正在请求在线目录…";_changed();
         try
         {
             var current=await FetchJson("https://data.nagami.moe/current.json",refresh:true);
             var versions=current["datasets"]as JsonObject??throw new InvalidDataException("目录版本缺失");
             string Url(string dataset){var d=versions[dataset]!;return $"{d["baseUrl"]}/index.json?v={d["rootVersion"]??d["version"]}";}
             var painting=await FetchJson(Url("paintingface"));var spine=await FetchJson(Url("spine"));var ships=await FetchJson(Url("ships"));
-            var next=new Dictionary<string,OnlineResource>();
-            foreach(var r in painting["entries"]!.AsArray())
+            var nextItems=await Task.Run(()=>ParseCatalog(painting,spine,ships));
+            var record=CompareCatalogs(Items,nextItems,CatalogFetchedAt,Items.Count==0&&CatalogFetchedAt is null);
+            CatalogHistory.Add(record);
+            if(CatalogHistory.Count>20)CatalogHistory.RemoveAt(0);
+            var fetchedAt=record.At.ToString("O");
+            var firstSeen=new Dictionary<string,string>(_catalogFirstSeen,StringComparer.Ordinal);
+            var previousKeys=Items.Select(i=>i.Key).ToHashSet(StringComparer.Ordinal);
+            foreach(var item in nextItems)
             {
-                var item=new OnlineResource{Kind="picture",Asset=(string)r!["painting"]!,SkinId=(string)r["skinId"]!,GroupId=(string?)r["groupId"],ShipNames=Names(r["shipName"]),SkinNames=Names(r["skinName"]),Servers=Strings(r["servers"]),Tags=Strings(r["tags"])};
-                item.Key=$"picture:{item.Asset}";next[item.Key]=item;
-                if(r["links"]?["live2d"]is {} l2d)
-                {
-                    var live=new OnlineResource{Key="live2d:"+(string)l2d!,Kind="live2d",Asset=(string)l2d!,SkinId=item.SkinId,GroupId=item.GroupId,ShipNames=item.ShipNames,SkinNames=item.SkinNames,Servers=item.Servers,Tags=item.Tags};next[live.Key]=live;
-                }
+                if(!previousKeys.Contains(item.Key))firstSeen.TryAdd(item.Key,fetchedAt);
+                item.CatalogFirstSeenAt=firstSeen.GetValueOrDefault(item.Key);
             }
-            foreach(var r in spine["skins"]!.AsArray())
-            {
-                if(r?["available"]?.GetValue<bool>()!=true||r["live2dBacked"]?.GetValue<bool>()==true)continue;
-                var item=new OnlineResource{Kind="spine",Asset=(string)r["asset"]!,SkinId=(string)r["id"]!,ShipNames=Names(r["shipName"]),SkinNames=Names(r["skinName"]),Servers=Strings(r["servers"]),Tags=Strings(r["tags"]),Fidelity=(string?)r["fidelity"]?["status"]};
-                item.GroupId=next.Values.FirstOrDefault(x=>x.SkinId==item.SkinId)?.GroupId;item.Key="spine:"+item.Asset;next[item.Key]=item;
-            }
-            var shipNames=ships["ships"]!.AsArray().Where(s=>s?["groupId"]is not null).ToDictionary(s=>s!["groupId"]!.ToString(),s=>Names(s!["names"]));
-            foreach(var resource in next.Values)if(resource.GroupId is not null&&shipNames.TryGetValue(resource.GroupId,out var names)){
-                foreach(var(lang,name)in names)if(!resource.ShipNames.TryGetValue(lang,out var existing)||existing.Contains("{namecode:"))resource.ShipNames[lang]=name;
-            }
-            Items=next.Values.OrderBy(x=>x.Title).ToList();_versions=versions;CatalogFetchedAt=DateTimeOffset.UtcNow.ToString("O");
+            try { SaveCatalog(nextItems,versions,fetchedAt,firstSeen); }
+            catch { CatalogHistory.Remove(record); throw; }
+            Items=nextItems;_versions=versions;CatalogFetchedAt=fetchedAt;_catalogFirstSeen=firstSeen;
+            CatalogSummary=record.Baseline?$"已建立目录基线，共 {Items.Count} 项":$"刷新完成，新增 {record.Added.Count} 项，资料变化 {record.Changed.Count} 项，移除 {record.Removed.Count} 项";
             AttachWiki();
-            Write(Path.Combine(_root,"network","catalog.json"),new{items=Items,versions=_versions,fetchedAt=CatalogFetchedAt});
         }
-        catch(Exception e){CatalogError=e.Message;}
+        catch(Exception e)
+        {
+            CatalogError=e.Message;CatalogSummary="目录刷新失败："+e.Message;
+            CatalogHistory.Add(new(){Status="failed",Error=e.Message,Total=Items.Count,BeforeFetchedAt=CatalogFetchedAt});
+            if(CatalogHistory.Count>20)CatalogHistory.RemoveAt(0);
+            try{SaveCatalog(Items,_versions,CatalogFetchedAt);}catch(IOException){}
+        }
         finally{CatalogBusy=false;_changed();}
     }
     internal string DataUrl(string dataset,string server,string file)
@@ -201,12 +211,15 @@ public sealed partial class OnlineService
     }
     public async Task<string> LinkAsync(string key,string server,string path)
     {
-        var match=Matches(Find(key),server).FirstOrDefault(m=>m.Path.Equals(path,StringComparison.OrdinalIgnoreCase)&&m.Valid)??throw new InvalidOperationException("本地关联已失效，请重新核对");
+        var resource=Find(key);
+        var match=await Task.Run(()=>Matches(resource,server).FirstOrDefault(m=>m.Path.Equals(path,StringComparison.OrdinalIgnoreCase)&&m.Valid))
+            ??throw new InvalidOperationException("本地关联已失效，请重新核对");
         if(match.Id is not null)return match.Id;
-        _library.AddSource(match.Path);var catalog=await _library.ScanAsync();LibraryRevision++;
-        return catalog.Items.First(i=>i.ResourceDirectory.Equals(path,StringComparison.OrdinalIgnoreCase)).Id;
+        var installed=await Task.Run(()=>_library.RegisterSource(match.Path,resource.Kind));
+        LibraryRevision++;
+        return installed.Id;
     }
-    public object State(bool includeCatalog=false)=>new{busy=CatalogBusy,error=CatalogError,fetchedAt=CatalogFetchedAt,batchBusy=BatchBusy,batchSummary=BatchSummary,batch=Batch is {} batch?new{batch.Id,batch.Status,batch.Cursor,batch.Added,batch.Skipped,total=batch.Keys.Length,errors=batch.Errors.TakeLast(5)}:null,wikiBusy=WikiBusy,wikiSummary=WikiSummary,items=includeCatalog?Items:null,
-        jobs=Jobs.Select(j=>new{j.Id,j.Title,j.Status,j.Error,j.CompletedFiles,j.DownloadedBytes,j.ReusedBytes,j.CurrentFile,j.LibraryId,j.CreatedAt,forceDownload=j.Plan.ForceDownload,replaceItemId=j.Plan.ReplaceItemId,warning=j.Plan.Warning,requestedServer=j.Plan.RequestedServer,sourceAttempts=j.Plan.SourceAttempts,key=j.Plan.Key,server=j.Plan.Server,totalFiles=j.Plan.Files.Count,destination=j.Plan.Destination}),
-        plan=CurrentPlan is {} p?new{p.Id,p.Mode,p.ForceDownload,p.ReplaceItemId,p.TargetPath,p.EstimateComplete,p.Key,p.Server,p.RequestedServer,p.AutoFallback,p.VoiceFollowsServer,p.SourceAttempts,p.Voice,p.VoiceServer,p.VoiceVariant,p.VoiceOptions,p.Languages,p.Destination,p.Warning,p.LocalMatches,files=p.Files.Select(f=>new{f.Relative,f.Bytes}),generatedFiles=p.Generated.Keys,relatedPlans=p.RelatedPlans.Select(r=>new{r.Server,r.Destination,r.Warning,files=r.Files.Select(f=>new{f.Relative,f.Bytes}),generatedFiles=r.Generated.Keys})}:null};
+    public object State(bool includeCatalog=false,bool includePlan=true)=>new{busy=CatalogBusy,error=CatalogError,fetchedAt=CatalogFetchedAt,summary=CatalogSummary,history=CatalogHistory,metadataKey=MetadataKey,batchBusy=BatchBusy,batchSummary=BatchSummary,batch=Batch is {} batch?new{batch.Id,batch.Status,batch.Cursor,batch.Added,batch.Skipped,total=batch.Keys.Length,errors=batch.Errors.TakeLast(5)}:null,wikiBusy=WikiBusy,wikiSummary=WikiSummary,items=includeCatalog?Items:null,
+        jobs=Jobs.Select(j=>new{j.Id,j.Title,j.Status,j.Error,j.CompletedFiles,j.DownloadedBytes,j.ReusedBytes,j.CurrentFile,j.LibraryId,j.CreatedAt,forceDownload=j.Plan.ForceDownload,replaceItemId=j.Plan.ReplaceItemId,warning=j.Plan.Warning,requestedServer=j.Plan.RequestedServer,sourceAttempts=j.Plan.SourceAttempts,key=j.Plan.Key,server=j.Plan.Server,totalFiles=j.TotalFiles,destination=j.Plan.Destination}),
+        plan=includePlan&&CurrentPlan is {} p?new{p.Id,p.Mode,p.ForceDownload,p.ReplaceItemId,p.TargetPath,p.EstimateComplete,p.Key,p.Server,p.RequestedServer,p.AutoFallback,p.VoiceFollowsServer,p.SourceAttempts,p.Voice,p.VoiceServer,p.VoiceVariant,p.VoiceOptions,p.Languages,p.Destination,p.Warning,p.LocalMatches,files=p.Files.Select(f=>new{f.Relative,f.Bytes}),generatedFiles=p.Generated.Keys,relatedPlans=p.RelatedPlans.Select(r=>new{r.Server,r.Destination,r.Warning,files=r.Files.Select(f=>new{f.Relative,f.Bytes}),generatedFiles=r.Generated.Keys})}:null};
 }

@@ -6,7 +6,7 @@ window.createPreferencesPanel=function({state,send,esc,row,group,select,range,to
  const saveSections=()=>localStorage.setItem('alw.defaults.sections',JSON.stringify(sections));
  const actions=()=>'<div class="defaults-save defaults-actions"><button id="saveDefaults" class="primary-button">保存默认值</button><button id="discardDefaults" class="subtle-button">撤销未保存更改</button><button id="restoreDefaultsPage" class="subtle-button">恢复此页默认</button><span id="defaultsStatus" role="status"></span><button data-default-expand="true" class="subtle-button">全部展开</button><button data-default-expand="false" class="subtle-button">全部折叠</button></div>';
  const resolutions=[['native','原始'],...['4096','3840','3072','2560','2048','1920','1024','768','512'].map(x=>[x,x])];
- const sorts=[['characterId','角色ID'],['id','皮肤ID'],['name','名称'],['random','随机'],['visited','最近查看'],['poses','姿态数量'],['drags','拖动动作数量'],['used','使用时长'],['size','文件大小'],['modified','本地修改时间']];
+ const sorts=WallpaperPolicy.sorts.filter(([key])=>key!=='count');
  const read=path=>path.split('.').reduce((v,k)=>v?.[k],draft);
  function field(path,label,type,options,description=''){
   const id='default_'+path.replaceAll('.','_'),v=read(path);
@@ -20,10 +20,13 @@ window.createPreferencesPanel=function({state,send,esc,row,group,select,range,to
    section('library','壁纸列表',[(window.__WALLPAPER_FORMAT_SETTING__?.()||''),
     field('previewSource','默认预览来源','select',[['network','网络缩略图'],['actual','实际画面']]),
     field('librarySort','默认排序','select',sorts),field('sortDirection','排序方向','select',[['asc','正序'],['desc','倒序']]),
+    field('libraryGroup','默认分组','select',WallpaperPolicy.groups),
+    field('libraryPopoverHeight','选项菜单最大高度','number',[160,1000],'单位 px，内容超出时在菜单内滚动'),
     field('pageSize','每页对象数量','number',[6,120], '同时用于本地列表和全部资源列表'),field('cardWidth','对象卡片最小宽度','number',[150,400], '单位 px；较小的值可显示更多列，窗口较窄时自动适配')])+
+   section('zoom','画面缩放范围',[field('zoomMinimum','最小缩放倍率','number',[.01,1,.01]),field('zoomMaximum','最大缩放倍率','number',[1,1000,1])],'默认0.1–100倍；三种壁纸共用，保存后立即生效')+
    [viewKind].map(kind=>section('wallpaper','壁纸默认参数',[row('壁纸类型','切换类型分别设置，未保存的更改会保留',select('defaultViewKind',[['live2d','Live2D'],['spine','动态壁纸'],['picture','图片集']],viewKind)),
     field(`views.${kind}.fit`,'适配方式','select',[...(kind==='live2d'?[['game','游戏视角']]:[]),['contain','完整显示'],['cover','填满'],['width','适配宽度'],['height','适配高度']]),
-    field(`views.${kind}.scale`,'缩放倍率','number',[.1,50,.05]),field(`views.${kind}.magnificationInterpolation`,'放大插值','bool'),field(`views.${kind}.wheelZoom`,'开启滚轮缩放','bool'),field(`views.${kind}.dragPan`,'开启鼠标拖动画面','bool'),...(kind!=='picture'?[field(`views.${kind}.fps`,'帧率上限','number',[10,144])]:[]),
+    field(`views.${kind}.scale`,'缩放倍率','number',[draft.zoomMinimum??.1,draft.zoomMaximum??100,.01]),field(`views.${kind}.magnificationInterpolation`,'放大插值','bool'),field(`views.${kind}.wheelZoom`,'开启滚轮缩放','bool'),field(`views.${kind}.dragPan`,'开启鼠标拖动画面','bool'),...(kind!=='picture'?[field(`views.${kind}.fps`,'帧率上限','number',[10,144])]:[]),
     ...(kind!=='picture'?[field(`views.${kind}.playbackSpeed`,'播放速度','number',[.1,3,.1])]:[]),field(`views.${kind}.voiceEnabled`,'开启动作配音','bool'),field(`views.${kind}.voiceVolume`,'配音音量','number',[0,1,.05]),
     field(`views.${kind}.subtitles`,'开启字幕','bool'),field(`views.${kind}.subtitleLanguage`,'字幕语言','select',[['CN','简体中文'],['JP','日语'],['EN','英语']]),
     field(`views.${kind}.subtitleSize`,'字幕字号','number',[10,72]),field(`views.${kind}.subtitleFont`,'字幕字体','text'),
@@ -54,11 +57,13 @@ window.createPreferencesPanel=function({state,send,esc,row,group,select,range,to
   return pageHead('资源','查看存储占用，清理可重新生成的过期临时文件。')+`<div class="resource-actions"><button id="refreshResources" class="subtle-button" ${loading?'disabled':''}>${loading?'正在统计…':'刷新统计'}</button><button id="cleanResources" class="subtle-button" ${loading?'disabled':''}>清理过期缓存</button></div>`+
    (state.resourceLibrary?group('资源库',row('对象统计',`${state.resourceLibrary.sources} 个来源目录`,`<span class="chip">共 ${state.resourceLibrary.total} · Live2D ${state.resourceLibrary.live2d} · 动态 ${state.resourceLibrary.spine} · 图片 ${state.resourceLibrary.picture}</span>`)):'')+
    group('存储位置',s?(s.rows||[]).map(r=>row(r.label,r.path,`<span class="chip">${bytes(r.bytes)} · ${r.count} 个文件</span>`)):row('统计','首次打开自动统计；目录较大时可能需要一些时间',''))+
+   group('超分管理',row('增强版本与扩展','增强版本保存在数据目录，扩展和模型按需安装；分别在超分管理中删除','<button id="manageSuperResolution" class="subtle-button">管理超分版本</button>'))+
    group('可清理内容',[row('日志','保留最近7天和当日日志',''),row('导出临时文件','清理超过1天的图片转换与视频音频临时文件；正在导出时跳过',''),row('保留内容','原始资源、下载、导入、缩略图、浏览器资料、导出成品及用户配置均保留','')])+
    (s?`<p role="status">上次清理 ${s.deleted} 个文件，释放 ${bytes(s.removed)}${s.skippedBusy?'；已跳过正在使用的导出缓存':''}。</p><p class="setting-desc">${(s.errors||[]).map(esc).join('<br>')}</p>`:'');
  }
  function scan(clean=false){loading=true;send(clean?'resources.clean':'resources.stats');render(true);}
  function bind(){
+  document.querySelector('#manageSuperResolution')?.addEventListener('click',()=>{state.menuId='tools';state.tabId='superResolution';render(true);send('sr.state');});
   document.querySelectorAll('[data-default-section]').forEach(el=>el.addEventListener('toggle',()=>{sections[el.dataset.defaultSection]=el.open;saveSections();}));
   document.querySelectorAll('[data-default-expand]').forEach(el=>el.onclick=()=>{for(const box of document.querySelectorAll('[data-default-section]')){box.open=el.dataset.defaultExpand==='true';sections[box.dataset.defaultSection]=box.open;}saveSections();});
   document.querySelector('#defaultDownloadKind')?.addEventListener('change',e=>{downloadKind=e.target.value;render(true);});

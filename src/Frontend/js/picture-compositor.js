@@ -28,7 +28,7 @@ export function triangle(ctx,img,s,d){
 export function tileQuad(tile){const v=tile.slice(4).map(x=>x/16);if(tile.length===12)return v;const [x,y,w,h]=v;return [x,y,x+w,y,x+w,y+h,x,y+h];}
 export function drawTiles(ctx,img,list,position=[0,0],wireframe=false){
  for(const tile of list){
-  const [sx,sy,sw,sh]=tile.slice(0,4).map(n=>n/16),d=tileQuad(tile).map((n,i)=>n+position[i%2]);
+  const [sx,sy,sw,sh]=tile.slice(0,4).map(n=>n/16*(img.alwTextureScale||1)),d=tileQuad(tile).map((n,i)=>n+position[i%2]);
   if(tile.length===8)ctx.drawImage(img,sx,sy,sw,sh,d[0],d[1],d[2]-d[0],d[5]-d[1]);
   else if(tile.length===12){
    const s=[sx,sy,sx+sw,sy,sx+sw,sy+sh,sx,sy+sh],m=ctx.getTransform(),points=Array.from({length:4},(_,i)=>({x:m.a*d[i*2]+m.c*d[i*2+1]+m.e,y:m.b*d[i*2]+m.d*d[i*2+1]+m.f}));
@@ -54,7 +54,7 @@ export class PictureCompositor{
   return rows.sort((a,b)=>(a.zIndex||0)-(b.zIndex||0));
  }
  async compose(prefs,options={}){
-  const {layout}=this.selection(prefs),original=layout.canvas,edge=options.edge||Math.max(original.width,original.height),scale=Math.min(1,edge/Math.max(original.width,original.height)),out=document.createElement('canvas');
+  const {layout}=this.selection(prefs),original=layout.canvas,edge=options.edge||Math.max(original.width,original.height)*(this.textureScale||1),scale=Math.min(this.textureScale||1,edge/Math.max(original.width,original.height)),out=document.createElement('canvas');
   if(!(original.width>0&&original.height>0))throw Error('图片画布无效');out.width=Math.max(1,Math.round(original.width*scale));out.height=Math.max(1,Math.round(original.height*scale));const ctx=out.getContext('2d');if(options.smoothing===false||prefs.magnificationInterpolation===false)ctx.imageSmoothingEnabled=false;ctx.scale(scale,scale);if(layout.origin)ctx.translate(-layout.origin[0],-layout.origin[1]);
   for(const layer of this.layers(prefs)){
    if(options.only&&layer.id!==options.only)continue;

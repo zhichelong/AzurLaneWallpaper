@@ -6,8 +6,11 @@ namespace AzurLaneWallpaper;
 internal static class Program
 {
     [STAThread]
-    private static void Main(string[] args)
+    private static int Main(string[] args)
     {
+        if (args is ["--download-worker", ..])
+            return OnlineService.RunDownloadWorker(args[1..]);
+
         var options = HostOptions.Parse(args);
         var runtime = new AppRuntime(options);
         var application = new Application
@@ -16,6 +19,6 @@ internal static class Program
         };
         var window = new Live2DWindow(runtime);
         application.MainWindow = window;
-        application.Run(window);
+        return application.Run(window);
     }
 }
