@@ -5,7 +5,7 @@ namespace AzurLaneWallpaper;
 public sealed class ProductInformation
 {
  public string ProductName{get;set;}="AzurLane Wallpaper";
- public string Version{get;set;}="1.2.2";
+ public string Version{get;set;}="1.2.3";
  public string Author{get;set;}="TG@Picture12k";
  // Permanent update page: keep this URL unchanged in future releases.
  public string UpdateUrl{get;set;}="https://t.me/s/Picture12Ks/267";

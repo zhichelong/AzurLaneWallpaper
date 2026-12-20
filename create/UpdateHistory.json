@@ -1,6 +1,270 @@
 {
   "entries": [
     {
+      "version": "1.2.3",
+      "date": "2026-12-19",
+      "changes": {
+        "zh-CN": [
+          {
+            "type": "fixed",
+            "text": "恢复早期版本的更新日志，设置/更新日志支持选择单个版本或查看全部版本。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复诺曼底姿态 50 的丝袜开关与左右穿袜状态冲突，以及直接选择默认姿势误播脱袜转场的问题。普通姿态切换保留手动选择。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复图片集超分把表情预览图和缩略图当作必需源文件的问题；按原始图层和表情贴图生成增强版本。"
+          },
+          {
+            "type": "added",
+            "text": "屏幕页新增「定位到画面中心」，保留当前缩放和适配方式。"
+          },
+          {
+            "type": "fixed",
+            "text": "图片集放大时直接绘制当前可见区域的原始或超分贴图，修复放大后细节模糊。超大「原始」尺寸改用分块导出，保留完整宽高。"
+          },
+          {
+            "type": "added",
+            "text": "壁纸新增混合收录时间分组，日期可按多日、多月或多年合并成区间，列表和页码栏显示总组数和组序号。"
+          },
+          {
+            "type": "fixed",
+            "text": "混合收录时间优先显示改造皮肤的改造实装日期。卡片支持混合日期与改造实装日期，并可按来源设置日期颜色。"
+          },
+          {
+            "type": "improved",
+            "text": "Wiki 角色筛选改为侧边浮层，按内容自适应高度。"
+          },
+          {
+            "type": "added",
+            "text": "点击使用壁纸时可立即显示流动描边，等待加载成功或失败后结束。设置 / 辅助可关闭，设置 / 个性化可调整描边颜色。"
+          },
+          {
+            "type": "added",
+            "text": "在线目录刷新记录取消数量上限，可清理新增 0 项的成功记录。"
+          },
+          {
+            "type": "added",
+            "text": "设置 / 个性化新增壁纸卡片描边，可按舰船稀有度或壁纸色系取色，支持纯色、渐变、流动和多颜色自定义。"
+          },
+          {
+            "type": "fixed",
+            "text": "稀有度分组和卡片稀有度字段按改造皮肤的改造后稀有度显示。"
+          },
+          {
+            "type": "added",
+            "text": "壁纸分组列表支持上一组、下一组及按组序号跨页跳转。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复卡片流动描边角度没有应用到实际边框的问题，增强移动高光的可见度。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复诺曼底的丝袜状态被姿态 1 和姿态 48 的固定动画参数覆盖的问题。姿态过渡 35 保留换装动作，并在结束后同步实际丝袜状态。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复诺曼底在姿态 50 用 Drag1 关闭丝袜后，经 Idle51 返回姿态 1 再打开设置时被固定动画参数覆盖的问题，保留真实换装过渡。"
+          },
+          {
+            "type": "fixed",
+            "text": "诺曼底使用 Drag1 后，所有姿态和过渡保留手动丝袜状态，修复过渡 8 闪现、过渡 35 改写设置以及返回设置面板后状态不一致的问题。"
+          },
+          {
+            "type": "improved",
+            "text": "Live2D 手动开关改用可复用的交互配置，统一处理动作过渡、关联拖动、物理和导出状态。诺曼底的丝袜开关通过配置接入。"
+          },
+          {
+            "type": "added",
+            "text": "动态壁纸支持在动作上叠加切换表情，当前帧图片和视频导出沿用所选表情。静态动作与表情动作新增右键导出图片。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复 Spine 3.8 切换表情附件时继承不兼容的网格变形，导致诺曼底等壁纸的五官消失。播放静态姿态或独立表情动作时禁用表情叠加控件。"
+          },
+          {
+            "type": "fixed",
+            "text": "补全英文和日文的 1.0.1 更新日志、设置说明、导出与超分、图层和背景识别。角色资料与筛选使用游戏术语，下载列表按界面语言显示角色和换装名称。"
+          }
+        ],
+        "en": [
+          {
+            "type": "fixed",
+            "text": "Restored earlier release notes and added individual-version and all-version views in Settings / Update History."
+          },
+          {
+            "type": "fixed",
+            "text": "Fixed Normandie’s stocking switch in pose 50 and an incorrect undressing transition when selecting the default pose. Normal pose changes retain the manual selection."
+          },
+          {
+            "type": "fixed",
+            "text": "Fixed image-set super-resolution treating expression previews and thumbnails as required files. Enhanced versions use the original layer and expression textures."
+          },
+          {
+            "type": "added",
+            "text": "Added a display centering button that preserves the current zoom and fit."
+          },
+          {
+            "type": "fixed",
+            "text": "Image-set zoom now samples source or enhanced textures directly into the visible area. Oversized native exports use tiles to preserve full dimensions."
+          },
+          {
+            "type": "added",
+            "text": "Added combined release-date grouping, with configurable day, month and year ranges, group totals and numbered headings."
+          },
+          {
+            "type": "fixed",
+            "text": "Combined release date prefers the retrofit date for retrofit skins. Cards support combined and retrofit dates with source-specific colors."
+          },
+          {
+            "type": "improved",
+            "text": "Wiki character filters now open in a side panel sized to their content."
+          },
+          {
+            "type": "added",
+            "text": "The Use button shows an animated outline until wallpaper loading completes. Toggle it in Assistance and customize colors in Personalization."
+          },
+          {
+            "type": "added",
+            "text": "Online refresh history has no entry limit. Successful refreshes with zero additions can be cleared."
+          },
+          {
+            "type": "added",
+            "text": "Added wallpaper card outlines in Personalization, with rarity or wallpaper palette colors, solid, gradient and flowing styles, and custom color stops."
+          },
+          {
+            "type": "fixed",
+            "text": "Retrofit skins use the upgraded rarity in wallpaper groups and card fields."
+          },
+          {
+            "type": "added",
+            "text": "Grouped wallpaper lists support jumping to the previous, next or numbered group across pages."
+          },
+          {
+            "type": "fixed",
+            "text": "Flowing card outlines now display the rotating gradient and a more visible highlight."
+          },
+          {
+            "type": "fixed",
+            "text": "Fixed Normandie’s idle poses 1 and 48 overriding stocking settings. Pose transition 35 preserves its outfit animation and applies the resulting state on completion."
+          },
+          {
+            "type": "fixed",
+            "text": "Fixed Normandie’s Drag1 setting being overwritten when leaving pose 50 through Idle51 and reopening the panel. Authored outfit-change transitions still play."
+          },
+          {
+            "type": "fixed",
+            "text": "Once Normandie’s Drag1 switch is used, poses and transitions preserve the manual stocking setting. Fixed flashing in transition 8 and transition 35 overwriting the selection."
+          },
+          {
+            "type": "improved",
+            "text": "Live2D manual switches use reusable interaction profiles across transitions, linked drags, physics and export state. Normandie’s stocking switch now uses a profile."
+          },
+          {
+            "type": "added",
+            "text": "Spine wallpapers support expression overlays during playback, with the selected expression carried into images and video. Static and expression clips support image export from their context menu."
+          },
+          {
+            "type": "fixed",
+            "text": "Fix disappearing facial features when Spine 3.8 expression attachments inherit incompatible mesh deformation. Expression controls are disabled during standalone still poses and expression clips."
+          },
+          {
+            "type": "fixed",
+            "text": "Complete English and Japanese localization for the 1.0.1 release notes, settings descriptions, export, super resolution, layers and background detection. Localize game terms in character details and filters, and use the interface language for download titles."
+          }
+        ],
+        "ja": [
+          {
+            "type": "fixed",
+            "text": "過去の更新履歴を復元し、設定の更新履歴で個別バージョンと全バージョンを表示できるようにしました。"
+          },
+          {
+            "type": "fixed",
+            "text": "ノルマンディーのポーズ 50 のストッキング切り替えと、既定のポーズ選択時に誤った着替え演出が再生される問題を修正しました。通常のポーズ切り替えでは手動設定を保持します。"
+          },
+          {
+            "type": "fixed",
+            "text": "画像集の超解像で表情プレビューやサムネイルを必須ファイルとして扱う問題を修正しました。元のレイヤーと表情テクスチャを使います。"
+          },
+          {
+            "type": "added",
+            "text": "現在の拡大率と表示設定を保持して画面の中央へ移動するボタンを追加しました。"
+          },
+          {
+            "type": "fixed",
+            "text": "画像集の拡大では表示領域に元画像または超解像テクスチャを直接描画します。大きな原寸画像は分割して書き出し、解像度を保持します。"
+          },
+          {
+            "type": "added",
+            "text": "実装日の複合グループ化を追加しました。日・月・年の区間、グループ総数、見出し番号に対応します。"
+          },
+          {
+            "type": "fixed",
+            "text": "改造スキンの複合日付は改造実装日を優先します。カードに複合日付や改造実装日を情報源ごとの色で表示できます。"
+          },
+          {
+            "type": "improved",
+            "text": "Wiki キャラクターの絞り込みを、内容に応じた高さのサイドパネルに変更しました。"
+          },
+          {
+            "type": "added",
+            "text": "壁紙の使用ボタンに読み込み完了までアニメーションの枠線を表示します。補助設定で切り替え、個人設定で色を変更できます。"
+          },
+          {
+            "type": "added",
+            "text": "オンライン更新履歴の件数制限を廃止し、追加が 0 件の成功履歴を消去できるようにしました。"
+          },
+          {
+            "type": "added",
+            "text": "個人設定に壁紙カードの枠線を追加しました。レアリティや壁紙の配色を使用でき、単色・グラデーション・流れる枠線と複数色の編集に対応します。"
+          },
+          {
+            "type": "fixed",
+            "text": "改造スキンのグループ分けとカードには改造後のレアリティを使用します。"
+          },
+          {
+            "type": "added",
+            "text": "壁紙のグループを前後または番号で選び、ページをまたいで移動できます。"
+          },
+          {
+            "type": "fixed",
+            "text": "カード枠線のグラデーションが動かない問題を修正し、ハイライトを見やすくしました。"
+          },
+          {
+            "type": "fixed",
+            "text": "ノルマンディーの待機ポーズ 1 と 48 がストッキング設定を上書きする問題を修正しました。ポーズ遷移 35 は着替えアニメーションと完了時の状態を維持します。"
+          },
+          {
+            "type": "fixed",
+            "text": "ノルマンディーのポーズ 50 で Drag1 をオフにして Idle51 で戻ると設定が上書きされる問題を修正しました。着替えの遷移は維持します。"
+          },
+          {
+            "type": "fixed",
+            "text": "ノルマンディーで Drag1 を操作すると、その後のポーズと遷移でストッキング設定を保持します。遷移 8 のちらつきと遷移 35 の設定上書きを修正しました。"
+          },
+          {
+            "type": "improved",
+            "text": "Live2D の手動切り替えを再利用できる操作設定に移行し、遷移、関連ドラッグ、物理演算、書き出し状態を統一しました。ノルマンディーのストッキング切り替えにもこの設定を使用します。"
+          },
+          {
+            "type": "added",
+            "text": "Spine 壁紙で再生中に表情を切り替え、現在フレームの画像と動画にも反映できます。静止ポーズや表情のメニューから画像を書き出せます。"
+          },
+          {
+            "type": "fixed",
+            "text": "Spine 3.8 で表情を切り替えたときに互換性のないメッシュ変形を引き継ぎ、顔のパーツが消える問題を修正。静止ポーズや表情の単独再生中は表情の操作を無効にしました。"
+          },
+          {
+            "type": "fixed",
+            "text": "1.0.1 の更新履歴、設定の説明、書き出し、超解像、レイヤー、背景検出の英語・日本語訳を補完しました。キャラクター情報とフィルターにゲームの用語を使用し、ダウンロード一覧の名前と衣装名を表示言語に合わせます。"
+          }
+        ]
+      }
+    },
+    {
       "version": "1.2.2",
       "date": "2026-12-19",
       "changes": {
@@ -56,6 +320,74 @@
           {
             "type": "fixed",
             "text": "修复Live2D放大插值开关只改变设置值、已上传纹理仍使用旧显卡过滤方式的问题；每次绘制前同步待更新采样参数，覆盖原始/超分、图层预览和上下文恢复。"
+          },
+          {
+            "type": "added",
+            "text": "壁纸/全部新增目录刷新记录，可查看本次新增、资料变化和移除条目，保留最近20次；可根据已有版本缓存恢复一条历史对比。"
+          },
+          {
+            "type": "fixed",
+            "text": "刷新在线目录和补充皮肤资料立即显示进度，完成、无变化与失败均显示结果；本地和在线卡片支持单个对象补充资料。"
+          },
+          {
+            "type": "added",
+            "text": "设置/性能新增同时下载壁纸数量（1–8）及多服务器同时下载开关，支持为勾选对象分别指定JP、EN或CN来源。"
+          },
+          {
+            "type": "fixed",
+            "text": "批量提交下载后自动清空勾选，支持手动取消勾选；下载队列并发时支持逐项暂停、取消和重试。"
+          },
+          {
+            "type": "added",
+            "text": "新增角色收藏，可在收藏页切换壁纸收藏和角色收藏，查看同角色的现有资源及后续新增皮肤。"
+          },
+          {
+            "type": "added",
+            "text": "搜索框新增清空按钮，点击×立即清除搜索条件。"
+          },
+          {
+            "type": "fixed",
+            "text": "黑名单匹配补充资源名、显示名和目录名，在线/本地合并及相关壁纸列表统一应用隐藏规则，支持查看隐藏项。"
+          },
+          {
+            "type": "added",
+            "text": "壁纸更多信息新增Wiki角色编号、阵营、稀有度、舰种、分类、角色及改造实装日期；方案、META、联动、特殊、誓约、专属兵装和可改造标签均取自Wiki结构化资料。"
+          },
+          {
+            "type": "added",
+            "text": "筛选新增阵营、稀有度、舰种及角色分类多选，支持角色编号和角色实装日期范围；工具/壁纸可选择卡片显示对应字段。"
+          },
+          {
+            "type": "added",
+            "text": "分组及排序新增“资源刷新获取时间”，记录首次由目录刷新发现的时间；历史缓存恢复的新增记录也可分组查看，重复刷新保留原时间。"
+          },
+          {
+            "type": "fixed",
+            "text": "Wiki换装表暂缺的新角色可独立补充角色资料；角色日期与换装日期分别显示，换装来源未收录时明确标记待确认。"
+          },
+          {
+            "type": "fixed",
+            "text": "扩展筛选弹窗支持内部滚动，滚动页面时仍自动收起。"
+          },
+          {
+            "type": "optimized",
+            "text": "壁纸下载、资源校验与安装在独立后台进程运行；新资源按目录登记，降低并行下载时的窗口卡顿。"
+          },
+          {
+            "type": "added",
+            "text": "壁纸新增角色编号、角色实装时间、混合收录时间排序，以及按编号类别、稀有度和阵营分组；排序选项支持右键查看帮助和快速设置默认。"
+          },
+          {
+            "type": "fixed",
+            "text": "统一壁纸资料的标签和值对齐，详情显示角色分类，未下载的卡片可左键打开详情；收藏按钮立即更新。"
+          },
+          {
+            "type": "added",
+            "text": "设置/默认可设置壁纸选项菜单最大高度，长列表在菜单内部滚动。"
+          },
+          {
+            "type": "fixed",
+            "text": "Live2D 姿态入场期间可接收已显示的纯参数开关，入场结束后自动应用。修复诺曼底姿态 50 入场时点击丝袜开关被忽略的问题。"
           }
         ],
         "en": [
@@ -106,6 +438,70 @@
           {
             "type": "fixed",
             "text": "Fix Live2D interpolation toggles leaving already uploaded textures on stale GPU filters. Synchronize pending texture styles before each draw, including enhanced textures, layer previews and restored contexts."
+          },
+          {
+            "type": "added",
+            "text": "Add persistent catalogue refresh history with added, changed and removed items, retaining 20 refreshes and recovering a prior comparison from cached indexes."
+          },
+          {
+            "type": "fixed",
+            "text": "Show immediate progress and completion/error feedback for catalogue and skin metadata refreshes. Add per-card metadata supplementation."
+          },
+          {
+            "type": "added",
+            "text": "Add configurable concurrent wallpaper downloads (1–8), optional mixed-server transfers and per-selected-item CN/JP/EN sources."
+          },
+          {
+            "type": "fixed",
+            "text": "Clear checked targets after batch submission and add clear-selection controls. Support cancellation and retries with concurrent transfers."
+          },
+          {
+            "type": "added",
+            "text": "Add character favorites covering existing and future skins, plus clear buttons for search fields."
+          },
+          {
+            "type": "fixed",
+            "text": "Apply keyword matching to resource/display/directory names and consistently hide matching copies across merged and related lists."
+          },
+          {
+            "type": "added",
+            "text": "Add sourced Wiki character numbers, factions, rarities, hull types, classifications and character/retrofit release dates to wallpaper details and optional card fields."
+          },
+          {
+            "type": "added",
+            "text": "Add multi-select character facets, number searches and character release-date ranges."
+          },
+          {
+            "type": "added",
+            "text": "Group and sort resources by their first catalogue discovery time, including recovered additions, without resetting it on subsequent refreshes."
+          },
+          {
+            "type": "fixed",
+            "text": "Retrieve character metadata independently from the outfit table and show character and outfit dates separately. Missing outfit dates remain unconfirmed."
+          },
+          {
+            "type": "fixed",
+            "text": "Allow scrolling inside the expanded filter popup while retaining outside-scroll dismissal."
+          },
+          {
+            "type": "optimized",
+            "text": "Wallpaper downloads, validation and installation now run in background processes. New resources are indexed without a full library scan."
+          },
+          {
+            "type": "added",
+            "text": "Wallpaper sorting now includes character number, character release date and combined release date. Group by number family, rarity or faction, with help and quick defaults in context menus."
+          },
+          {
+            "type": "fixed",
+            "text": "Aligned character metadata, added character classification to details, opened undownloaded wallpaper details with a click, and made favorite feedback immediate."
+          },
+          {
+            "type": "added",
+            "text": "Set the maximum height of wallpaper menus in Defaults. Long menus scroll internally."
+          },
+          {
+            "type": "fixed",
+            "text": "Visible Live2D parameter toggles clicked during a pose entrance now apply when the entrance finishes, including Normandie’s stocking toggle in pose 50."
           }
         ],
         "ja": [
@@ -148,6 +544,58 @@
           {
             "type": "fixed",
             "text": "Live2Dの拡大補間を切り替えてもGPU側の古い設定が残る問題を修正。描画前にテクスチャのサンプリング設定を同期。"
+          },
+          {
+            "type": "added",
+            "text": "オンライン一覧の更新履歴を追加。追加・変更・削除項目を確認でき、直近20回を保存。既存キャッシュから過去の比較も復元。"
+          },
+          {
+            "type": "fixed",
+            "text": "一覧更新と資料補完に進捗・完了・失敗を表示。カード単位の資料補完に対応。"
+          },
+          {
+            "type": "added",
+            "text": "同時ダウンロード数（1～8）、複数サーバーの併用、項目ごとの取得先指定を追加。"
+          },
+          {
+            "type": "fixed",
+            "text": "ダウンロード送信後の選択解除、並列タスクの中止と再試行、ブラックリストのリソース名・フォルダー名への適用を改善。"
+          },
+          {
+            "type": "added",
+            "text": "キャラクターのお気に入りと検索欄のクリアボタンを追加。"
+          },
+          {
+            "type": "added",
+            "text": "Wikiのキャラクター番号・陣営・レアリティ・艦種・分類・実装日を詳細情報とカード表示に追加。複数選択フィルターと実装日の期間指定に対応。"
+          },
+          {
+            "type": "added",
+            "text": "リソースを最初の取得時刻でグループ化・並べ替え可能。更新を繰り返しても元の時刻を保持。"
+          },
+          {
+            "type": "fixed",
+            "text": "キャラクター情報と着せ替え情報を独立取得し、実装日を個別表示。未収録の着せ替え日は未確認と表示。"
+          },
+          {
+            "type": "optimized",
+            "text": "壁紙のダウンロード、検証、インストールを別プロセスで実行し、新しいリソースのみを登録します。"
+          },
+          {
+            "type": "added",
+            "text": "番号、キャラクター実装日、実装日の複合順に並べ替え、番号区分、レアリティ、陣営でグループ化できます。右クリックからヘルプと既定値を操作できます。"
+          },
+          {
+            "type": "fixed",
+            "text": "資料欄の項目を揃え、キャラクター分類を表示しました。未ダウンロードの壁紙をクリックして詳細を開け、お気に入りの表示も即時更新します。"
+          },
+          {
+            "type": "added",
+            "text": "既定値で壁紙オプションの最大高を設定でき、長いメニューは内部でスクロールします。"
+          },
+          {
+            "type": "fixed",
+            "text": "Live2D のポーズ入場中に操作した表示済みの切り替えを、入場完了後に反映します。ノルマンディーのポーズ50のストッキング切り替えにも対応します。"
           }
         ]
       }
@@ -164,6 +612,42 @@
           {
             "type": "improved",
             "text": "提供便携运行布局、后台任务、可折叠设置与导出分类、资源来源回退及响应优化。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复皮肤705023下载失败：以实际atlas补齐贴图依赖，不猜测下划线文件名映射，清除未引用的来源贴图；兼容压缩图集字段和实际Spine4.3骨骼，安装记录实际版本并修正超大纯黑遮罩造成的缩小画面。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复贝尔法斯特·改（202129 / beierfasite_g）无法使用：自动识别JSON和二进制骨骼，并为JSON骨骼建立正确的画幅缓存；支持实际预览、图层与视频导出。"
+          },
+          {
+            "type": "improved",
+            "text": "完整资源列表的磁盘检查与JSON序列化移出界面线程，合并并发推送并使用紧凑消息，降低大资源库刷新时的窗口卡顿。"
+          },
+          {
+            "type": "improved",
+            "text": "动态壁纸画幅的三次像素扫描合并成一次，并通过Web Worker传递像素缓冲；测量按时间片让出渲染线程，暂停自动推进并保持当前画面，避免中途闪烁。"
+          },
+          {
+            "type": "added",
+            "text": "工具/导出按资源类型支持折叠分类、全部展开/折叠和状态记忆；保留参数草稿与直接导出操作。"
+          },
+          {
+            "type": "improved",
+            "text": "设置/默认改为可折叠分类，保留展开状态，支持全部展开/折叠；顶部固定保存与撤销按钮，切换类型保留未保存草稿。"
+          },
+          {
+            "type": "fixed",
+            "text": "二级菜单滚轮改为横向滚动，支持横向触控滑动并限制纵向溢出；排序拖动保留左右操作。"
+          },
+          {
+            "type": "added",
+            "text": "设置/默认新增下载选项：优先服务器、失败回退、重新下载优先原来源、同时保存CN版本、配音来源/序号，以及Live2D、动态壁纸、图片集各自的语音和台词语言。"
+          },
+          {
+            "type": "improved",
+            "text": "下载规划或文件获取遇到403、404、网络失败或超时后尝试其他可用服务器，每次按完整清单切换并记录实际来源，保持国服/海外目录与配置一致；全部失败保留原对象，手动暂停或取消不触发回退。"
           }
         ],
         "en": [
@@ -174,6 +658,42 @@
           {
             "type": "improved",
             "text": "Portable layout, background tasks, collapsible settings/export sections, source fallback and responsiveness improvements."
+          },
+          {
+            "type": "fixed",
+            "text": "Fix skin705023 downloads by following actual atlas page dependencies and supporting compact atlas metadata and actual Spine4.3 data. Record the binary version, omit unused pages and exclude oversized opaque black framing masks."
+          },
+          {
+            "type": "fixed",
+            "text": "Fix Belfast Retrofit202129 / beierfasite_g playback by detecting JSON versus binary skeletons and tracking JSON skeletons in framing caches, including previews, layers and video exports."
+          },
+          {
+            "type": "improved",
+            "text": "Move complete-catalogue file inspection and JSON serialization off the UI thread, coalesce pushes and send compact bridge messages for smoother large libraries."
+          },
+          {
+            "type": "improved",
+            "text": "Combine three framing pixel scans into one Web Worker pass with transferred buffers; yield during measurement and freeze the displayed frame instead of flickering intermediate frames."
+          },
+          {
+            "type": "added",
+            "text": "Tools/Export uses remembered collapsible sections with expand/collapse actions, while retaining draft values and direct export actions."
+          },
+          {
+            "type": "improved",
+            "text": "Default settings use persistent collapsible sections, expand/collapse actions and a pinned save bar. Switching wallpaper/content types retains unsaved edits."
+          },
+          {
+            "type": "fixed",
+            "text": "Secondary navigation maps the mouse wheel to horizontal scrolling, supports horizontal touch panning and prevents vertical overflow while retaining drag reordering."
+          },
+          {
+            "type": "added",
+            "text": "Download defaults cover preferred source, automatic fallback, original-source redownloads, an additional CN copy, voice source/variant and per-type voice/dialogue options."
+          },
+          {
+            "type": "improved",
+            "text": "On HTTP403/404, network errors or timeouts, retry available servers using a complete package plan. Record actual provenance, retain CN/International separation and original resources on failure, and honor pause/cancel without fallback."
           }
         ],
         "ja": [
@@ -184,6 +704,1746 @@
           {
             "type": "improved",
             "text": "ポータブル構成、バックグラウンド処理、折り畳み設定、取得元切替と応答性改善。"
+          },
+          {
+            "type": "fixed",
+            "text": "705023の取得失敗を修正。実際のatlas参照からテクスチャ依存を補完し、圧縮atlas形式と実際のSpine4.3に対応。実バージョンを記録し、未使用ページと巨大黒マスクによる画角縮小を改善。"
+          },
+          {
+            "type": "fixed",
+            "text": "ベルファスト改202129 / beierfasite_gのJSON骨格とバイナリ骨格を自動判別。JSON画角キャッシュ、プレビュー、レイヤー、動画出力を修正。"
+          },
+          {
+            "type": "improved",
+            "text": "全カタログのファイル検査とJSON直列化をUIスレッド外へ移し、送信をまとめてコンパクト化。大規模ライブラリの操作応答を改善。"
+          },
+          {
+            "type": "improved",
+            "text": "画角の3回のピクセル走査を転送バッファ付きWeb Workerの1回へ統合。測定時に処理を分割し、表示画像を保持してちらつきを防止。"
+          },
+          {
+            "type": "added",
+            "text": "ツール/出力に状態を記憶する折り畳み分類と全展開/全折り畳みを追加。未保存パラメーターと出力操作を保持。"
+          },
+          {
+            "type": "improved",
+            "text": "デフォルト設定を開閉状態を保持する折り畳み分類へ変更。全展開/全折り畳みと固定保存バーを追加し、種類切替時も未保存編集を保持。"
+          },
+          {
+            "type": "fixed",
+            "text": "二次メニューのホイールを横スクロールへ変更。横タッチ操作と並べ替えを維持し縦方向のはみ出しを防止。"
+          },
+          {
+            "type": "added",
+            "text": "ダウンロードの優先元、自動切替、元サーバー優先の再取得、CN併存、ボイス元/番号、種類別の音声・台詞言語を設定可能。"
+          },
+          {
+            "type": "improved",
+            "text": "403・404・通信失敗・タイムアウト時に完全なリソース一覧で別サーバーへ切替。実際の取得元を記録しCN/海外を分離。全失敗時は既存リソースを保持し、一時停止・取消では切り替えない。"
+          }
+        ]
+      }
+    },
+    {
+      "version": "1.2.0",
+      "date": "2026-12-12",
+      "changes": {
+        "zh-CN": [
+          {
+            "type": "fixed",
+            "text": "修复奇尔沙治qisheng_3等同角色拆分骨骼层切换动作时仅前景变化、其他层仍播放默认动作的问题；按骨骼层级和动作表同步有时长的动作，统一播放、画幅测量与视频导出，独立场景保留自己的时序。当前源normal中角色右翅膀静止，drag等动作可运动。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复伦敦·高效工作时间（203011 / lundun_3）动态壁纸与图片集的相对构图错位：从官方背景图集按52块原网格重建并保留画布留白，恢复角色、椅子与桌面的比例和位置；保留骨骼及用户视图，刷新预览和色系，本地补全用于后续重新下载。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复动态壁纸外部背景图的透明度上传方式，消除103271、403036、807021等皮肤透明区域中的拉伸色条、杂色和白块；背景图单独预乘并在显卡上下文恢复时保持一致，骨骼图集保持原有处理，重建旧画幅缓存。"
+          },
+          {
+            "type": "added",
+            "text": "动态壁纸接入外部场景图片，按来源位置、尺寸、轴心、缩放、颜色与排序和骨骼共同渲染，支持图层预览、显隐、透明度、定位、背景识别、画幅和图片/视频导出。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复欧根亲王·闪耀达阵！（皮肤403036 / ougen_7）缺少独立球场背景；补全ougen_7BG.png与布局引用，并更新该本地对象的实际预览和色系。"
+          },
+          {
+            "type": "fixed",
+            "text": "下载/修复保留外部场景图片描述并检查文件完整性，不再提示此类图片尚未接入；粒子和特殊材质未完整还原的提示继续保留。"
+          },
+          {
+            "type": "added",
+            "text": "开启按色系显示时，排序新增色系相似度，支持正序/倒序及组/对象排序；关闭色系条件后隐藏并回退名称排序。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复壁纸筛选、排序、显示和拥有状态浮层无法点击外部关闭、滚动后悬浮残留：点击外部、滚轮、滚动条、Esc或窗口大小变化时关闭，同一时间只展开一个。"
+          },
+          {
+            "type": "added",
+            "text": "图片与视频导出新增添加背景，支持色系或模糊主图片＋色系、模糊和亮度调节；只补充透明区域，支持构图预览、对象弹窗、全部表情与当前帧截图。"
+          },
+          {
+            "type": "added",
+            "text": "设置/个性化新增为缩略图提供色系背景，直接填补列表预览中的透明区域，不改写缩略图文件。"
+          },
+          {
+            "type": "added",
+            "text": "壁纸/全部的显示新增相似色系条件，可手选颜色、调整相似范围和清除；卡片更多新增寻找相关色系壁纸，将整组色系带入筛选。"
+          },
+          {
+            "type": "added",
+            "text": "设置窗口和卡片背景方式新增图片＋色系，图片透明区域显示对应壁纸色系，自然融合背景保持导航层次。"
+          },
+          {
+            "type": "fixed",
+            "text": "色系独立缓存到root/metadata/palettes，恢复可用旧记录，重新扫描、旧索引写回和设置页刷新不再丢失；已缓存对象直接读取，不重复创建计算任务。"
+          },
+          {
+            "type": "improved",
+            "text": "设置/性能新增同时获取色系数量，默认10，可设1–32；缩略图解码和颜色计算并行，缺失缩略图仍受预览并发限制。"
+          },
+          {
+            "type": "fixed",
+            "text": "画面/背景各选项支持右键保存为默认、从默认中加载；按壁纸类型保存完整背景，当前壁纸色系/图片在切换对象时读取对应缓存。"
+          },
+          {
+            "type": "added",
+            "text": "工具/壁纸新增展示壁纸色系开关，可隐藏卡片色系条，保留缓存和背景效果。"
+          },
+          {
+            "type": "added",
+            "text": "设置/字体新增100%–500%界面字体大小滑条，即时显示并持久保存；提供字体预览与恢复100%。"
+          },
+          {
+            "type": "improved",
+            "text": "色系背景改为多层柔和径向色彩融合，统一用于设置窗口、壁纸卡片和角色画面，消除明显斜向色带。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复部分旧中文TTF因缺少loca末尾索引被浏览器拒绝加载：保留原文件并生成兼容副本，更新字体后真实应用到界面与字幕，加载失败明确提示。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复缩放控件获得焦点后不再同步画面缩放；拖动时保留本地输入，松开后继续实时显示。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复全部壁纸筛选弹层左侧被遮挡；弹层按窗口边界定位，支持窄窗口。"
+          },
+          {
+            "type": "added",
+            "text": "下载中的对象在使用按钮上方显示进度条；进度局部刷新，修复后台下载时选项闪烁、需要反复点击。"
+          },
+          {
+            "type": "added",
+            "text": "全部壁纸新增按Wiki日期、本地修改日期及最近查看日期分组，按月份汇总，未知日期单独显示。"
+          },
+          {
+            "type": "added",
+            "text": "新增壁纸色系：从实际缩略图提取最多五种代表色，缺少缩略图时后台生成，支持全部已拥有对象获取、覆盖重算及对象更多菜单重新获取。"
+          },
+          {
+            "type": "added",
+            "text": "新增设置/个性化：窗口与壁纸卡片分别选择默认、色系渐变或模糊壁纸图片，可调整模糊和亮度；导航、菜单与内容保留层次。"
+          },
+          {
+            "type": "added",
+            "text": "下载进度条支持默认、单色、渐变及持续变化渐变；画面/背景支持当前壁纸色系和模糊缩略图。"
+          },
+          {
+            "type": "fixed",
+            "text": "保留姿态入场动画支持右键保存为默认、读取默认，并在导出工具和对象弹窗采用。"
+          },
+          {
+            "type": "added",
+            "text": "新增设置/命名：角色/皮肤名称及语言、ID、Wiki日期、创建时间、实际尺寸、视频参数、随机字符等基础命令；缺失属性显示NULL。"
+          },
+          {
+            "type": "added",
+            "text": "命名支持开头连续文件夹命令、特殊字符别名、仅引用基础命令的复合组、引号文字、冲突与Windows名称校验，重复输出自动编号。"
+          },
+          {
+            "type": "added",
+            "text": "工具和对象导出名称增加说明入口、彩色模板与解析预览；非法命令/字符显示红色并阻止导出，最终名称统一在程序端生成。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复显示角色窗口无法唤起已最小化窗口，恢复后带到前台。"
+          },
+          {
+            "type": "added",
+            "text": "字体页支持输入路径或选择TTF/OTF/WOFF/WOFF2，复制到便携字体目录，可用于界面和字幕；相关设置页补充恢复默认。"
+          }
+        ],
+        "en": [
+          {
+            "type": "fixed",
+            "text": "Synchronize timed pose changes across split skeleton layers sharing the same rig and animation set, fixing Kearsarge qisheng_3 foreground-only transitions. Playback, framing and video exports use the same binding; independent scenery keeps its own animation. The current source right wing is static in normal and moves in drag."
+          },
+          {
+            "type": "fixed",
+            "text": "Fix London · The Sterling Secretary (203011 / lundun_3) scene alignment by rebuilding the background from its 52 original mesh tiles while retaining canvas padding. Preserve skeleton and user view, refresh preview/palette, and retain the verified local download supplement."
+          },
+          {
+            "type": "fixed",
+            "text": "Fix straight-alpha external Spine backgrounds being rendered as premultiplied textures, removing streaks and white blocks in transparent areas (103271, 403036, 807021). Premultiply scene-image uploads and context restores without changing atlas uploads, and invalidate old framing caches."
+          },
+          {
+            "type": "added",
+            "text": "Render external Spine scene images with authored position, dimensions, pivot, scale, tint and ordering alongside skeletons; integrate layer previews/opacity/location, analysis, framing and image/video exports."
+          },
+          {
+            "type": "fixed",
+            "text": "Restore the independent stadium background for Prinz Eugen · Brilliant Touchdown (skin403036 / ougen_7), including ougen_7BG.png, layout references and refreshed actual preview/palette."
+          },
+          {
+            "type": "fixed",
+            "text": "Preserve and validate scene-image references during download/repair and remove the obsolete unsupported-image warning; retain limitations for particles and special materials."
+          },
+          {
+            "type": "added",
+            "text": "Show Palette similarity sorting only while palette filtering is enabled, with ascending/descending and group/item scopes; disabling the filter returns to name sorting."
+          },
+          {
+            "type": "fixed",
+            "text": "Dismiss wallpaper filter/sort/display/ownership popovers on outside clicks, wheel or scrollbar movement, Escape and resize; keep one popup open at a time."
+          },
+          {
+            "type": "added",
+            "text": "Add export backgrounds for images/videos: palette or blurred main image plus palette, adjustable blur/brightness, composition preview, object dialogs, all expressions and screenshots; fill transparent areas only."
+          },
+          {
+            "type": "added",
+            "text": "Add palette backgrounds for transparent thumbnails in Personalization without modifying preview files."
+          },
+          {
+            "type": "added",
+            "text": "Filter All wallpapers by similar palette, with manual color, tolerance and clear controls; Find related palettes from a card passes its complete palette into the filter."
+          },
+          {
+            "type": "added",
+            "text": "Add Image + Palette backgrounds for settings and cards so transparent image regions show the matching palette while retaining layered navigation."
+          },
+          {
+            "type": "fixed",
+            "text": "Store palettes separately in root/metadata/palettes, recover valid older records and preserve colors across rescans, stale catalog writes and settings reloads; cached objects create no new computation tasks."
+          },
+          {
+            "type": "improved",
+            "text": "Add palette concurrency in Settings/Performance, default10 and configurable1–32; thumbnail decoding/color extraction runs concurrently while missing previews respect thumbnail limits."
+          },
+          {
+            "type": "fixed",
+            "text": "Allow saving/loading defaults for wallpaper background options; save complete backgrounds per type and resolve current-wallpaper colors/images from each object's cache."
+          },
+          {
+            "type": "added",
+            "text": "Add Show wallpaper palettes in Tools/Wallpaper to hide card swatches while retaining cached colors and backgrounds."
+          },
+          {
+            "type": "added",
+            "text": "Add a persistent live100%–500% interface font-size slider, font sample and100% reset in Settings/Fonts."
+          },
+          {
+            "type": "improved",
+            "text": "Blend palette backgrounds with broad overlapping radial fields across settings, cards and wallpaper screens, removing visible diagonal bands."
+          },
+          {
+            "type": "fixed",
+            "text": "Preserve older Chinese TTF originals and generate compatible copies when a missing loca sentinel causes browser rejection; apply loaded fonts to UI/subtitles and report loading failures."
+          },
+          {
+            "type": "fixed",
+            "text": "Keep zoom values synchronized after the slider receives focus while preserving input during active dragging."
+          },
+          {
+            "type": "fixed",
+            "text": "Keep All wallpaper filter popovers inside window bounds, including narrow layouts."
+          },
+          {
+            "type": "added",
+            "text": "Show download progress above Use and update it in place, preventing controls from flashing or losing clicks."
+          },
+          {
+            "type": "added",
+            "text": "Group All wallpapers by monthly Wiki date, local modification date or last viewed date; unknown dates remain separate."
+          },
+          {
+            "type": "added",
+            "text": "Extract up to five representative colors from actual thumbnails, generating missing previews; support library-wide extraction, force recomputation and per-object refresh."
+          },
+          {
+            "type": "added",
+            "text": "Add Settings/Personalization with independent window and card palette gradients or blurred wallpaper images, adjustable blur/brightness and layered navigation."
+          },
+          {
+            "type": "added",
+            "text": "Customize download progress with default, solid, gradient or animated colors; wallpaper screen backgrounds can use palettes or blurred thumbnails."
+          },
+          {
+            "type": "fixed",
+            "text": "Save/load Keep entrance animation through its context menu and apply the default in export tools and object dialogs."
+          },
+          {
+            "type": "added",
+            "text": "Add Settings/Naming tokens for localized character/skin names, IDs, Wiki/creation dates, actual dimensions, video fields and random strings; missing values become NULL."
+          },
+          {
+            "type": "added",
+            "text": "Support leading folder commands, special-character aliases, base-token-only compound groups, quoted text, conflict/Windows name validation and automatic collision numbering."
+          },
+          {
+            "type": "added",
+            "text": "Add naming help, colored templates and resolved previews to export tools/dialogs; invalid names block export and final paths are generated by the host."
+          },
+          {
+            "type": "fixed",
+            "text": "Restore and foreground minimized character windows when Show character window is selected."
+          },
+          {
+            "type": "added",
+            "text": "Import custom TTF/OTF/WOFF/WOFF2 fonts by path or file picker into portable storage for UI/subtitles; add reset actions to relevant settings pages."
+          }
+        ],
+        "ja": [
+          {
+            "type": "fixed",
+            "text": "同じ骨格階層とアニメーション表を共有する分割レイヤーの動作切替を同期。キアサージqisheng_3で前景だけ切り替わる問題を修正し、再生・画角測定・動画出力へ共通適用。独立背景は従来の動作を維持。現行の元データでは右羽根はnormalで静止しdragで動きます。"
+          },
+          {
+            "type": "fixed",
+            "text": "ロンドン「敏腕のセクレタリー」（203011 / lundun_3）の相対配置を修正。公式背景を元の52メッシュ片から余白を残して再構成し、骨格・ユーザー視点を維持。プレビューと色系を更新し再ダウンロード用のローカル補完を保存。"
+          },
+          {
+            "type": "fixed",
+            "text": "Spine外部背景画像のアルファ形式を修正。103271・403036・807021などの透明部分に出る色の引き伸ばしや白いブロックを解消。背景画像のみアップロード時とコンテキスト復元時に乗算済みアルファへ変換し、旧画角キャッシュを更新。"
+          },
+          {
+            "type": "added",
+            "text": "Spineの外部シーン画像を位置・サイズ・ピボット・拡縮・色・順序に従って骨格と合成。レイヤープレビュー、不透明度、位置確認、解析、画角と画像/動画書き出しに対応。"
+          },
+          {
+            "type": "fixed",
+            "text": "プリンツ・オイゲン「ブリリアント・タッチダウン」（403036 / ougen_7）の独立した競技場背景を復元。ougen_7BG.pngと配置情報を追加し、実際のプレビューと色系を更新。"
+          },
+          {
+            "type": "fixed",
+            "text": "ダウンロード/修復で外部シーン画像の参照を保持・検証し、未対応警告を解除。パーティクルや特殊材質の制限は引き続き表示。"
+          },
+          {
+            "type": "added",
+            "text": "色系フィルター有効時のみ類似度順を追加。昇順・降順とグループ/対象別に対応し、解除時は名前順に戻す。"
+          },
+          {
+            "type": "fixed",
+            "text": "壁紙のフィルター・並び順・表示・所有状態のポップアップを外側クリック、ホイール、スクロール、Esc、サイズ変更で閉じ、同時に1つだけ表示。"
+          },
+          {
+            "type": "added",
+            "text": "画像・動画の書き出しに背景を追加。色系またはぼかした主画像＋色系、ぼかし・明るさ調整、構図プレビュー、個別ダイアログ・全表情・スクリーンショットに対応し、透明部分だけを補完。"
+          },
+          {
+            "type": "added",
+            "text": "個人設定にサムネイルの色系背景を追加。プレビューファイルを書き換えず透明部分を補完。"
+          },
+          {
+            "type": "added",
+            "text": "全壁紙の表示に類似色系フィルターを追加。色・許容範囲の指定と解除に対応し、カードから色系の似た壁紙を検索可能。"
+          },
+          {
+            "type": "added",
+            "text": "設定とカード背景に画像＋色系を追加し、画像の透明部分を対応する色系で表示。ナビゲーションの階層を維持。"
+          },
+          {
+            "type": "fixed",
+            "text": "色系をroot/metadata/palettesへ個別保存し、既存記録を復元。再スキャン・古い索引の書き戻し・設定再読込でも保持し、取得済みの色を再計算しないよう修正。"
+          },
+          {
+            "type": "improved",
+            "text": "設定/性能に色系取得の同時実行数を追加。既定10、範囲1～32。デコードと色計算を並列化し、不足プレビューは既存の並列制限を維持。"
+          },
+          {
+            "type": "fixed",
+            "text": "壁紙背景の各項目で右クリックの既定値保存・読込に対応。種類別に背景を保存し、現在の壁紙の画像と色を対応するキャッシュから取得。"
+          },
+          {
+            "type": "added",
+            "text": "ツール/壁紙に色系表示スイッチを追加。カードの色見本だけを隠し、キャッシュや背景を保持。"
+          },
+          {
+            "type": "added",
+            "text": "設定/字体に100%～500%の文字サイズスライダー、字体見本、100%への復元を追加。即時反映し設定を保存。"
+          },
+          {
+            "type": "improved",
+            "text": "設定・カード・壁紙の色系背景を広い径方向の色の重なりへ変更し、斜めの色帯を改善。"
+          },
+          {
+            "type": "fixed",
+            "text": "locaの末尾索引がない旧中国語TTFは原本を保持して互換コピーを生成。ブラウザーで実際の字体を描画し、読込失敗を表示。"
+          },
+          {
+            "type": "fixed",
+            "text": "拡大率スライダーのフォーカス後も値を同期し、ドラッグ中の入力は保持。"
+          },
+          {
+            "type": "fixed",
+            "text": "全壁紙のフィルターを狭いウィンドウでも画面内に表示。"
+          },
+          {
+            "type": "added",
+            "text": "使用ボタン上にダウンロード進捗を表示し、部分更新で点滅やクリックの取りこぼしを修正。"
+          },
+          {
+            "type": "added",
+            "text": "全壁紙にWiki日付、ローカル更新日、最終表示日の月別グループを追加。不明日は別表示。"
+          },
+          {
+            "type": "added",
+            "text": "実際のサムネイルから最大5色を抽出。不足するプレビューを生成し、全所有壁紙の取得・再計算と個別再取得に対応。"
+          },
+          {
+            "type": "added",
+            "text": "設定/個人設定にウィンドウとカード別の色系グラデーション・ぼかし画像背景を追加。ぼかし、明るさ、ナビゲーションの階層を調整。"
+          },
+          {
+            "type": "added",
+            "text": "ダウンロード進捗に標準・単色・グラデーション・変化する色を追加。壁紙画面にも色系とぼかし画像を適用可能。"
+          },
+          {
+            "type": "fixed",
+            "text": "姿勢の開始アニメーションの既定値保存・読込を右クリックから操作し、書き出し画面に反映。"
+          },
+          {
+            "type": "added",
+            "text": "設定/命名に言語別のキャラ/衣装名、ID、Wiki/作成日時、実寸、動画情報、ランダム文字の命令を追加。不足値はNULL。"
+          },
+          {
+            "type": "added",
+            "text": "先頭の連続フォルダー命令、特殊文字の別名、基本命令のみの複合グループ、引用文字列、競合/Windows名検証と重複番号に対応。"
+          },
+          {
+            "type": "added",
+            "text": "書き出しに命名ヘルプ、色分けしたテンプレートと解析結果を追加。不正な名前は書き出しを停止し、最終パスはホスト側で生成。"
+          },
+          {
+            "type": "fixed",
+            "text": "キャラクターウィンドウ表示で最小化を解除し、前面に表示。"
+          },
+          {
+            "type": "added",
+            "text": "TTF/OTF/WOFF/WOFF2をパスまたはファイル選択で携帯用フォント領域へ取り込み、画面/字幕に使用。関連設定に既定値復元を追加。"
+          }
+        ]
+      }
+    },
+    {
+      "version": "1.1.5",
+      "date": "2026-12-11",
+      "changes": {
+        "zh-CN": [
+          {
+            "type": "fixed",
+            "text": "修复分块图片集的画布仅包含首层，导致尾张weizhang等角色与中景裁切或偏位；按完整图层几何合成，保留表情及贴图定位坐标。"
+          },
+          {
+            "type": "fixed",
+            "text": "补全拉菲lafeier动态壁纸缺失的前后骨骼层，按官方Prefab顺序排列；本地校验组件可在重新下载时保留，并提示来源缺失骨骼层。"
+          },
+          {
+            "type": "added",
+            "text": "画面缩放上限提高到50倍；三种壁纸均支持放大插值开关，可保存为默认，关闭后显示原始像素块。"
+          },
+          {
+            "type": "improved",
+            "text": "图片集和动态壁纸的下载及批量下载默认不勾选语音和字幕文字，仍可手动选择；Live2D默认行为保留。"
+          },
+          {
+            "type": "added",
+            "text": "新增设置/辅助：任务通知可显示工具/任务与壁纸/下载任务菜单红色数字，支持活动任务数量和未查看数量，进入对应页面清除未查看提示。"
+          },
+          {
+            "type": "improved",
+            "text": "设置/默认中的三种壁纸参数合并为壁纸默认参数，通过类型选择切换，保留各类型的独立配置及未保存修改。"
+          },
+          {
+            "type": "fixed",
+            "text": "任务开始、完成、失败或取消时立即推送状态，修复下载快速结束后任务列表与角标仍停留在进行中的情况。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复动态壁纸的远离场景特效网格撑大自动画幅、导致角色缩小偏到角落；白凤baifeng等对象统一按主场景测量，并自动失效旧画幅缓存。"
+          },
+          {
+            "type": "added",
+            "text": "动态壁纸贴图新增在角色画面定位，支持骨骼层、绘制槽位与网格；定位随动画和缩放移动，退出页面自动清除。"
+          },
+          {
+            "type": "improved",
+            "text": "动态壁纸贴图直接按所选网格取景生成预览，独立预览960×600、列表缩略图224×160，避免先缩小整图再放大小贴图造成模糊。"
+          },
+          {
+            "type": "added",
+            "text": "Live2D视频导出新增应用当前状态，保留天气、场景、服饰、表情和交互开关；与应用当前贴图效果分别控制，预览、导出弹窗和默认值均支持。"
+          },
+          {
+            "type": "fixed",
+            "text": "准备姿态和测量画幅后重新恢复交互状态快照，保留循环计数、关联参数与拖动值，切换前台对象不影响已提交的后台导出。"
+          },
+          {
+            "type": "improved",
+            "text": "姿态/特效周期输入旁显示源文件精准时长、帧率及实际导出周期；修正开关、手动周期和姿态选择变化时即时更新。"
+          },
+          {
+            "type": "added",
+            "text": "Live2D导出新增周期微调：默认将距整数秒不足一个源帧的末帧时长补齐（如23.983→24），支持关闭修正并分别手动设置姿态/特效周期，预览显示实际应用值。"
+          },
+          {
+            "type": "improved",
+            "text": "工具和对象导出弹窗支持0.001秒精度的时长输入；周期微调映射完整动作，白凤默认12秒与24秒共同循环为24秒，无需指定截取时长。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复白凤baifeng_3等超长共同周期模型的短视频预览误报600秒限制；预览限定首段3秒并显示真实共同周期与画幅测量范围，正式导出可指定时长。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复信浓xinnong_4进入姿态后返回/切换难以点击：当前动作规则已禁用的点击区不再拦截后方有效交互，保留拖动区域与原生姿态限制。"
+          },
+          {
+            "type": "added",
+            "text": "设置/性能新增同时编码音频数量，默认7，可设1–32；工具转换和下载后音频存储转换采用并行编码并保留事务回滚。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复莫加多尔等模型离屏导出单面网格剔除方向错误导致右手缺失；PNG、视频原始帧和贴图独立预览共用正确朝向，保留原画幅与图层效果。"
+          },
+          {
+            "type": "improved",
+            "text": "音频统计单列未提供动画映射的图片集/动态壁纸语音；清理可包含有台词的未关联音频，显示共用和未知清单保护原因，并保留审阅确认。"
+          },
+          {
+            "type": "added",
+            "text": "背景识别新增随机取点交集，点数可设1–100；新增连续手动点击交集并推荐使用，各种方法分别缓存。"
+          },
+          {
+            "type": "improved",
+            "text": "背景识别改为贴图调整式工作区：分页缩略图、独立预览、整图定位、显隐、透明度、恢复、单独查看及右键加组，可直接应用导出画幅。"
+          }
+        ],
+        "en": [
+          {
+            "type": "fixed",
+            "text": "Include complete layer geometry in split picture canvases, fixing clipped or displaced characters/backgrounds such as weizhang while preserving expression and picking coordinates."
+          },
+          {
+            "type": "fixed",
+            "text": "Restore Laffey's missing front/back skeleton layers from verified official files and prefab order; preserve local verified scene components during redownload and warn about omitted source skeletons."
+          },
+          {
+            "type": "added",
+            "text": "Raise view zoom to50× and add magnification interpolation for all wallpaper types, including saved defaults; disable it for nearest-pixel display."
+          },
+          {
+            "type": "improved",
+            "text": "Default voice and subtitle downloads off for pictures and Spine, including batches, while preserving manual selections and Live2D defaults."
+          },
+          {
+            "type": "added",
+            "text": "Add Settings/Assistance task badges for Tools/Tasks and Wallpaper/Downloads, with active or unseen counts; viewing the respective page clears its unseen markers."
+          },
+          {
+            "type": "improved",
+            "text": "Combine wallpaper view defaults into one section with a type selector, retaining independent settings and unsaved changes."
+          },
+          {
+            "type": "fixed",
+            "text": "Push task lifecycle changes immediately so quickly completed downloads do not leave stale running states or badges."
+          },
+          {
+            "type": "fixed",
+            "text": "Prevent far-offstage Spine effects from expanding automatic framing and shrinking characters into a corner; use stage geometry and invalidate older framing caches."
+          },
+          {
+            "type": "added",
+            "text": "Add Locate on wallpaper for Spine skeletons, slots and meshes; outlines follow animation and view transforms and clear when leaving the page."
+          },
+          {
+            "type": "improved",
+            "text": "Render Spine layer previews directly around selected geometry at960×600 and list thumbnails at224×160, avoiding blurry crops from a downscaled full scene."
+          },
+          {
+            "type": "added",
+            "text": "Add Use current state to Live2D video exports, preserving weather, scenery, costumes, expressions and interaction toggles independently of layer effects; available in previews, export dialogs and defaults."
+          },
+          {
+            "type": "fixed",
+            "text": "Reapply interaction snapshots after pose preparation and framing measurement, preserving counters, related parameters and drags; changing the foreground wallpaper no longer affects queued snapshots."
+          },
+          {
+            "type": "improved",
+            "text": "Show exact source duration, frame rate and effective export period beside pose/effect inputs, updating immediately when settings or the selected pose change."
+          },
+          {
+            "type": "added",
+            "text": "Add Live2D export period adjustment: round a near-integer period short by at most one source frame (23.983→24) by default, allow disabling correction or setting pose/effect periods independently, and show applied periods in previews."
+          },
+          {
+            "type": "improved",
+            "text": "Export controls accept0.001-second durations. Period adjustment maps the complete animation; Bai Feng now defaults to a24-second combined loop from12-second pose and24-second effect."
+          },
+          {
+            "type": "fixed",
+            "text": "Fix short previews failing the600-second check for models with very long combined loops, including Bai Feng baifeng_3. Preview the first3 seconds, report the true loop and measured crop, and support explicit final-export lengths."
+          },
+          {
+            "type": "fixed",
+            "text": "Fix difficult pose exits in Shinano xinnong_4: click regions disabled by current action rules no longer block valid interactions behind them; preserve dragging and authored pose restrictions."
+          },
+          {
+            "type": "added",
+            "text": "Add AudioConcurrency under Settings/Performance: default7, range1–32. Audio tools and downloaded-audio storage conversion encode concurrently while retaining transaction rollback."
+          },
+          {
+            "type": "fixed",
+            "text": "Fix reversed single-sided face culling in offscreen exports that removed Mogador’s right hand. PNGs, raw video frames and isolated layer previews now match the offscreen projection while preserving framing and layer settings."
+          },
+          {
+            "type": "improved",
+            "text": "Separate image/Spine audio without animation mappings in statistics; allow cleanup of unassociated dialogue audio, show shared/unknown-manifest protection and retain reviewed confirmation."
+          },
+          {
+            "type": "added",
+            "text": "Add background candidates from random-point intersections with1–100 points and recommended continuous manual point intersections, stored separately from other methods."
+          },
+          {
+            "type": "improved",
+            "text": "Use a layer-adjustment workspace for background candidates: paginated thumbnails, isolated/context previews, visibility, opacity, reset, solo and group menus, plus export-framing handoff."
+          }
+        ],
+        "ja": [
+          {
+            "type": "fixed",
+            "text": "分割画像の全レイヤーをキャンバスに含め、weizhangなどの人物や背景の切れ・位置ずれを修正。表情と位置選択の座標を保持。"
+          },
+          {
+            "type": "fixed",
+            "text": "ラフィーの欠けた前後骨格を検証済み公式データとPrefab順序で補完。再ダウンロード時もローカル補完を保持し、配信元の不足を表示。"
+          },
+          {
+            "type": "added",
+            "text": "拡大上限を50倍に変更。全壁紙に拡大補間を追加し、既定値として保存可能。オフで元のピクセルを表示。"
+          },
+          {
+            "type": "improved",
+            "text": "画像集とSpineの音声・字幕ダウンロードを初期状態でオフに変更。一括処理も対応し、手動選択とLive2Dの既定動作を保持。"
+          },
+          {
+            "type": "added",
+            "text": "設定/補助にタスク数のバッジを追加。実行中と未確認の件数を選択し、対応ページを開くと未確認を解除。"
+          },
+          {
+            "type": "improved",
+            "text": "壁紙の既定値を種類切替式の1項目に統合し、種類ごとの設定と未保存の変更を保持。"
+          },
+          {
+            "type": "fixed",
+            "text": "タスクの開始・完了・失敗・取消を即時反映し、短時間のダウンロード後に実行中の表示が残る問題を修正。"
+          },
+          {
+            "type": "fixed",
+            "text": "Spineの遠く離れたエフェクトで自動画角が広がり、キャラクターが隅に小さく表示される問題を修正。ステージを基準に計測し、旧キャッシュを更新。"
+          },
+          {
+            "type": "added",
+            "text": "Spineの骨格、スロット、メッシュに壁紙上での位置表示を追加。アニメーションと表示変換に追従し、ページを離れると解除。"
+          },
+          {
+            "type": "improved",
+            "text": "Spineの選択メッシュを直接描画し、個別プレビュー960×600、サムネイル224×160で表示。縮小した全体画像からの拡大によるぼやけを改善。"
+          },
+          {
+            "type": "added",
+            "text": "Live2D動画出力に現在の状態を適用する設定を追加。天候・背景・衣装・表情・操作スイッチを保持し、レイヤー効果と別制御。プレビュー・出力ダイアログ・既定値にも対応。"
+          },
+          {
+            "type": "fixed",
+            "text": "姿勢準備と画角測定の後に操作状態を再適用し、カウンター・関連パラメーター・ドラッグ値を保持。前面の壁紙を変更しても投入済みタスクの状態を維持。"
+          },
+          {
+            "type": "improved",
+            "text": "姿勢・エフェクトの周期入力横に元ファイルの正確な時間、フレームレート、出力周期を表示。補正・手動値・姿勢変更に即時追従。"
+          },
+          {
+            "type": "added",
+            "text": "Live2D出力に周期微調整を追加。整数秒より最大1元フレーム短い周期を既定で補正（23.983→24）。補正の無効化、姿勢・エフェクト別の手動周期と適用値のプレビューに対応。"
+          },
+          {
+            "type": "improved",
+            "text": "書き出し時間を0.001秒単位で入力可能。動作全体を指定周期に対応させ、白鳳は姿勢12秒＋エフェクト24秒から共通周期24秒で出力。"
+          },
+          {
+            "type": "fixed",
+            "text": "白鳳baifeng_3など共通周期が長いモデルで、短い動画プレビューまで600秒制限で失敗する問題を修正。冒頭3秒を生成し、実際の周期と画角の測定範囲を表示。正式出力は時間指定に対応。"
+          },
+          {
+            "type": "fixed",
+            "text": "信濃xinnong_4の姿勢変更後に戻る操作が押しにくい問題を修正。現在の動作ルールで無効なクリック領域が背後の有効な操作を遮らないようにし、ドラッグと本来の姿勢制限を保持。"
+          },
+          {
+            "type": "added",
+            "text": "設定/パフォーマンスに同時音声エンコード数を追加。既定7、範囲1–32。音声ツールとダウンロード後変換を並列処理し、失敗時の巻き戻しを保持。"
+          },
+          {
+            "type": "fixed",
+            "text": "オフスクリーン出力の片面カリング方向が反転し、モガドールの右手が消える問題を修正。PNG・動画フレーム・レイヤー単独プレビューに正しい方向を適用し、画角とレイヤー設定を保持。"
+          },
+          {
+            "type": "improved",
+            "text": "画像集・Spineの動作マッピングなし音声を別集計。台詞のある動作未関連音声も削除候補にでき、共有・清単不明の保護理由と実行前確認を維持。"
+          },
+          {
+            "type": "added",
+            "text": "背景検出に1–100点のランダム取点の共通集合と、推奨の連続手動クリック共通集合を追加。結果は方法別に保存。"
+          },
+          {
+            "type": "improved",
+            "text": "背景候補をレイヤー調整型の画面に変更。ページ付きサムネイル、単独・全体プレビュー、表示、透明度、復元、単独表示、グループメニューと書き出し画角への適用に対応。"
+          }
+        ]
+      }
+    },
+    {
+      "version": "1.1.4",
+      "date": "2026-12-10",
+      "changes": {
+        "zh-CN": [
+          {
+            "type": "fixed",
+            "text": "修复Live2D循环视频只按姿态时长导出、遗漏并行特效周期：自动计算共同循环并对齐帧率，大凤idle10秒与effect14秒合为70秒。"
+          },
+          {
+            "type": "fixed",
+            "text": "循环导出同步姿态和特效起点，禁止每次循环重新淡入，录制前预热完整共同周期，修复首尾跳变及队列计时漂移。"
+          },
+          {
+            "type": "improved",
+            "text": "任务和导出JSON记录各动画层周期、共同循环与预热信息；时长0使用完整循环，手动时长明确提示可能截断。"
+          },
+          {
+            "type": "added",
+            "text": "新增贴图/背景识别：重合分数与原图非透明像素两种计算，后台进度、独立缓存、候选改选、重算及一键应用导出画幅。"
+          },
+          {
+            "type": "added",
+            "text": "完成手动分析后，Live2D网格和动态壁纸绘制槽位可按重合分数、可见像素数量排序。画面/背景支持从当前画面取色并加载。"
+          },
+          {
+            "type": "fixed",
+            "text": "右键菜单改为保存为默认并显示当前默认值、从默认中加载；补齐交互指导默认持久化，快捷默认值在后续同类对象中生效。"
+          },
+          {
+            "type": "added",
+            "text": "新增工具/音频：按本地与程序下载分别统计格式、数量、体积、动作关联和可清理文件；支持当前对象或全库手动刷新。"
+          },
+          {
+            "type": "added",
+            "text": "音频支持WAV、OGG、AAC/M4A、MP3默认存储与批量转换，按源格式、来源和跳过格式筛选；新下载与背景音乐导入遵循默认格式。"
+          },
+          {
+            "type": "improved",
+            "text": "音频清理与转换先生成清单，确认后执行，默认保留原文件备份；保护有台词和共享文件，校验变更、解码结果并更新播放关联，失败回滚。"
+          },
+          {
+            "type": "fixed",
+            "text": "Live2D视频默认按应用贴图效果后的可见内容计算画幅，修复隐藏背景延展后仍固定1:1、透明留白合成黑边的问题。"
+          },
+          {
+            "type": "added",
+            "text": "视频新增完整画布和指定贴图画幅，支持Live2D网格编号/ArtMesh ID及动态壁纸槽位、附件或完整ID，按所选动画共同确定范围。"
+          },
+          {
+            "type": "added",
+            "text": "工具/导出与对象导出弹窗新增视频预览：后台生成首段最多3秒无声预览，展示正式输出尺寸并记录到任务中。"
+          },
+          {
+            "type": "improved",
+            "text": "预览与正式视频共用贴图快照、入场选项和画幅计算；导出记录保存画幅模式、参考对象和范围，错误或重名贴图明确提示。"
+          }
+        ],
+        "en": [
+          {
+            "type": "fixed",
+            "text": "Fix Live2D loop exports using only the pose duration and omitting concurrent effects. Align the combined period to the output frame grid: Dafeng idle10s plus effect14s produces70s."
+          },
+          {
+            "type": "fixed",
+            "text": "Synchronize pose/effect clocks for loop exports, disable recurring fade-in and warm up one combined cycle before recording to remove seam jumps and queue-clock drift."
+          },
+          {
+            "type": "improved",
+            "text": "Record layer periods, combined-loop and warm-up data in export metadata; duration0 uses the complete loop, while manual duration may truncate it."
+          },
+          {
+            "type": "added",
+            "text": "Add background detection with overlap scores and original-atlas nontransparent pixel counts, isolated progress, separate caches, candidate selection, recalculation and export-framing handoff."
+          },
+          {
+            "type": "added",
+            "text": "After manual analysis, Live2D meshes and Spine slots can sort by overlap score or visible texel count. Screen backgrounds can extract and apply a palette from the current frame."
+          },
+          {
+            "type": "fixed",
+            "text": "Default context menus show the saved value, save one setting or load it immediately; persist interaction guides and apply quick defaults to subsequently opened objects of the same type."
+          },
+          {
+            "type": "added",
+            "text": "Add Tools/Audio with separate local/downloaded format, count, size, animation association and cleanup statistics for the current object or full library."
+          },
+          {
+            "type": "added",
+            "text": "Support WAV, OGG, AAC/M4A and MP3 storage defaults and conversion with source-format, origin and skip filters; future downloads and music imports use the chosen format."
+          },
+          {
+            "type": "improved",
+            "text": "Review audio file plans before cleanup/conversion, retain original backups by default, protect subtitle/shared files, validate changes and decoding, rewrite playback references and roll back failures."
+          },
+          {
+            "type": "fixed",
+            "text": "Frame Live2D videos using visible content after layer effects by default, avoiding a fixed square canvas and black padding after hiding background extensions."
+          },
+          {
+            "type": "added",
+            "text": "Add full-canvas and reference-layer framing for Live2D drawable indices/ArtMesh IDs and Spine slots, attachments or full IDs, measured across the selected animations."
+          },
+          {
+            "type": "added",
+            "text": "Add video preview to Tools/Export and object export dialogs: a silent sample of up to3 seconds, final output dimensions and background task tracking."
+          },
+          {
+            "type": "improved",
+            "text": "Share layer snapshots, entrance options and framing between preview and final export; record framing details and report missing or ambiguous reference layers."
+          }
+        ],
+        "ja": [
+          {
+            "type": "fixed",
+            "text": "Live2Dループ動画が姿勢の長さだけで終了し、並行エフェクト周期を含めない問題を修正。出力フレームに合わせて共通周期を計算し、大鳳のidle10秒＋effect14秒は70秒に。"
+          },
+          {
+            "type": "fixed",
+            "text": "ループ書き出しで姿勢とエフェクトの時刻を同期し、繰り返しフェードを無効化。共通周期1回分のウォームアップで接続部の飛びとキュー時刻のずれを修正。"
+          },
+          {
+            "type": "improved",
+            "text": "各レイヤー周期、共通周期、ウォームアップをタスクとJSONに記録。時間0は完全ループ、手動指定は途中で切れる可能性を表示。"
+          },
+          {
+            "type": "added",
+            "text": "背景検出を追加。重なりスコアと元アトラスの非透明ピクセル数を別々に計算・保存し、進行状況、候補変更、再計算、動画画角への適用に対応。"
+          },
+          {
+            "type": "added",
+            "text": "手動解析後、Live2DメッシュとSpineスロットを重なり・可視ピクセル数で並べ替え可能。画面背景は現在フレームから配色を抽出・適用。"
+          },
+          {
+            "type": "fixed",
+            "text": "右クリックで保存済み既定値を表示し、1項目の保存・読み込みに対応。操作ガイドの既定値を保持し、以後開く同種の壁紙に適用。"
+          },
+          {
+            "type": "added",
+            "text": "ツール/音声を追加。現在の壁紙またはライブラリ全体で、ローカル・ダウンロード別の形式、件数、容量、動作関連付けと削除候補を集計。"
+          },
+          {
+            "type": "added",
+            "text": "WAV・OGG・AAC/M4A・MP3の保存既定値と変換に対応。元形式、入手元、スキップ形式を指定でき、新規ダウンロードとBGM取り込みにも適用。"
+          },
+          {
+            "type": "improved",
+            "text": "音声の削除・変換前に対象一覧を確認。元ファイルのバックアップを既定で保持し、字幕・共有音声の保護、変更・デコード検証、参照更新と失敗時ロールバックに対応。"
+          },
+          {
+            "type": "fixed",
+            "text": "Live2D動画はレイヤー効果適用後の可視範囲を既定の画角とし、背景の延長部を非表示にしても正方形と黒い余白が残る問題を修正。"
+          },
+          {
+            "type": "added",
+            "text": "全キャンバス・指定レイヤーの画角を追加。Live2D描画番号/ArtMesh ID、Spineスロット・アタッチメント・完全IDを指定し、選択アニメーション全体で範囲を測定。"
+          },
+          {
+            "type": "added",
+            "text": "ツール/書き出しと個別書き出しに動画プレビューを追加。最大3秒の無音サンプルと最終出力サイズを表示し、バックグラウンドタスクに記録。"
+          },
+          {
+            "type": "improved",
+            "text": "プレビューと本動画でレイヤー状態・登場動作・画角計算を共有。画角設定を記録し、対象の未検出・重複を明確に通知。"
+          }
+        ]
+      }
+    },
+    {
+      "version": "1.1.3",
+      "date": "2026-12-09",
+      "changes": {
+        "zh-CN": [
+          {
+            "type": "fixed",
+            "text": "修复部分Live2D手臂、手腕在姿态入场或循环衔接时异常整圈旋转；循环参数在淡入混合前归一，验证六个报告模型的21组姿态与过渡。"
+          },
+          {
+            "type": "added",
+            "text": "有分组的壁纸列表新增数量排序，支持升降序；按筛选后的每组对象数计算，组标题同时显示数量。"
+          },
+          {
+            "type": "fixed",
+            "text": "壁纸搜索独立一行，筛选、排序和显示控件另行换行，修复按钮文字被截断。"
+          },
+          {
+            "type": "added",
+            "text": "壁纸列表顶部新增分页、跳页和回到顶部，与底部分页同步。"
+          },
+          {
+            "type": "added",
+            "text": "新增壁纸/当前壁纸，显示完整对象资料、原有更多操作及相同角色ID或皮肤ID的相关壁纸。"
+          },
+          {
+            "type": "added",
+            "text": "多数有默认配置的控件支持右键设为默认、恢复默认和复制当前值，优化显示框默认值可保存。"
+          },
+          {
+            "type": "added",
+            "text": "贴图/调整新增点击寻找贴图，在主画面列出重叠网格、槽位或图片图层并打开对应调整。"
+          },
+          {
+            "type": "fixed",
+            "text": "切换页面保留各页滚动位置，本地已拥有与收藏页分别保存页码。"
+          },
+          {
+            "type": "improved",
+            "text": "所有排序均支持组与对象作用范围；日期按组内最新或最旧值排序，未知信息排在后面。"
+          }
+        ],
+        "en": [
+          {
+            "type": "fixed",
+            "text": "Fix extra full arm/wrist rotations during Live2D pose entrances and loop transitions by normalizing repeat samples before fade blending; verify21 reported pose/transition groups across six models."
+          },
+          {
+            "type": "added",
+            "text": "Add ascending/descending quantity sorting for grouped wallpapers using filtered object counts, also displayed in group headings."
+          },
+          {
+            "type": "fixed",
+            "text": "Separate wallpaper search from wrapped filter/sort/display controls to prevent clipped labels."
+          },
+          {
+            "type": "added",
+            "text": "Add synchronized pagination and page jumping at the top of wallpaper lists."
+          },
+          {
+            "type": "added",
+            "text": "Add Current wallpaper with full information, existing actions and related wallpapers matched by character or skin ID."
+          },
+          {
+            "type": "added",
+            "text": "Right-click configurable controls to save or restore defaults and copy values; guide optimization has a persisted default."
+          },
+          {
+            "type": "added",
+            "text": "Add click-to-find layers on the main scene, listing overlapping Live2D meshes, Spine slots or image layers for adjustment."
+          },
+          {
+            "type": "fixed",
+            "text": "Preserve scroll positions per page and separate page numbers for Owned and Favorites."
+          },
+          {
+            "type": "improved",
+            "text": "All sort modes support group/item scopes; date groups use newest or oldest known entries, with unknown values last."
+          }
+        ],
+        "ja": [
+          {
+            "type": "fixed",
+            "text": "一部Live2Dの姿勢開始・ループ接続時に腕や手首が余分に一回転する問題を修正。フェード混合前に繰り返しパラメーターを正規化し、報告された6モデル・21組の姿勢と遷移を検証。"
+          },
+          {
+            "type": "added",
+            "text": "グループ化した壁紙に件数の昇順・降順を追加。絞り込み後のグループ内項目数で並べ替え、見出しにも件数を表示。"
+          },
+          {
+            "type": "fixed",
+            "text": "壁紙検索を独立した行にし、絞り込み・並べ替え・表示のラベル切れを修正。"
+          },
+          {
+            "type": "added",
+            "text": "壁紙一覧上部にもページ送り・ページ指定を追加し、下部と同期。"
+          },
+          {
+            "type": "added",
+            "text": "現在の壁紙ページを追加。詳細・各種操作と、キャラクターIDまたは衣装IDが一致する関連壁紙を表示。"
+          },
+          {
+            "type": "added",
+            "text": "既定値のある設定を右クリックして既定値保存・復元・値のコピーが可能。ガイド最適化の既定値にも対応。"
+          },
+          {
+            "type": "added",
+            "text": "メイン画面をクリックして重なるLive2Dメッシュ・Spineスロット・画像レイヤーを検索し、調整画面を開けるように追加。"
+          },
+          {
+            "type": "fixed",
+            "text": "画面ごとのスクロール位置と、所有済み・お気に入り別のページ番号を保持。"
+          },
+          {
+            "type": "improved",
+            "text": "すべての並べ替えでグループ・項目の対象を選択可能。日付はグループ内の最新・最古を基準とし、不明値は末尾。"
+          }
+        ]
+      }
+    },
+    {
+      "version": "1.1.2",
+      "date": "2026-12-08",
+      "changes": {
+        "zh-CN": [
+          {
+            "type": "fixed",
+            "text": "修复Live2D恢复所有调整后，启动前已隐藏的部件仍不显示；单项、整组和全部恢复使用修改前状态并同步画面。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复关闭应用当前贴图效果时的部件透明度残留，后台导出从原始部件状态恢复，保留姿态与交互。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复恢复调整后快速切换对象时最后一次设置可能未保存，按消息中的对象ID保存。"
+          },
+          {
+            "type": "improved",
+            "text": "Live2D视频采用共享内存直接传帧，复用GPU纹理与像素缓冲；Spine提前合成视频底色，减少PNG/Base64及重复滤镜开销。"
+          },
+          {
+            "type": "improved",
+            "text": "图库索引与资料使用可失效缓存，单对象操作不再反复遍历全库；合并重复通知，相同偏好避免重复写盘。"
+          },
+          {
+            "type": "improved",
+            "text": "动作按需加载，导出页停止无消费者的状态工作；关闭设置后暂停诊断推送，取消与完成时释放导出资源。"
+          }
+        ],
+        "en": [
+          {
+            "type": "fixed",
+            "text": "Restore Live2D parts hidden by saved adjustments using their original baseline, for individual, group and full resets."
+          },
+          {
+            "type": "fixed",
+            "text": "Clear retained part opacity when exporting without layer effects; preserve pose and interaction state."
+          },
+          {
+            "type": "fixed",
+            "text": "Preserve the final adjustment save when switching wallpapers immediately after reset."
+          },
+          {
+            "type": "improved",
+            "text": "Stream Live2D video frames through shared memory with reusable GPU and pixel buffers; composite Spine video backgrounds before encoding."
+          },
+          {
+            "type": "improved",
+            "text": "Cache library indexes and metadata with invalidation; avoid repeated whole-library lookups, duplicate notifications and unchanged preference writes."
+          },
+          {
+            "type": "improved",
+            "text": "Load motions on demand, suspend unused export diagnostics and closed-settings updates, and release export resources on completion or cancellation."
+          }
+        ],
+        "ja": [
+          {
+            "type": "fixed",
+            "text": "保存済み調整で非表示になったLive2D部品を元の状態から復元。個別・グループ・全体の復元を修正。"
+          },
+          {
+            "type": "fixed",
+            "text": "レイヤー効果を適用しない出力で部品の不透明度が残る問題を修正。姿態と操作状態は保持。"
+          },
+          {
+            "type": "fixed",
+            "text": "調整復元直後に壁紙を切り替えても、最後の設定が失われないよう修正。"
+          },
+          {
+            "type": "improved",
+            "text": "Live2D動画を共有メモリで直接転送し、GPUとピクセルバッファを再利用。Spine動画は背景を事前合成して余分な処理を削減。"
+          },
+          {
+            "type": "improved",
+            "text": "変更検出付きのライブラリ・資料キャッシュを導入。単一対象の全件走査、重複通知、同一設定の再書き込みを削減。"
+          },
+          {
+            "type": "improved",
+            "text": "モーションを必要時に読み込み、出力中の不要な診断と設定画面を閉じた後の通知を停止。終了・取消時にリソースを解放。"
+          }
+        ]
+      }
+    },
+    {
+      "version": "1.1.1",
+      "date": "2026-12-08",
+      "changes": {
+        "zh-CN": [
+          {
+            "type": "added",
+            "text": "Lively 使用改为先配置并生成图片或视频，再携带名称、角色/皮肤资料、姿态或动画及缩略图导入。"
+          },
+          {
+            "type": "added",
+            "text": "Live2D 支持选择单个姿态，默认不保留入场动画，可调整分辨率、帧率、质量、语音与输出位置。"
+          },
+          {
+            "type": "improved",
+            "text": "Lively 接收独立媒体副本，关闭本程序后可继续播放；生成与发送进度纳入后台任务，发送失败可复用生成文件重试。"
+          },
+          {
+            "type": "fixed",
+            "text": "停止将本程序 EXE 注册给 Lively，解决应用壁纸退出和进程管理不稳定的问题。"
+          }
+        ],
+        "en": [
+          {
+            "type": "added",
+            "text": "Configure and generate an image or video before sending it to Lively, together with wallpaper information and a thumbnail."
+          },
+          {
+            "type": "added",
+            "text": "Choose one Live2D pose; its entrance is skipped by default. Resolution, frame rate, quality, audio and output location remain configurable."
+          },
+          {
+            "type": "improved",
+            "text": "Lively receives an independent media copy. Background tasks report rendering and delivery, and failed delivery can reuse the generated file."
+          },
+          {
+            "type": "fixed",
+            "text": "Stop registering the application EXE as a Lively wallpaper; Lively can run independently after this tool exits."
+          }
+        ],
+        "ja": [
+          {
+            "type": "added",
+            "text": "Lively 使用前に画像または動画の設定を開き、壁紙情報とサムネイルを添えて送信。"
+          },
+          {
+            "type": "added",
+            "text": "Live2D の姿態を一つ選択でき、入場アニメーションは初期設定で除外。解像度、FPS、品質、音声、出力先を調整可能。"
+          },
+          {
+            "type": "improved",
+            "text": "Lively に独立したメディアをコピー。生成と送信をバックグラウンドタスクに記録し、送信失敗時は生成済みファイルを再利用。"
+          },
+          {
+            "type": "fixed",
+            "text": "本アプリの EXE を Lively 壁紙として登録する方式を廃止し、終了時のプロセス管理を改善。"
+          }
+        ]
+      }
+    },
+    {
+      "version": "1.1.0",
+      "date": "2026-12-07",
+      "changes": {
+        "zh-CN": [
+          {
+            "type": "added",
+            "text": "屏幕页新增滚轮缩放和鼠标拖动画面开关，按对象保存。"
+          },
+          {
+            "type": "added",
+            "text": "缩放范围扩展到 0.1–10 倍，支持以鼠标位置为中心缩放。"
+          },
+          {
+            "type": "improved",
+            "text": "批量网络缩略图改为只补齐缺失内容，复用已有缓存。"
+          },
+          {
+            "type": "improved",
+            "text": "一键后台生成本地实际画面，新预览存入 root/cache/previews/actual。"
+          },
+          {
+            "type": "added",
+            "text": "设置新增更新日志，后续版本持续记录。"
+          },
+          {
+            "type": "added",
+            "text": "缩略图新增WebP格式，设置可切换；支持覆盖旧格式并保留目标格式已有图。"
+          },
+          {
+            "type": "added",
+            "text": "新增工具/壁纸：按名称、角色ID或皮肤ID设置隐藏关键字；自定义卡片显示与文字颜色。"
+          },
+          {
+            "type": "added",
+            "text": "新增壁纸/统计，手动刷新角色、资源来源、浏览使用和存储快照。"
+          },
+          {
+            "type": "added",
+            "text": "显示支持应用关键字、仅隐藏内容、看过/未看过滤；排序支持角色ID。"
+          },
+          {
+            "type": "added",
+            "text": "音频播放新增查看台词；Live2D导出可跳过姿态入场生成循环。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复角色分组时乱序无效，可分别勾选组和单个对象。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复切换语言后角色/皮肤名称和角色分组标题仍为中文。"
+          },
+          {
+            "type": "improved",
+            "text": "排序入口改为排序·XX，卡片最多8项信息，更新日志统一新增/优化/修复分类。"
+          },
+          {
+            "type": "added",
+            "text": "壁纸更多菜单新增图片/视频导出弹窗，无需切换当前壁纸。"
+          },
+          {
+            "type": "added",
+            "text": "新增工具/任务，按分类和状态查看下载、导出、缩略图及统计的进度、详情和历史。"
+          },
+          {
+            "type": "added",
+            "text": "视频导出支持排队，默认同时编码2个；每个任务独立取消，失败或中断可重新加入队列。"
+          },
+          {
+            "type": "added",
+            "text": "新增设置/性能，可调整视频、图片和缩略图并发、CPU编码线程及历史保留数量。"
+          },
+          {
+            "type": "improved",
+            "text": "导出入队时保留对象及参数快照，切换壁纸不影响任务；记录保存在root，重启后可查看。"
+          },
+          {
+            "type": "fixed",
+            "text": "并发导出同名文件自动避让，取消单个任务不会终止其他编码。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复视频导出直接丢弃透明通道引起的边缘杂色，编码前正确合成背景，覆盖Spine和Live2D。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复动态壁纸将几乎透明的亮色像素计入有效画面导致的多余留白，例如aogusite_3。"
+          },
+          {
+            "type": "improved",
+            "text": "自动更新动态壁纸范围缓存，重新测量适配显示、图片及视频导出，保留透明和原骨架模式。"
+          }
+        ],
+        "en": [
+          {
+            "type": "added",
+            "text": "Added per-wallpaper wheel zoom and drag-to-pan switches to Screen."
+          },
+          {
+            "type": "added",
+            "text": "Zoom now supports 0.1–10x with the pointer position as its center."
+          },
+          {
+            "type": "improved",
+            "text": "Bulk network thumbnails fill missing files and reuse existing caches."
+          },
+          {
+            "type": "improved",
+            "text": "Generate local rendered previews in the background; new files are stored in root/cache/previews/actual."
+          },
+          {
+            "type": "added",
+            "text": "Added update history in Settings for this and future releases."
+          },
+          {
+            "type": "added",
+            "text": "Added WebP previews and regeneration with overwrite and target-format preservation."
+          },
+          {
+            "type": "added",
+            "text": "Added wallpaper tools with typed blacklist rules and configurable card fields/colors."
+          },
+          {
+            "type": "added",
+            "text": "Added manually refreshed library, origin, viewing, usage and storage statistics."
+          },
+          {
+            "type": "added",
+            "text": "Added keyword/hidden/seen filters and character-ID sorting."
+          },
+          {
+            "type": "added",
+            "text": "Added dialogue viewing and Live2D export without pose entrance animations."
+          },
+          {
+            "type": "fixed",
+            "text": "Fixed shuffle under character grouping; choose groups and/or individual items."
+          },
+          {
+            "type": "fixed",
+            "text": "Fixed localized character/skin names and group headings after language changes."
+          },
+          {
+            "type": "improved",
+            "text": "Made sort controls compact, limited card details to8 fields and categorized update history."
+          },
+          {
+            "type": "added",
+            "text": "Wallpaper menus open image/video export dialogs without switching the active wallpaper."
+          },
+          {
+            "type": "added",
+            "text": "Added Tools / Tasks with categories, statuses, progress, details and history for downloads, exports, thumbnails and statistics."
+          },
+          {
+            "type": "added",
+            "text": "Video exports queue with two concurrent encoders by default; cancel independently and requeue failed or interrupted jobs."
+          },
+          {
+            "type": "added",
+            "text": "Added Settings / Performance for video, image and thumbnail concurrency, CPU encoder threads and history limits."
+          },
+          {
+            "type": "improved",
+            "text": "Queued exports retain source and settings snapshots across wallpaper changes; task history is stored in root and survives restart."
+          },
+          {
+            "type": "fixed",
+            "text": "Parallel exports avoid filename collisions; cancelling one task leaves other encoders running."
+          },
+          {
+            "type": "fixed",
+            "text": "Fixed colored edge noise caused by discarding alpha in video exports; composite the background before encoding Spine and Live2D."
+          },
+          {
+            "type": "fixed",
+            "text": "Fixed oversized Spine frames caused by counting bright, nearly transparent pixels as visible content, including aogusite_3."
+          },
+          {
+            "type": "improved",
+            "text": "Updated Spine framing cache versions to remeasure display, image and video bounds while retaining transparent and raw geometry modes."
+          }
+        ],
+        "ja": [
+          {
+            "type": "added",
+            "text": "画面設定にホイールズームとドラッグ移動を追加し、壁紙ごとに保存します。"
+          },
+          {
+            "type": "added",
+            "text": "ズーム範囲を 0.1～10 倍に拡張し、マウス位置を中心に拡大縮小できます。"
+          },
+          {
+            "type": "improved",
+            "text": "ネットのサムネイルは不足分のみ取得し、既存のキャッシュを再利用します。"
+          },
+          {
+            "type": "improved",
+            "text": "ローカルプレビューをバックグラウンドで一括生成し、root/cache/previews/actual に保存します。"
+          },
+          {
+            "type": "added",
+            "text": "設定に更新履歴を追加しました。今後のバージョンも記録します。"
+          },
+          {
+            "type": "added",
+            "text": "WebP プレビューと上書き・既存の対象形式を保持する再生成に対応。"
+          },
+          {
+            "type": "added",
+            "text": "壁紙ツールに名前・キャラクターID・衣装IDの非表示ルールとカード項目・文字色を追加。"
+          },
+          {
+            "type": "added",
+            "text": "手動更新のライブラリ・配布元・閲覧・使用時間・容量統計を追加。"
+          },
+          {
+            "type": "added",
+            "text": "キーワード・非表示・閲覧状態の絞り込みとキャラクターID順を追加。"
+          },
+          {
+            "type": "added",
+            "text": "セリフ表示とポーズの入場を省く Live2D ループ書き出しを追加。"
+          },
+          {
+            "type": "fixed",
+            "text": "キャラクター別のシャッフルを修正。グループと個別項目を選択可能。"
+          },
+          {
+            "type": "fixed",
+            "text": "言語変更後のキャラクター・衣装名とグループ見出しの表示を修正。"
+          },
+          {
+            "type": "improved",
+            "text": "並べ替えをコンパクト化。カードは最大8項目、更新履歴を追加・改善・修正に分類。"
+          },
+          {
+            "type": "added",
+            "text": "壁紙メニューから画像・動画のエクスポート画面を開けます。現在の壁紙は切り替わりません。"
+          },
+          {
+            "type": "added",
+            "text": "ツール / タスクを追加。ダウンロード、エクスポート、サムネイル、統計を分類・状態別に確認できます。"
+          },
+          {
+            "type": "added",
+            "text": "動画エクスポートは既定で2件を同時処理し、超過分は待機します。個別キャンセルと失敗・中断後の再追加に対応。"
+          },
+          {
+            "type": "added",
+            "text": "設定 / パフォーマンスで動画・画像・サムネイルの同時実行数、CPUスレッド数、履歴件数を変更できます。"
+          },
+          {
+            "type": "improved",
+            "text": "エクスポート時の対象と設定を保持し、壁紙切り替えの影響を防ぎます。タスク履歴はrootに保存されます。"
+          },
+          {
+            "type": "fixed",
+            "text": "同名ファイルの衝突を回避し、個別キャンセル時もほかのエンコードは継続します。"
+          },
+          {
+            "type": "fixed",
+            "text": "動画出力でアルファを破棄していたために発生する輪郭の色ノイズを修正。SpineとLive2Dは背景合成後にエンコードします。"
+          },
+          {
+            "type": "fixed",
+            "text": "aogusite_3などで、ほぼ透明な明るいピクセルが画面範囲に含まれ余白が増える問題を修正。"
+          },
+          {
+            "type": "improved",
+            "text": "動く壁紙の範囲キャッシュを更新し、表示・画像・動画出力の範囲を再計測します。透明範囲と元の骨格範囲の選択は維持します。"
+          }
+        ]
+      }
+    },
+    {
+      "version": "1.0.1",
+      "date": "2026-12-07",
+      "changes": {
+        "zh-CN": [
+          {
+            "type": "added",
+            "text": "屏幕页新增滚轮缩放和鼠标拖动画面开关，按对象保存。"
+          },
+          {
+            "type": "added",
+            "text": "缩放范围扩展到 0.1–10 倍，支持以鼠标位置为中心缩放。"
+          },
+          {
+            "type": "optimized",
+            "text": "批量网络缩略图改为只补齐缺失内容，复用已有缓存。"
+          },
+          {
+            "type": "optimized",
+            "text": "一键后台生成本地实际画面，新预览存入 root/cache/previews/actual。"
+          },
+          {
+            "type": "added",
+            "text": "设置新增更新日志，后续版本持续记录。"
+          },
+          {
+            "type": "added",
+            "text": "缩略图新增WebP格式，设置可切换；支持覆盖旧格式并保留目标格式已有图。"
+          },
+          {
+            "type": "added",
+            "text": "新增工具/壁纸：按名称、角色ID或皮肤ID设置隐藏关键字；自定义卡片显示与文字颜色。"
+          },
+          {
+            "type": "added",
+            "text": "新增壁纸/统计，手动刷新角色、资源来源、浏览使用和存储快照。"
+          },
+          {
+            "type": "added",
+            "text": "显示支持应用关键字、仅隐藏内容、看过/未看过滤；排序支持角色ID。"
+          },
+          {
+            "type": "added",
+            "text": "音频播放新增查看台词；Live2D导出可跳过姿态入场生成循环。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复角色分组时乱序无效，可分别勾选组和单个对象。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复切换语言后角色/皮肤名称和角色分组标题仍为中文。"
+          },
+          {
+            "type": "optimized",
+            "text": "排序入口改为排序·XX，卡片最多8项信息，更新日志统一新增/优化/修复分类。"
+          },
+          {
+            "type": "added",
+            "text": "壁纸更多菜单新增图片/视频导出弹窗，无需切换当前壁纸。"
+          },
+          {
+            "type": "added",
+            "text": "新增工具/任务，按分类和状态查看下载、导出、缩略图及统计的进度、详情和历史。"
+          },
+          {
+            "type": "added",
+            "text": "视频导出支持排队，默认同时编码2个；每个任务独立取消，失败或中断可重新加入队列。"
+          },
+          {
+            "type": "added",
+            "text": "新增设置/性能，可调整视频、图片和缩略图并发、CPU编码线程及历史保留数量。"
+          },
+          {
+            "type": "optimized",
+            "text": "导出入队时保留对象及参数快照，切换壁纸不影响任务；记录保存在root，重启后可查看。"
+          },
+          {
+            "type": "fixed",
+            "text": "并发导出同名文件自动避让，取消单个任务不会终止其他编码。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复视频导出直接丢弃透明通道引起的边缘杂色，编码前正确合成背景，覆盖Spine和Live2D。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复动态壁纸将几乎透明的亮色像素计入有效画面导致的多余留白，例如aogusite_3。"
+          },
+          {
+            "type": "optimized",
+            "text": "自动更新动态壁纸范围缓存，重新测量适配显示、图片及视频导出，保留透明和原骨架模式。"
+          }
+        ],
+        "en": [
+          {
+            "type": "added",
+            "text": "Added per-wallpaper toggles for scroll-wheel zoom and mouse panning on the Display page."
+          },
+          {
+            "type": "added",
+            "text": "Expanded zoom to 0.1–10× and added zooming around the pointer."
+          },
+          {
+            "type": "optimized",
+            "text": "Batch network thumbnail retrieval fills missing previews and reuses the cache."
+          },
+          {
+            "type": "optimized",
+            "text": "Generate all local rendered previews in the background. New previews are saved under root/cache/previews/actual."
+          },
+          {
+            "type": "added",
+            "text": "Added Update History to Settings for tracking releases."
+          },
+          {
+            "type": "added",
+            "text": "Added optional WebP thumbnails. Regeneration can replace the old format while retaining files already in the target format."
+          },
+          {
+            "type": "added",
+            "text": "Under Tools → Wallpaper, hide items by name, character ID or outfit ID, and customize card details and text colors."
+          },
+          {
+            "type": "added",
+            "text": "Added Wallpaper → Statistics with manually refreshed snapshots of characters, resource sources, usage and storage."
+          },
+          {
+            "type": "added",
+            "text": "Display filters can apply keywords, show hidden items only, and filter by viewing history. Sorting supports character IDs."
+          },
+          {
+            "type": "added",
+            "text": "Added dialogue viewing to Audio → Playback. Live2D video export can skip pose entrances to create loops."
+          },
+          {
+            "type": "fixed",
+            "text": "Fixed shuffling with character groups. Groups and individual items can be shuffled independently."
+          },
+          {
+            "type": "fixed",
+            "text": "Fixed character names, outfit names and character group titles remaining in Chinese after changing languages."
+          },
+          {
+            "type": "optimized",
+            "text": "The sort control shows the active sort. Cards display up to eight details, and update notes use Added, Improved and Fixed categories."
+          },
+          {
+            "type": "added",
+            "text": "Wallpaper context menus can open an image or video export dialog without switching the active wallpaper."
+          },
+          {
+            "type": "added",
+            "text": "Added Tools → Tasks to review progress, details and history for downloads, exports, thumbnails and statistics by kind and status."
+          },
+          {
+            "type": "added",
+            "text": "Video exports can queue, with two concurrent encodes by default. Jobs can be canceled individually and failed or interrupted jobs can be queued again."
+          },
+          {
+            "type": "added",
+            "text": "Added Settings → Performance for video, image and thumbnail concurrency, encoder CPU threads and history retention."
+          },
+          {
+            "type": "optimized",
+            "text": "Queued exports retain a snapshot of the wallpaper and options. Switching wallpapers does not affect the job, and history is saved under root for viewing after restart."
+          },
+          {
+            "type": "fixed",
+            "text": "Concurrent exports avoid filename collisions. Canceling a job leaves other encodes running."
+          },
+          {
+            "type": "fixed",
+            "text": "Spine and Live2D video export now composites the background before encoding, removing edge artifacts caused by discarding alpha directly."
+          },
+          {
+            "type": "fixed",
+            "text": "Fixed extra padding on animated wallpapers such as aogusite_3 caused by nearly transparent bright pixels being counted as visible content."
+          },
+          {
+            "type": "optimized",
+            "text": "Animated wallpaper framing caches are refreshed for display, image and video export. Transparent and original skeleton framing modes remain available."
+          }
+        ],
+        "ja": [
+          {
+            "type": "added",
+            "text": "画面ページにホイールズームとマウスによる画面移動の設定を追加し、壁紙ごとに保存します。"
+          },
+          {
+            "type": "added",
+            "text": "ズーム範囲を0.1～10倍に拡張し、カーソル位置を中心に拡大・縮小できます。"
+          },
+          {
+            "type": "optimized",
+            "text": "ネットワークサムネイルの一括取得で不足分を補い、既存キャッシュを再利用します。"
+          },
+          {
+            "type": "optimized",
+            "text": "ローカルの描画プレビューをバックグラウンドで一括生成し、root/cache/previews/actual に保存します。"
+          },
+          {
+            "type": "added",
+            "text": "設定に更新履歴を追加しました。"
+          },
+          {
+            "type": "added",
+            "text": "サムネイルの WebP 形式に対応しました。再生成時に旧形式を置き換え、変換先に既にある画像を保持できます。"
+          },
+          {
+            "type": "added",
+            "text": "ツールの壁紙ページで、名前・キャラクターID・衣装IDによる非表示と、カードの項目や文字色の設定ができます。"
+          },
+          {
+            "type": "added",
+            "text": "壁紙に統計ページを追加しました。キャラクター、取得元、利用状況、使用容量を手動で更新できます。"
+          },
+          {
+            "type": "added",
+            "text": "表示設定でキーワードの適用、非表示項目のみの表示、閲覧状況による絞り込みができます。キャラクターID順にも対応しました。"
+          },
+          {
+            "type": "added",
+            "text": "音声の再生ページでセリフを確認できます。Live2D の動画書き出しではポーズの開始演出を省略してループを作成できます。"
+          },
+          {
+            "type": "fixed",
+            "text": "キャラクターでグループ化したときにシャッフルが効かない問題を修正しました。グループ単位と項目単位を個別に指定できます。"
+          },
+          {
+            "type": "fixed",
+            "text": "言語の変更後もキャラクター名、衣装名、グループ名が中国語で表示される問題を修正しました。"
+          },
+          {
+            "type": "optimized",
+            "text": "並べ替えボタンに現在の方式を表示します。カードは最大8項目を表示でき、更新履歴は追加・改善・修正に統一しました。"
+          },
+          {
+            "type": "added",
+            "text": "壁紙のメニューから、表示中の壁紙を切り替えずに画像や動画の書き出し画面を開けます。"
+          },
+          {
+            "type": "added",
+            "text": "ツールにタスク画面を追加しました。ダウンロード、書き出し、サムネイル、統計の進捗、詳細、履歴を種類と状態で確認できます。"
+          },
+          {
+            "type": "added",
+            "text": "動画書き出しをキューに追加でき、既定で2件を並行処理します。個別にキャンセルでき、失敗・中断したタスクを再登録できます。"
+          },
+          {
+            "type": "added",
+            "text": "設定にパフォーマンスページを追加しました。動画・画像・サムネイルの同時処理数、エンコーダーのCPUスレッド数、履歴の保持件数を調整できます。"
+          },
+          {
+            "type": "optimized",
+            "text": "書き出しの登録時に壁紙と設定を保存するため、途中で壁紙を切り替えても処理を継続します。履歴は root に保存し、再起動後も確認できます。"
+          },
+          {
+            "type": "fixed",
+            "text": "同時書き出しで同名ファイルの競合を回避します。タスクをキャンセルしてもほかのエンコードは継続します。"
+          },
+          {
+            "type": "fixed",
+            "text": "Spine と Live2D の動画書き出しで、エンコード前に背景を合成し、アルファを直接破棄したときの縁の色にじみを修正しました。"
+          },
+          {
+            "type": "fixed",
+            "text": "aogusite_3 などの動く壁紙で、ほぼ透明な明るいピクセルが表示範囲に含まれ、余白が増える問題を修正しました。"
+          },
+          {
+            "type": "optimized",
+            "text": "動く壁紙の表示、画像、動画書き出し用の画角キャッシュを更新し、透明範囲と元の骨格範囲の設定を引き続き利用できます。"
+          }
+        ]
+      }
+    },
+    {
+      "version": "1.0.0",
+      "date": "2026-12-06",
+      "changes": {
+        "zh-CN": [
+          {
+            "type": "added",
+            "text": "发布 .NET 10 便携版，支持图片集、动态壁纸、Live2D 及图片/视频导出。"
+          },
+          {
+            "type": "added",
+            "text": "加入中文、英文、日文界面及固定更新入口。"
+          },
+          {
+            "type": "added",
+            "text": "支持保留整个 root 升级，在外部程序设置中指定 Lively 位置。"
+          }
+        ],
+        "en": [
+          {
+            "type": "added",
+            "text": "Released the .NET 10 portable viewer for image collections, animated wallpapers and Live2D, with image/video export."
+          },
+          {
+            "type": "added",
+            "text": "Added Chinese, English and Japanese interfaces and the permanent update page."
+          },
+          {
+            "type": "added",
+            "text": "Retain root when upgrading and configure Lively under External programs."
+          }
+        ],
+        "ja": [
+          {
+            "type": "added",
+            "text": "画像集、動く壁紙、Live2D と画像・動画書き出しに対応する .NET 10 ポータブル版を公開。"
+          },
+          {
+            "type": "added",
+            "text": "中国語・英語・日本語 UI と固定の更新ページを追加。"
+          },
+          {
+            "type": "added",
+            "text": "root を保持した更新と、外部プログラム設定での Lively の場所指定に対応。"
           }
         ]
       }

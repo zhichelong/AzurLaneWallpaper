@@ -88,7 +88,7 @@ public sealed partial class AppRuntime
   if(result.Valid&&parameters.TryGetProperty("namingMode",out var namingMode)&&tokens.Overlaps(new[]{"wp_w","wp_h","duration"})){
    var values=JsonNode.Parse(parameters.GetRawText())!.AsObject();var video=namingMode.GetString()=="video";item.Preferences=JsonSerializer.SerializeToElement(EffectivePreferences(item),WallpaperLibrary.Json);
    JsonElement? scene=CurrentItem?.Id==id&&Live2D is not null?await Live2D.ExportStateAsync(id!):null;
-   var measureOptions=new JsonObject();foreach(var field in new[]{"sequence","resolution","frameMode","frameLayer","keepEntrance","loopRounding","posePeriod","effectPeriod","duration","fps","applyLayerEffects","applyCurrentState"})if(values[field]is {} fieldValue)measureOptions[field]=fieldValue.DeepClone();measureOptions["video"]=video;
+   var measureOptions=new JsonObject();foreach(var field in new[]{"sequence","resolution","frameMode","frameLayer","keepEntrance","loopRounding","posePeriod","effectPeriod","duration","fps","applyLayerEffects","applyCurrentState","spineImageAnimation"})if(values[field]is {} fieldValue)measureOptions[field]=fieldValue.DeepClone();measureOptions["video"]=video;
    var signature=item.Id+":"+item.ResourceRevision+":"+JsonSerializer.Serialize(item.Preferences)+":"+measureOptions.ToJsonString();
    if(scene is{} snapshot&&snapshot.ValueKind==JsonValueKind.Object){var stable=JsonNode.Parse(snapshot.GetRawText())!.AsObject();stable.Remove("elapsed");stable.Remove("tracks");signature+=stable.ToJsonString();}
    var key=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(signature)));
@@ -104,6 +104,8 @@ public sealed partial class AppRuntime
    if(scene is{} snapshot&&snapshot.ValueKind==JsonValueKind.Object)await worker.CallAsync("__ALW__.restoreExportState?.("+snapshot.GetRawText()+","+(apply?"true":"false")+","+((bool?)options["applyCurrentState"]!=false?"true":"false")+")",token);
    var sequence=options["sequence"]as JsonArray;
    if(video){if(sequence is null||sequence.Count==0){var status=await worker.CallAsync("__ALW__.getStatus()",token);sequence=new JsonArray(item.Kind=="spine"&&status.TryGetProperty("animation",out var animation)?animation.GetString():"idle");}await worker.CallAsync("__ALW__.configureExportFraming("+sequence.ToJsonString()+","+options.ToJsonString()+")",token,600);}
+   else if(item.Kind=="spine"&&options["spineImageAnimation"]is{} imageMotion)
+      await worker.CallAsync("__ALW__.prepareSpinePicture("+imageMotion.ToJsonString()+")",token);
    var resolution=(string?)options["resolution"]??"native";var size=await worker.CallAsync("__ALW__.exportSize("+JsonSerializer.Serialize(resolution)+")",token);var width=size.GetProperty("width").GetInt32();var height=size.GetProperty("height").GetInt32();double? duration=null;
    if(video){duration=0;var fps=(int?)options["fps"]??30;foreach(var motion in sequence!){var info=await worker.CallAsync("__ALW__.prepareExport("+JsonSerializer.Serialize(motion!.ToString())+","+options.ToJsonString()+")",token,600);duration+=Math.Ceiling(((double?)options["duration"]??info.GetProperty("duration").GetDouble())*fps)/fps;}width=(width+1)/2*2;height=(height+1)/2*2;}
    return(width,height,duration);

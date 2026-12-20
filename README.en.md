@@ -2,9 +2,9 @@
 
 **Browse Azur Lane artwork, animated illustrations and Live2D in one place. Download what you like and make your own wallpapers.**
 
-[Download 1.2.2 update](https://github.com/zhichelong/AzurLaneWallpaper/releases/latest) · [简体中文](README.md) · [Screenshots](#screenshots) · [Build and run](BUILDING.md) · [Changelog](CHANGELOG.md)
+[Download 1.2.3 portable](https://github.com/zhichelong/AzurLaneWallpaper/releases/latest) · [简体中文](README.md) · [Screenshots](#screenshots) · [Build and run](BUILDING.md) · [Changelog](CHANGELOG.md)
 
-Windows x64 · 1.2.2 · 2026-12-19
+Windows x64 · 1.2.3 · 2026-12-19
 
 ![AzurLane Wallpaper: images, Spine and Live2D](media/overview.svg)
 
@@ -58,10 +58,10 @@ These are actual application screens using original geometric demo content creat
 
 The current target is **Windows x64**. A complete portable package includes self-contained .NET 10, a fixed WebView2 runtime and media tools; end users do not need the .NET SDK or Chrome. WebGL-capable graphics drivers are required. NVENC options need compatible NVIDIA encoding hardware, while software encoding does not. A complete minimum Windows/GPU/VRAM compatibility matrix has not been established.
 
-1. For a new setup, extract the [1.2.1 portable package](https://github.com/zhichelong/AzurLaneWallpaper/releases/tag/v1.2.1) first. Extract the [1.2.2 update](https://github.com/zhichelong/AzurLaneWallpaper/releases/tag/v1.2.2-20261219) into the same folder and replace matching app files. Existing 1.2.1 users can apply the update directly.
+1. Extract the complete [1.2.3 portable package](https://github.com/zhichelong/AzurLaneWallpaper/releases/tag/v1.2.3) and run `AzurLaneWallpaper.exe`.
 2. Use Wallpaper / Add to scan or import supported, already organized local resources, or refresh the online catalogue and review a download plan.
 3. Adjust the view, playback and layers. Export from Tools / Export and inspect progress under Tasks.
-4. Close the application before upgrading and keep `root/` and `dependencies/`. If moving to a new folder, migrate the whole `root/` directory and retain any referenced external files.
+4. To upgrade, close the old app and move the entire `root/` folder next to the new executable. Keep any referenced external files in place.
 
 Personal data lives in `root/`. Default outputs are `root/Screenshots/` and `root/Video/`. These directories are not source repository content.
 
@@ -85,7 +85,7 @@ Availability depends on the service maintainers. Public access, download capabil
 - Image sets need supported layout/manifest data. This is not an arbitrary-folder photo viewer, and ordinary video files are excluded from library scanning.
 - Video output is MP4 without an alpha channel; transparent regions use a black matte or the selected background.
 - Closing the application interrupts exports. They may be queued again after restarting; encoding does not resume at an exact saved frame.
-- There is no installer or in-app automatic binary updater. About in 1.2.2 links to the GitHub project and [releases](https://github.com/zhichelong/AzurLaneWallpaper/releases), alongside the permanent [update page](https://t.me/s/Picture12Ks/267).
+- There is no installer or in-app automatic binary updater. The About page links to the GitHub project and [releases](https://github.com/zhichelong/AzurLaneWallpaper/releases), alongside the permanent [update page](https://t.me/s/Picture12Ks/267).
 
 ## Architecture
 

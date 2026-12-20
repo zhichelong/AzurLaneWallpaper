@@ -8,6 +8,8 @@ public sealed class WallpaperToolOptions
 {
  public string ThumbnailFormat{get;set;}="png";
  public bool ShowPalette{get;set;}=true;
+ public bool MixedReleaseDate{get;set;}
+ public Dictionary<string,string> DateColors{get;set;}=new();
  public List<WallpaperRule> Blacklist{get;set;}=[];
  public List<CardField> CardFields{get;set;}=[new(){Key="name"},new(){Key="size"},new(){Key="variants"},new(){Key="poses"},new(){Key="type"}];
 }
@@ -27,8 +29,10 @@ public sealed partial class AppRuntime
    var next=value.Deserialize<WallpaperToolOptions>(WallpaperLibrary.Json)??throw new InvalidDataException("配置为空");
    if(next.ThumbnailFormat is not ("png" or "webp"))throw new InvalidDataException("缩略图格式无效");
    if(next.Blacklist.Count>200||next.Blacklist.Any(r=>r.Type is not ("name" or "characterId" or "skinId")||string.IsNullOrWhiteSpace(r.Value)||r.Value.Length>150||r.Type!="name"&&!System.Text.RegularExpressions.Regex.IsMatch(r.Value,@"^\d+$")))throw new InvalidDataException("关键字或数字ID无效");
-   var keys=new[]{"name","size","variants","duration","poses","release","used","type","characterId","skinId","characterNumber","faction","rarity","hullType","classification","characterRelease","catalogFirstSeen"};
+   var keys=new[]{"name","size","variants","duration","poses","release","used","type","characterId","skinId","characterNumber","faction","rarity","hullType","classification","characterRelease","retrofitRelease","catalogFirstSeen"};
    if(next.CardFields.Count>8||next.CardFields.Select(f=>f.Key).Distinct().Count()!=next.CardFields.Count||next.CardFields.Any(f=>!keys.Contains(f.Key)||!System.Text.RegularExpressions.Regex.IsMatch(f.Color??"",@"^#[a-fA-F0-9]{6}$")))throw new InvalidDataException("最多选择8项信息，颜色须为有效HEX值");
+   if(next.DateColors is null||next.DateColors.Any(pair=>pair.Key is not ("release" or "characterRelease" or "retrofitRelease" or "catalogFirstSeen")
+      ||!System.Text.RegularExpressions.Regex.IsMatch(pair.Value??"", @"^#[a-fA-F0-9]{6}$")))throw new InvalidDataException("日期颜色须为有效HEX值");
    OnlineService.Write(Path.Combine(Paths.DataDirectory,"wallpaper-tools.json"),next);_wallpaperTools=next;Settings?.PostMessage(new{type="wallpaper.tools.saved",options=next});
   }catch(Exception e){Settings?.PostMessage(new{type="wallpaper.tools.error",error=e.Message});}return true;
  }

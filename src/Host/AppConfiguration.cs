@@ -68,6 +68,7 @@ public sealed class AppDefaults
     public NamingOptions Naming{get;set;}=new();
     public PersonalizationOptions Personalization{get;set;}=new();
     public bool TaskNotifications {get;set;}=true;
+    public bool WallpaperUseIndicator {get;set;}=true;
     public string TaskNotificationMode {get;set;}="active";
     public string AudioStorageFormat {get;set;}="ogg";
     public HashSet<string> QuickViewDefaults {get;set;}=[];
@@ -93,7 +94,7 @@ public sealed partial class AppRuntime
         if(!new[]{"name","random","visited","poses","drags","used","size","modified","characterId","id","release","catalogFirstSeen","characterNumber","characterRelease","mixedRelease"}.Contains(d.LibrarySort)||!new[]{"asc","desc"}.Contains(d.SortDirection))throw new InvalidDataException("默认排序无效");
         if(d.LibraryPopoverHeight is <160 or >1000)throw new InvalidDataException("选项菜单高度须为160–1000 px");
         if(d.LibraryGroup is not ("ownership" or "character" or "characterNumber" or "rarity" or "faction" or
-            "date" or "catalogFirstSeen" or "addedDate" or "viewedDate" or "type" or "none")||
+            "date" or "mixedRelease" or "catalogFirstSeen" or "addedDate" or "viewedDate" or "type" or "none")||
             d.LibraryEdition is not ("all" or "International" or "CN" or "unknown")||
             d.LibraryOwnership is not ("all" or "owned" or "unowned"))throw new InvalidDataException("壁纸列表默认筛选无效");
         if(!new[]{"network","actual"}.Contains(d.PreviewSource))throw new InvalidDataException("预览来源无效");

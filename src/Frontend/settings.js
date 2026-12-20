@@ -174,7 +174,7 @@
   const favoritesPanel=window.createFavoritesPanel({state,send,esc,render:renderAll});
   const analysisPanel=window.createLayerAnalysisPanel({state,send,currentItem,esc,render:renderAll,showToast,groupContext:(e,m)=>layerGroups.context(e,m)});
   const audioToolsPanel=window.createAudioTools({state,send,esc,render:renderAll,showToast});
-  const onlineLibrary=new window.OnlineLibrary({send,render:()=>renderAll(true),esc,getLibrary:()=>state.library,getDefaults:()=>state.defaults||{},getTools:()=>state.wallpaperTools||{},previewToolbar:()=>previewToolbar(),previewProgress:()=>networkPreviewProgress(),renderLocal:(item,options)=>renderResourceCard(item,state.library,options),setCharacterFavorite});
+  const onlineLibrary=new window.OnlineLibrary({send,render:()=>renderAll(true),esc,getLibrary:()=>state.library,getDefaults:()=>state.defaults||{},getTools:()=>state.wallpaperTools||{},previewToolbar:()=>previewToolbar(),previewProgress:()=>networkPreviewProgress(),renderLocal:(item,options)=>renderResourceCard(item,state.library,options),setCharacterFavorite,useWallpaper});
 
   function menuById(id) { return MENUS.find((menu) => menu.id === id) || MENUS[0]; }
   function orderedTabs(menu){const order=state.defaults?.tabOrders?.[menu.id]||[];return [...menu.tabs].sort((a,b)=>(order.indexOf(a.id)<0?999:order.indexOf(a.id))-(order.indexOf(b.id)<0?999:order.indexOf(b.id)));}
@@ -286,7 +286,7 @@
   }
 
   let pageScrolls={},libraryPages={};try{pageScrolls=JSON.parse(sessionStorage.getItem('alw.pageScrolls')||'{}');libraryPages=JSON.parse(sessionStorage.getItem('alw.libraryPages')||'{}');}catch{}
-  document.querySelector('#scrollArea').addEventListener('scroll',()=>{if(rendering||!state.renderKey)return;pageScrolls[state.renderKey]=document.querySelector('#scrollArea').scrollTop;sessionStorage.setItem('alw.pageScrolls',JSON.stringify(pageScrolls));},{passive:true});
+  document.querySelector('#scrollArea').addEventListener('scroll',()=>{if(rendering||!state.renderKey)return;const scroll=document.querySelector('#scrollArea');onlineLibrary.syncGroupNavigation(scroll);pageScrolls[state.renderKey]=scroll.scrollTop;sessionStorage.setItem('alw.pageScrolls',JSON.stringify(pageScrolls));},{passive:true});
   let rendering=false,renderAgain=false;
   function renderAll(force = false, options = {}) {
     if(state.tabDrag)return;
@@ -312,7 +312,7 @@
     renderTabs();
     renderContent();
     document.querySelectorAll('.resource-toolbar>details').forEach((e,i)=>{if(openMenus[i]!==undefined)e.open=openMenus[i];});
-    LibraryUi.bindChoices();LibraryUi.positionPopovers();personalization.apply();updateChrome();updateDownloadCards();taskNotifications.decorate();window.AppI18n.apply();
+    LibraryUi.bindChoices();LibraryUi.positionPopovers();personalization.apply();paintWallpaperUse();updateChrome();updateDownloadCards();taskNotifications.decorate();window.AppI18n.apply();
     scroll.scrollTop = scrollTop;
     }finally{rendering=false;if(renderAgain){renderAgain=false;queueMicrotask(()=>renderAll(true));}}
   }
@@ -490,14 +490,14 @@
     if(relatedFor!==item.id){relatedFor=item.id;relatedPage=0;}const m=item.metadata||{},identity=m.identityStatus==='confirmed';
     const related=identity?onlineLibrary.rows().filter(row=>!WallpaperPolicy.hidden(row.remote||row.local,state.wallpaperTools)).filter(row=>(m.groupId!=null&&String(row.groupId)===String(m.groupId))||(m.skinId!=null&&String(row.remote?.skinId||row.local?.metadata?.skinId)===String(m.skinId))).flatMap(row=>row.locals.length?row.locals.filter(local=>local.id!==item.id&&!WallpaperPolicy.hidden(local,state.wallpaperTools)).map(local=>({...row,local,locals:[local],owned:true,key:'related:'+local.id})):row.remote?[row]:[]):[];
     const pages=Math.max(1,Math.ceil(related.length/(state.defaults?.pageSize||24)));relatedPage=Math.min(relatedPage,pages-1);const visible=related.slice(relatedPage*(state.defaults?.pageSize||24),(relatedPage+1)*(state.defaults?.pageSize||24));
-    return pageHead('当前壁纸','查看当前对象资料、管理资源及寻找相关壁纸。')+`<div class="current-wallpaper-layout"><div>${renderResourceCard(item,state.library)}</div><section class="current-wallpaper-info"><h2 data-i18n-ignore>${esc(resourceTitle(item))}</h2><p data-i18n-ignore>${esc(item.name)}</p><div class="current-actions"><button class="subtle-button" data-library-info="${esc(item.id)}">完整详情 / 编辑备注</button><button class="subtle-button" data-library-menu="${esc(item.id)}">更多操作</button></div><div>${resourceMetadataInfo(item)||'尚未匹配角色资料'}</div><dl><dt>对象类型</dt><dd>${LibraryUi.labels[item.kind]}</dd><dt>资源目录</dt><dd class="library-path">${esc(item.resourceDirectory)}</dd><dt>入口文件</dt><dd class="library-path">${esc(item.entryFile)}</dd><dt>语音目录</dt><dd class="library-path">${esc(item.cvDirectory||'未发现')}</dd><dt>补充资源目录</dt><dd class="library-path">${esc(item.supplementDirectory||'—')}</dd><dt>姿态 / 拖动 / 图片变体</dt><dd>${item.poseCount||0} / ${item.dragActionCount||0} / ${item.pictureVariantCount||0}</dd><dt>时长 / 文件大小</dt><dd>${Number(item.durationSeconds||0).toFixed(1)} 秒 / ${((item.resourceBytes||0)/1048576).toFixed(1)} MiB</dd><dt>上次查看 / 使用时长</dt><dd>${item.lastViewedAt||item.lastAccess?esc(new Date(item.lastViewedAt||item.lastAccess).toLocaleString()):'尚未查看'} / ${Math.round((item.usageSeconds||0)/60)} 分钟</dd></dl><details><summary>完整对象信息</summary><pre data-i18n-ignore>${esc(JSON.stringify(item,null,2))}</pre></details></section></div><section class="related-wallpapers"><h2>相关壁纸</h2><p>相同角色ID或皮肤ID · ${related.length} 项</p>${!identity?'<p>尚未确认对象身份，补充资料后可查找相关壁纸。</p>':''}${LibraryUi.pager('related',relatedPage,pages,related.length)}<div class="resource-grid">${visible.map(row=>onlineLibrary.card(row)).join('')}</div>${related.length?'':'<p>暂无相关壁纸，可刷新在线目录或补充本地资料。</p>'}</section>`;
+    return pageHead('当前壁纸','查看当前对象资料、管理资源及寻找相关壁纸。')+`<div class="current-wallpaper-layout"><div>${renderResourceCard(item,state.library)}</div><section class="current-wallpaper-info"><h2 data-i18n-ignore>${esc(resourceTitle(item))}</h2><p data-i18n-ignore>${esc(item.name)}</p><div class="current-actions"><button class="subtle-button" data-library-info="${esc(item.id)}">完整详情 / 编辑备注</button><button class="subtle-button" data-library-menu="${esc(item.id)}">更多操作</button></div><div>${resourceMetadataInfo(item)||'尚未匹配角色资料'}</div><dl><dt>对象类型</dt><dd>${LibraryUi.labels[item.kind]}</dd><dt>资源目录</dt><dd class="library-path">${esc(item.resourceDirectory)}</dd><dt>入口文件</dt><dd class="library-path">${esc(item.entryFile)}</dd><dt>语音目录</dt><dd${item.cvDirectory?' class="library-path"':''}>${esc(item.cvDirectory||'未发现')}</dd><dt>补充资源目录</dt><dd class="library-path">${esc(item.supplementDirectory||'—')}</dd><dt>姿态 / 拖动 / 图片变体</dt><dd>${item.poseCount||0} / ${item.dragActionCount||0} / ${item.pictureVariantCount||0}</dd><dt>时长 / 文件大小</dt><dd>${Number(item.durationSeconds||0).toFixed(1)} 秒 / ${((item.resourceBytes||0)/1048576).toFixed(1)} MiB</dd><dt>上次查看 / 使用时长</dt><dd>${item.lastViewedAt||item.lastAccess?esc(new Date(item.lastViewedAt||item.lastAccess).toLocaleString()):'尚未查看'} / ${Math.round((item.usageSeconds||0)/60)} 分钟</dd></dl><details><summary>完整对象信息</summary><pre data-i18n-ignore>${esc(JSON.stringify(item,null,2))}</pre></details></section></div><section class="related-wallpapers"><h2>相关壁纸</h2><p>相同角色ID或皮肤ID · ${related.length} 项</p>${!identity?'<p>尚未确认对象身份，补充资料后可查找相关壁纸。</p>':''}${LibraryUi.pager('related',relatedPage,pages,related.length)}<div class="resource-grid">${visible.map(row=>onlineLibrary.card(row)).join('')}</div>${related.length?'':'<p>暂无相关壁纸，可刷新在线目录或补充本地资料。</p>'}</section>`;
   }
 
   const moreIcon='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
   function renderResourceCard(item,lib,options={}) {
     const fields=state.wallpaperTools?.cardFields||[],detailCount=Math.max(...['picture','spine','live2d'].map(kind=>fields.filter(f=>!['name','type'].includes(f.key)&&(f.key!=='variants'||kind==='picture')&&(f.key!=='poses'||kind==='live2d')&&(f.key!=='duration'||kind==='spine')).length));document.documentElement.style.setProperty('--resource-info-height',(104+Math.max(0,Math.ceil(detailCount/2)-1)*16)+'px');
     const title=resourceTitle(item),selected=lib.currentId===item.id,favorite=item.notes?.favorite==='true',mode=previewMode(item),networkUrl=item.hasNetworkThumbnail?item.networkThumbnailUrl:options.coverUrl||networkCover(item),preview=mode==='network'?networkUrl:item.hasThumbnail?item.thumbnailUrl:null;
-    return `<article class="resource-card${selected?' is-current':''}" data-library-id="${esc(item.id)}" ${options.onlineKey?`data-online-key="${esc(options.onlineKey)}"`:''} ${options.coverUrl?`data-remote-cover="${esc(options.coverUrl)}"`:""} ${options.catalogKey?`data-catalog-key="${esc(options.catalogKey)}"`:''} tabindex="0" aria-label="${esc(title)}">
+    return `<article class="resource-card${selected?' is-current':''}" data-library-id="${esc(item.id)}" data-card-rarity="${esc(WallpaperPolicy.cardRarity(item,options.catalogRow))}" ${options.onlineKey?`data-online-key="${esc(options.onlineKey)}"`:''} ${options.coverUrl?`data-remote-cover="${esc(options.coverUrl)}"`:""} ${options.catalogKey?`data-catalog-key="${esc(options.catalogKey)}"`:''} tabindex="0" aria-label="${esc(title)}">
       <div class="resource-preview">
       <button class="resource-cover" data-library-info="${esc(item.id)}" aria-label="查看 ${esc(title)} 详情">
         ${preview?`<img src="${esc(preview)}" alt="${mode==='network'?'网络缩略图':'实际画面'}" loading="lazy">`:`<span class="resource-cover-empty">${ICONS.wallpaper}<span>${mode==='network'?'等待网络缩略图':'尚无实际画面'}</span></span>`}
@@ -508,7 +508,7 @@
       </div>
       <div class="resource-card-body"><button class="resource-name" data-library-info="${esc(item.id)}" title="${esc(title)}">${state.wallpaperTools?.cardFields?.some(f=>f.key==='name')?`<h3 style="color:${esc(state.wallpaperTools.cardFields.find(f=>f.key==='name').color)}">${esc(title)}</h3>`:''}</button>
         ${state.wallpaperTools?.cardFields?.some(f=>f.key==='name')?`<p class="resource-original" title="${esc(item.name)}">${esc(item.name)}</p>`:''}
-        <p class="resource-card-meta">${WallpaperPolicy.cardMeta(item,state.wallpaperTools,esc)}${!item.valid?'<span class="resource-unavailable">资源失效</span>':''}</p>
+        <p class="resource-card-meta">${WallpaperPolicy.cardMeta(item,state.wallpaperTools,esc,options.catalogRow)}${!item.valid?'<span class="resource-unavailable">资源失效</span>':''}</p>
       </div>
       ${state.wallpaperTools?.showPalette!==false&&item.palette?.colors?`<div class="wallpaper-palette" data-palette-id="${esc(item.id)}">${item.palette.colors.map(c=>`<span style="background:${esc(c)}" title="${esc(c)}"></span>`).join('')}</div>`:''}
       <div class="resource-card-actions"><button class="${selected?'subtle-button':'primary-button'}" data-library-use="${esc(item.id)}" ${!item.valid||lib.busy?'disabled':''}>${selected?'重新加载':'使用'}</button>
@@ -618,7 +618,7 @@
         <div class="resource-detail-stats"><span><strong>${item.poseCount??0}</strong>姿态</span><span><strong>${item.dragActionCount??0}</strong>拖动动作</span><span><strong>${((item.resourceBytes||0)/1048576).toFixed(1)}</strong>MiB</span></div>
         <section><h3>备注名称</h3><div class="resource-note"><input class="text-control" aria-label="备注名称" data-library-note-input="${esc(id)}" value="${esc(item.notes?.title||'')}" placeholder="自定义名称"><button class="subtle-button" data-library-note="${esc(id)}">保存</button></div></section>
         <section><h3>角色与皮肤</h3>${resourceMetadataInfo(item)||'<p>尚未补充角色资料。</p>'}</section>
-        <section><h3>本地资源</h3><dl><dt>资源目录</dt><dd class="library-path">${esc(item.resourceDirectory)}</dd><dt>语音目录</dt><dd class="library-path">${esc(item.cvDirectory||'未发现')}</dd><dt>上次查看</dt><dd>${item.lastViewedAt||item.lastAccess?esc(new Date(item.lastViewedAt||item.lastAccess).toLocaleString()):'尚未查看'}</dd><dt>使用时长</dt><dd>${Math.round((item.usageSeconds||0)/60)} 分钟</dd></dl>${item.invalidReason?`<p class="resource-unavailable">${esc(item.invalidReason)}</p>`:''}</section>
+        <section><h3>本地资源</h3><dl><dt>资源目录</dt><dd class="library-path">${esc(item.resourceDirectory)}</dd><dt>语音目录</dt><dd${item.cvDirectory?' class="library-path"':''}>${esc(item.cvDirectory||'未发现')}</dd><dt>上次查看</dt><dd>${item.lastViewedAt||item.lastAccess?esc(new Date(item.lastViewedAt||item.lastAccess).toLocaleString()):'尚未查看'}</dd><dt>使用时长</dt><dd>${Math.round((item.usageSeconds||0)/60)} 分钟</dd></dl>${item.invalidReason?`<p class="resource-unavailable">${esc(item.invalidReason)}</p>`:''}</section>
       </div><footer class="resource-detail-footer"><button class="primary-button" data-library-use="${esc(id)}" ${!item.valid||state.library.busy?'disabled':''}>${state.library.currentId===id?'重新加载':'使用'}</button><button class="subtle-button" data-library-lively="${esc(id)}" ${!item.valid?'disabled':''}>Lively 桌面</button></footer>`;
     document.body.append(dialog);bindResourceActions(dialog);
     dialog.querySelector('[data-detail-close]').onclick=()=>dialog.close();
@@ -628,7 +628,7 @@
   }
 
   const resourceMenuActions=[
-    {label:item=>state.library?.currentId===item.id?'重新加载':'使用',disabled:item=>!item.valid||state.library?.busy,run:item=>send('library.use',item.id)},
+    {label:item=>state.library?.currentId===item.id?'重新加载':'使用',disabled:item=>!item.valid||state.library?.busy,run:item=>useWallpaper(item.id)},
     {label:()=> '查看详情',run:item=>openResourceDetails(item.id)},
     {label:()=> '补充此对象资料',run:item=>{send('online.metadata.item',{id:item.id});showToast('正在补充此对象资料…')}},
     {label:item=>state.library?.characterFavorites?.some(c=>String(c.groupId)===String(item.metadata?.groupId))?'取消收藏角色':'收藏角色',disabled:item=>!item.metadata?.groupId,run:item=>setCharacterFavorite(item.metadata.groupId,!state.library?.characterFavorites?.some(c=>String(c.groupId)===String(item.metadata.groupId)))},
@@ -690,14 +690,31 @@
     document.querySelectorAll('[data-preview-toggle]').forEach(button=>button.onclick=()=>{const item=findResource(button.dataset.previewToggle);state.previewOverrides[item.id]=previewMode(item)==='network'?'actual':'network';renderAll(true);});
     document.querySelectorAll('[data-preview-refresh]').forEach(button=>button.onclick=()=>{const item=findResource(button.dataset.previewRefresh);if(previewMode(item)==='network')requestNetworkPreview(item,true,false);else requestThumbnail(item,true,false);});
   }
+  let wallpaperUse=null;
+  function paintWallpaperUse(root=document){
+    for(const button of root.querySelectorAll('[data-library-use],[data-job-use]')){
+      const active=state.defaults?.wallpaperUseIndicator!==false&&
+        wallpaperUse?.id===(button.dataset.libraryUse||button.dataset.jobUse);
+      button.classList.toggle('wallpaper-use-loading',active);
+      if(active)button.setAttribute('aria-busy','true');
+      else button.removeAttribute('aria-busy');
+    }
+  }
+  function useWallpaper(id){
+    if(wallpaperUse||!id)return;
+    wallpaperUse={id,request:crypto.randomUUID()};
+    paintWallpaperUse();
+    send('library.use',wallpaperUse);
+  }
   function bindResourceActions(root=document) {
+    paintWallpaperUse(root);
     root.querySelectorAll('[data-library-info]').forEach(button=>button.addEventListener('click',()=>openResourceDetails(button.dataset.libraryInfo)));
     root.querySelectorAll('[data-library-menu]').forEach(button=>button.addEventListener('click',event=>{const r=button.getBoundingClientRect();showResourceMenu({preventDefault(){},clientX:r.right,clientY:r.bottom},button.dataset.libraryMenu)}));
     root.querySelectorAll('[data-library-id]').forEach(card=>{
       card.addEventListener('contextmenu',event=>showResourceMenu(event,card.dataset.libraryId));
       card.addEventListener('keydown',event=>{if(event.key==='ContextMenu'||event.shiftKey&&event.key==='F10'){const r=card.getBoundingClientRect();showResourceMenu({preventDefault:()=>event.preventDefault(),clientX:r.left+20,clientY:r.top+20},card.dataset.libraryId);}else if(event.key==='Enter'&&event.target===card)openResourceDetails(card.dataset.libraryId)});
     });
-    root.querySelectorAll('[data-library-use]').forEach(button=>button.addEventListener('click',()=>send('library.use',button.dataset.libraryUse)));
+    root.querySelectorAll('[data-library-use]').forEach(button=>button.addEventListener('click',()=>useWallpaper(button.dataset.libraryUse)));
     root.querySelectorAll('[data-library-favorite]').forEach(button=>button.addEventListener('click',()=>setWallpaperFavorite(button.dataset.libraryFavorite,button.getAttribute('aria-pressed')!=='true')));
     root.querySelectorAll('[data-library-lively]').forEach(button=>button.addEventListener('click',()=>send('library.lively',button.dataset.libraryLively)));
     root.querySelectorAll('[data-library-note]').forEach(button=>button.addEventListener('click',()=>{const id=button.dataset.libraryNote;send('library.note',{id,key:'title',text:root.querySelector(`[data-library-note-input="${CSS.escape(id)}"]`).value});showToast('备注已保存');}));
@@ -764,9 +781,9 @@
     if(config().pictureVariants)return pageHead('图片版本与表情','切换此图片集的已有版本和表情，导出会使用当前选择。')+
       group('版本',row('图片版本','仅显示资源实际提供的版本',select('pictureVariant',config().pictureVariants.map(v=>[v.id,v.label]),settings().pictureVariant||config().pictureVariants[0]?.id)))+
       group('表情',row('当前表情','选择原图或差分表情',expressionScrubber()));
-    if(config().variants?.length)return pageHead('动态壁纸变体','同一个资源对象的不同变体。')+group('变体',[
+    if(config().variants?.length)return pageHead('动态壁纸变体','切换资源变体和表情。')+group('变体',[
       row('当前变体','切换后重新加载该对象，备注和索引保持不变。',select('dynamicVariant',config().variants.map(v=>[v.id,v.label]),config().activeVariant))
-    ]);
+    ])+spineExpressionControls();
     const items = (config().animations || []).filter(item => item.category === 'pose');
     return pageHead("姿态", "选择角色姿态，自动执行对应的进入动作。") +
       group("待机姿态", animationButtons(items, true)) +
@@ -777,11 +794,20 @@
   function renderAnimationSingle() {
     const items = config().animations || [];
     const categories = [['main','主界面台词'],['touch','触摸'],['event','事件'],['drag','拖动动作'],['other','其他动作']];
+    if(config().capabilities?.spine)return pageHead('动作','选择动作播放。可右键导出静态动作或表情的图片。')+
+      spineExpressionControls()+group('动作',animationButtons(items.filter(item=>!item.imageExport)))+
+      (items.some(item=>item.imageExport)?group('静态姿态与表情动作',animationButtons(items.filter(item=>item.imageExport))):'');
     return pageHead("动作", "选择动作播放；交互进度会随所选动作继续或重置。") +
       categories.map(([category, label]) => {
         const entries = items.filter(item => item.category === category);
         return entries.length ? group(label, animationButtons(entries)) : '';
       }).join('');
+  }
+  function spineExpressionControls(){
+    if(!config().spineExpressions?.length)return '';
+    const locked=config().spineExpressionLocked===true;
+    const description=locked?'当前动作自带表情，切回普通动作后可继续调整。':'在当前动作上叠加表情，导出沿用所选表情。';
+    return group('表情',row('当前表情',description,expressionScrubber(locked),{disabled:locked}));
   }
   function renderAnimationBasic() {
     const current = settings();
@@ -839,7 +865,7 @@
         row("图形硬件", "GPU 由 WebView2 / Windows 自动选择", chip("自动"), { disabled: true })
       ])}
       <div class="hero-actions" style="margin: 0 0 18px">
-        <button id="screenReset" class="subtle-button" type="button">重置画面</button>
+        <button id="screenCenter" class="subtle-button" type="button">定位到画面中心</button><button id="screenReset" class="subtle-button" type="button">重置画面</button>
       </div>
       ${notice("渲染分辨率可独立调整；WebView2 由 Windows 选择 GPU，系统级显卡偏好请在 Windows 图形设置中调整。", "部分能力未接入")}
     `;
@@ -883,7 +909,11 @@
   function showAnimationMenu(event,id){
     document.querySelector('.animation-context-menu')?.remove();
     const menu=document.createElement('div');menu.className='animation-context-menu';menu.setAttribute('role','menu');
-    for(const action of animationMenuActions){const button=document.createElement('button');button.className='subtle-button';button.textContent=action.label;button.setAttribute('role','menuitem');button.onclick=()=>{menu.remove();action.run(id);};menu.append(button);}
+    const item=currentItem(),actions=[...animationMenuActions];
+    if(item?.kind==='spine'&&config().animations?.some(action=>action.id===id&&action.imageExport)){
+      actions.unshift({label:'导出图片',run:()=>objectExportPanel.open(item,'image','file',id)});
+    }
+    for(const action of actions){const button=document.createElement('button');button.className='subtle-button';button.textContent=action.label;button.setAttribute('role','menuitem');button.onclick=()=>{menu.remove();action.run(id);};menu.append(button);}
     document.body.append(menu);menu.style.left=Math.min(event.clientX,innerWidth-menu.offsetWidth-8)+'px';menu.style.top=Math.min(event.clientY,innerHeight-menu.offsetHeight-8)+'px';
     menu.querySelector('button').focus();
     const dismiss=e=>{if(!menu.contains(e.target)){menu.remove();document.removeEventListener('pointerdown',dismiss);}};document.addEventListener('pointerdown',dismiss);
@@ -938,8 +968,9 @@
       exportResolution=d.imageResolution;Object.assign(state,{pictureExportFormat:d.pictureFormat,pictureExportQuality:d.pictureQuality,pictureExportCompression:d.pictureCompression,pictureExportLossless:d.pictureLossless,pictureExportResolution:d.imageResolution,videoResolution:d.videoResolution,videoFps:d.videoFps,videoCodec:d.videoCodec,videoRateMode:d.videoRateMode,videoQuality:d.videoQuality,videoBitrateMbps:d.videoBitrateMbps,videoPreset:d.videoPreset,videoAudio:d.videoAudio,videoLayerEffects:d.videoLayerEffects,videoApplyCurrentState:d.videoCurrentState!==false});
     }
   }
-  function expressionScrubber(){const faces=config().pictureFaces||[],index=Math.max(0,faces.findIndex(f=>f.id===(config().activePictureFace??settings().pictureFace??'')));
-    return `<div class="expression-scrubber"><button id="facePrevious" class="subtle-button" aria-label="上一个表情" ${index===0?'disabled':''}>‹</button><input id="pictureFaceSlider" aria-label="滑动选择表情" type="range" min="0" max="${Math.max(0,faces.length-1)}" step="1" value="${index}" ${faces.length<2?'disabled':''}><button id="faceNext" class="subtle-button" aria-label="下一个表情" ${index>=faces.length-1?'disabled':''}>›</button><output id="pictureFaceLabel">${esc(faces[index]?.label||'原始表情')} · ${index+1}/${faces.length||1}</output></div>`;
+  function expressionChoices(){return config().pictureFaces||config().spineExpressions||[];}
+  function expressionScrubber(locked=false){const faces=expressionChoices(),index=Math.max(0,faces.findIndex(f=>f.id===(config().activePictureFace??config().activeSpineExpression??settings().pictureFace??'')));
+    return `<div class="expression-scrubber"><button id="facePrevious" class="subtle-button" aria-label="上一个表情" ${locked||index===0?'disabled':''}>‹</button><input id="pictureFaceSlider" aria-label="滑动选择表情" type="range" min="0" max="${Math.max(0,faces.length-1)}" step="1" value="${index}" ${locked||faces.length<2?'disabled':''}><button id="faceNext" class="subtle-button" aria-label="下一个表情" ${locked||index>=faces.length-1?'disabled':''}>›</button><output id="pictureFaceLabel">${esc(faces[index]?.label||'原始表情')} · ${index+1}/${faces.length||1}</output></div>`;
   }
   function outputControls(video=false){const prefix=video?'video':'image',directory=state[prefix+'OutputDirectory']??'',name=state[prefix+'OutputName']??'',fallback=state.defaults?.[video?'videoDirectory':'imageDirectory']||(video?'EXE/root/Video':'EXE/root/Screenshots');
     return group(video?'视频保存位置':'图片保存位置',[
@@ -950,10 +981,11 @@
   function exportOutput(video=false){const prefix=video?'video':'image';return {...(document.querySelector('#'+prefix+'OutputName')?.namingContext||{}),background:exportBackgroundUi.options(prefix),...superResolutionPanel.exportOptions(prefix),outputDirectory:state[prefix+'OutputDirectory']||'',outputName:state[prefix+'OutputName']||''};}
   function renderPictureExport(){
     const format=state.pictureExportFormat||'png',lossless=state.pictureExportLossless!==false,model=metrics(),busy=state.pictureExportStatus?.busy;
+    const native=model?.exportDefault;
     return pageHead('图片导出','保存当前图片，或后台合成全部表情差分。使用 libvips 转换，保持当前图层与图片版本。')+outputControls()+group('格式与尺寸',[
       row('格式','PNG 和 WebP 可保留透明度；JPG 的透明区域使用白色底',select('pictureExportFormat',[['png','PNG'],['webp','WebP'],['jpg','JPG']],format)),
       ...(format==='png'?[row('压缩等级','PNG 始终无损；等级越高通常越慢，不改变像素质量',range('pictureExportCompression',0,9,1,Number(state.pictureExportCompression??6),''))]:format==='webp'?[row('无损','保留合成像素和透明度',toggle('pictureExportLossless',lossless)),...(!lossless?[row('质量','有损编码质量 1–100',range('pictureExportQuality',1,100,1,Number(state.pictureExportQuality)||90,''))]:[])]:[row('质量','JPG 有损编码质量 1–100',range('pictureExportQuality',1,100,1,Number(state.pictureExportQuality)||90,''))]),
-      row('分辨率','数值为长边；保持原比例。原始使用资源画布尺寸',select('pictureExportResolution',[['native',`原始 ${model?.originalWidth||'?'} × ${model?.originalHeight||'?'}`],...['4096','3840','3072','2560','2048','1920','1024','768','512'].map(n=>[n,n])],state.pictureExportResolution||'native'))
+      row('分辨率',native?.tiled?'原始尺寸使用分块导出，保留完整像素。固定分辨率表示长边。':'固定分辨率表示长边；原始保留当前画质的输出尺寸。',select('pictureExportResolution',[['native',`原始 ${native?.width||'?'} × ${native?.height||'?'}`],...['4096','3840','3072','2560','2048','1920','1024','768','512'].map(n=>[n,n])],state.pictureExportResolution||'native'))
     ])+group('导出',[
       row('当前图片','包含当前表情、图层透明度和位置调整',`<button id="pictureExportCurrent" class="primary-button" >保存当前图片</button>`),
       row('全部表情差分','每个表情导出一张完整合成图，保存到独立文件夹',`<button id="pictureExportFaces" class="subtle-button" >一键导出全部表情</button>`)
@@ -1100,10 +1132,38 @@
       row('界面字体大小','100%–500%，即时调整文字大小',range('uiFontPercent',100,500,1,state.defaults?.uiFontPercent??100,'%')),
       row('程序界面字体','保存在本机',select('uiFont',fonts,localStorage.getItem('alw.uiFont')||'Microsoft YaHei UI')),
       row('字幕字体','保存在当前壁纸偏好',select('subtitleFont',fonts,settings().subtitles?.font||'Microsoft YaHei UI'))
-    ])+group('自定义字体',row('字体路径','支持TTF、OTF、WOFF、WOFF2；导入后复制到便携root/fonts',`<input id="fontFilePath" class="text-control" placeholder="输入字体路径"><button id="fontImportPath" class="subtle-button">导入路径</button><button id="fontBrowse" class="subtle-button">选择字体文件…</button>`))+group('字体预览','<p class="font-preview-sample">碧蓝航线 · 壁纸角色 · 青鸟华光简行楷<br>AzurLane Wallpaper 0123456789</p>')+'<button id="resetFonts" class="subtle-button">恢复默认字体</button>';
+    ])+group('自定义字体',row('字体路径','支持TTF、OTF、WOFF、WOFF2；导入后复制到便携root/fonts',`<input id="fontFilePath" class="text-control" placeholder="输入字体路径"><button id="fontImportPath" class="subtle-button">导入路径</button><button id="fontBrowse" class="subtle-button">选择字体文件…</button>`))+group('字体预览','<p class="font-preview-sample" data-i18n-ignore>碧蓝航线 · 壁纸角色 · 青鸟华光简行楷<br>AzurLane Wallpaper 0123456789</p>')+'<button id="resetFonts" class="subtle-button">恢复默认字体</button>';
   }
   function renderSettingsLanguage(){return pageHead('语言','选择界面语言。资源名称和用户备注保持原文。')+group('界面语言',row('语言','语言文件仅包含界面翻译；作者、版本与更新地址来自固定信息配置',select('langSelect',[['zh-CN','简体中文'],['en','English'],['ja','日本語']],state.lang==='zh'?'zh-CN':state.lang)));}
-  function renderUpdateHistory(){const language=state.lang==='zh'?'zh-CN':state.lang,labels=language==='en'?{added:'Added',optimized:'Optimized',improved:'Improved',fixed:'Fixed'}:language==='ja'?{added:'追加',optimized:'改善',improved:'改善',fixed:'修正'}:{added:'新增',optimized:'优化',improved:'优化',fixed:'修复'};return pageHead('更新日志','按版本查看功能更新和修复记录。')+(state.updateHistory?.entries||[]).map(entry=>`<section data-i18n-ignore class="settings-group"><header class="group-head"><h2>V${esc(entry.version)} <small>${esc(entry.date)}</small></h2></header><ul class="history-changes">${(entry.changes?.[language]||entry.changes?.['zh-CN']||[]).map(line=>`<li><span class="history-type">${labels[line.type||'added']}</span>${esc(typeof line==='string'?line:line.text)}</li>`).join('')}</ul></section>`).join('');}
+  function updateHistoryEntries(entries){
+    const language=state.lang==='zh'?'zh-CN':state.lang;
+    const labels={
+      'zh-CN':{added:'新增',optimized:'优化',improved:'优化',fixed:'修复'},
+      en:{added:'Added',optimized:'Optimized',improved:'Improved',fixed:'Fixed'},
+      ja:{added:'追加',optimized:'改善',improved:'改善',fixed:'修正'}
+    };
+    return entries.map(entry=>{
+      const translated=entry.changes?.[language];
+      const changes=translated?.length?translated:entry.changes?.['zh-CN']||[];
+      const names=labels[translated?.length?language:'zh-CN']||labels['zh-CN'];
+      return `<section class="settings-group" data-i18n-ignore><header class="group-head"><h2>V${esc(entry.version)} <small>${esc(entry.date)}</small></h2></header><ul class="history-changes">${changes.map(line=>{
+        const type=names[line.type||'added']||'';
+        return `<li>${type?`<span class="history-type">${type}</span>`:''}${esc(typeof line==='string'?line:line.text)}</li>`;
+      }).join('')}</ul></section>`;
+    }).join('');
+  }
+
+  function renderUpdateHistory(){
+    const heading=pageHead('更新日志','按版本查看功能更新和修复记录。');
+    const entries=state.updateHistory?.entries||[];
+    if(!entries.length)return heading+'<p class="setting-desc" role="status">暂无更新日志</p>';
+    const current=entries.find(entry=>entry.version===state.historyVersion)||entries[0];
+    const selected=state.historyVersion==='all'?'all':current.version;
+    const versions=[...entries.map(entry=>[entry.version,`V${entry.version} · ${entry.date}`]),['all','全部版本']];
+    return heading+`<div class="resource-actions"><label for="historyVersion">查看版本</label>${select('historyVersion',versions,selected)}</div>
+      <div id="historyEntries">${updateHistoryEntries(selected==='all'?entries:[current])}</div>`;
+  }
+
 
   function renderAbout(){const p=state.productInformation||{},locale=state.lang==='zh'?'zh-CN':state.lang,a=p.about?.[locale]||p.about?.['zh-CN']||{};return `<section data-i18n-ignore><header class="page-head"><h1>${esc(a.title||'关于')}</h1><p>${esc(a.description||'')}</p></header>${group(p.productName||'AzurLane Wallpaper',[
     row(a.authorLabel||'作者','',`<span class="chip">${esc(p.author||'')}</span>`),row(a.versionLabel||'当前版本','',`<span class="chip">${esc(p.version||host.version)}</span>`),
@@ -1206,6 +1266,12 @@
     $('#aboutUpdates')?.addEventListener('click',()=>send('host.openUpdates'));
     $('#aboutGithub')?.addEventListener('click',()=>send('host.openGithub'));
     $('#aboutGithubReleases')?.addEventListener('click',()=>send('host.openGithubReleases'));
+    $('#historyVersion')?.addEventListener('change',event=>{
+      state.historyVersion=event.target.value;
+      const entries=state.updateHistory.entries;
+      $('#historyEntries').innerHTML=updateHistoryEntries(state.historyVersion==='all'
+        ?entries:entries.filter(entry=>entry.version===state.historyVersion));
+    });
 
     $('.spine-screenshot')?.addEventListener('toggle',e=>{if(e.target.isConnected)state.spineScreenshotOpen=e.target.open;});
     for(const [id,key]of [['backgroundMode','mode'],['backgroundColor','color'],['backgroundColor2','color2']])$('#'+id)?.addEventListener('change',e=>{const item=currentItem(),value={[key]:e.target.value};if(key==='mode'&&e.target.value.startsWith('wallpaper-')){value.colors=item?.palette?.colors||['#263449','#65758c'];value.image=item?.thumbnailUrl;value.blur=Number($('#sceneBlur')?.value||24);value.brightness=Number($('#sceneBrightness')?.value||.35);if(!item?.hasThumbnail)send('library.thumbnail.request',{ids:[item.id],automatic:true});if(!item?.palette)send('palette.compute',{ids:[item.id],force:false});}send(id==='backgroundMode'&&e.target.value==='palette'?'background.palette':'set.background',value);if(id==='backgroundMode'){state.runtime.settings.background={...settings().background,...value};renderAll(true);}});for(const[id,key]of [['sceneBlur','blur'],['sceneBrightness','brightness']])$('#'+id)?.addEventListener('input',e=>send('set.background',{[key]:Number(e.target.value)}));
@@ -1219,8 +1285,8 @@
     for(const prefix of ['image','video'])for(const field of ['OutputDirectory','OutputName'])$('#'+prefix+field)?.addEventListener('input',e=>state[prefix+field]=e.target.value);
     document.querySelectorAll('[data-export-browse]').forEach(b=>b.onclick=()=>send('export.browse',b.dataset.exportBrowse));
     const faceSlider=$('#pictureFaceSlider');if(faceSlider){
-      const faces=config().pictureFaces||[];let timer=null;
-      const choose=final=>{const i=Number(faceSlider.value),f=faces[i];if(!f)return;$('#pictureFaceLabel').textContent=f.label+' · '+(i+1)+'/'+faces.length;$('#facePrevious').disabled=i===0;$('#faceNext').disabled=i===faces.length-1;clearTimeout(timer);const commit=()=>send('picture.face',f.id);if(final)commit();else timer=setTimeout(commit,70);};
+      const faces=expressionChoices(),itemId=currentItem()?.id,command=config().capabilities?.spine?'spine.expression':'picture.face';let timer=null;
+      const choose=final=>{const i=Number(faceSlider.value),f=faces[i];if(!f)return;$('#pictureFaceLabel').textContent=f.label+' · '+(i+1)+'/'+faces.length;$('#facePrevious').disabled=i===0;$('#faceNext').disabled=i===faces.length-1;clearTimeout(timer);const commit=()=>{if(currentItem()?.id===itemId)send(command,f.id);};if(final)commit();else timer=setTimeout(commit,70);};
       faceSlider.oninput=()=>choose(false);faceSlider.onchange=()=>choose(true);
       $('#facePrevious').onclick=()=>{faceSlider.value=Number(faceSlider.value)-1;choose(true);};$('#faceNext').onclick=()=>{faceSlider.value=Number(faceSlider.value)+1;choose(true);};
     }
@@ -1360,7 +1426,7 @@
     bindRange("voiceVolume", "set.voiceVolume", "%");
 
     document.getElementById("fit")?.addEventListener("change", (event) => send("set.fit", event.target.value));
-    document.getElementById("screenReset")?.addEventListener("click", () => send("reset.view"));
+    document.getElementById("screenCenter")?.addEventListener("click", () => send("center.view"));document.getElementById("screenReset")?.addEventListener("click", () => send("reset.view"));
 
     document.getElementById("specialPause")?.addEventListener("click", () => send("set.paused", !Boolean(settings().paused)));
     document.getElementById("specialResetView")?.addEventListener("click", () => send("reset.view"));
@@ -1574,15 +1640,26 @@
     if(message.type==='online.redownload.target'){onlineLibrary.plan(message.key,{server:message.server,mode:'redownload',replaceItemId:message.replaceItemId});return;}
     if(message.type==='online.audio.target'){onlineLibrary.plan(message.key,{server:message.server,mode:'supplement',path:message.path,voice:message.voice,languages:message.languages});return;}
     if(receiveFavorite(message))return;
+    if(message.type==='library.use.finished'){
+      if(wallpaperUse?.request===message.request){
+        wallpaperUse=null;paintWallpaperUse();
+        if(message.error)showToast(message.error);
+      }
+      return;
+    }
+    if(message.type==='online.history'){onlineLibrary.receiveHistory(message);return;}
     if(message.type==='online.state'){
       const previous=onlineLibrary.data;
       onlineLibrary.receive(message.state);onlineLibrary.updateStatus();
-      if(previous.busy&&!onlineLibrary.data.busy)showToast(onlineLibrary.data.summary||onlineLibrary.data.error||'目录刷新完成');
+      if(previous.busy&&!onlineLibrary.data.busy){
+        showToast(onlineLibrary.data.summary||onlineLibrary.data.error||'目录刷新完成');
+        if(document.querySelector('.catalog-history-dialog[open]'))send('online.history');
+      }
       if((previous.wikiBusy||previous.metadataKey)&&!onlineLibrary.data.wikiBusy&&!onlineLibrary.data.metadataKey)showToast(onlineLibrary.data.wikiSummary||'资料补充完成');
       updateDownloadCards();
       const listingDownloads=state.menuId==='wallpaper'&&state.tabId==='downloads';
       const structural=JSON.stringify([onlineLibrary.data.fetchedAt,onlineLibrary.data.wikiSummary,
-        onlineLibrary.data.history?.at(-1)?.id,listingDownloads?onlineLibrary.data.jobs?.map(j=>[j.id,j.status]):null]);
+        listingDownloads?onlineLibrary.data.jobs?.map(j=>[j.id,j.status]):null]);
       const changed=previous.items!==onlineLibrary.data.items||structural!==state.onlineStructure;
       const initialized=Boolean(state.onlineStructure);state.onlineStructure=structural;
       if(initialized&&changed&&state.menuId==='wallpaper'&&['all','downloads','current'].includes(state.tabId))requestStructuralRender();
@@ -1606,6 +1683,7 @@
       return;
     }
     if (message.type === "settings.state") {
+      const historyArrived=message.updateHistory&&!state.updateHistory;
       if(message.updateHistory)state.updateHistory=message.updateHistory;
       if(message.wallpaperTools)state.wallpaperTools=message.wallpaperTools;
       if(message.performance)state.performance=message.performance;
@@ -1627,7 +1705,7 @@
 
       const key = statusKey();
       const focused = document.activeElement && /input|select|textarea/i.test(document.activeElement.tagName);
-      if (firstRuntime || (key !== state.statusKey && !focused&&['animation','screen','audio','texture'].includes(state.menuId))) {
+      if (firstRuntime || (historyArrived&&state.menuId==='settings'&&state.tabId==='history') || (key !== state.statusKey && !focused&&['animation','screen','audio','texture'].includes(state.menuId))) {
         state.statusKey = key;
         renderAll(true);
       } else {
@@ -1686,9 +1764,11 @@
   });
 
   state.tabId = restoreTab(state.menuId);
-  renderAll(true);
-  postHost({ type: "settings.ready" });
-  send('online.state');
+  AppI18n.ready.then(()=>{
+    renderAll(true);
+    postHost({ type: "settings.ready" });
+    send('online.state');
+  });
 
   window.__SETTINGS__ = {
     state,

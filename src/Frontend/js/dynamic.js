@@ -16,8 +16,9 @@ import {capturePalette} from './palette.js';
 import {attachmentPoints,vertexBounds,stageGeometryRows,drawOrderOf} from './spine-geometry.js';
 import {createSceneImageLayer,createSceneImageTexture} from './spine-scene-images.js';
 import {spineAnimationBindings} from './spine-animation-bindings.js';
+import {spineClipCatalog} from './spine-expressions.js';
 import {compatibleAtlas} from './spine-atlas.js';
-import {runtimeFor,adaptSkeleton43} from './spine-runtime.js';
+import {runtimeFor,adaptSkeleton43,adaptSpine38AnimationState} from './spine-runtime.js';
 const host=window.__HOST__, resource=host.resource, canvas=document.getElementById('stage'), video=document.getElementById('video');
 const bridge=window.chrome?.webview;
 const post=value=>bridge?.postMessage(value);
@@ -28,6 +29,7 @@ const ready=new Promise((resolve,reject)=>{resolveReady=resolve;rejectReady=reje
 let disposed=false, paused=false, measuring=false,timer, frame, last=performance.now(), elapsed=0;
 let sound,inspector,framingReport=null,exportFramingLocked=false,exportFrame=null,unrestrictedBounds=null;const framingCache=new Map();const spineLayers=[];const stageAnchors=new Map(),excludedGeometry=new Set();
 let renderer,renderer43,managed,skeleton,state,data,animation,animationBindings,variants=resource.variants||[], textures={},bounds,originalWidth=1,originalHeight=1;
+let expression='', clipCatalog;
 const prefs={fit:'contain',scale:1,offsetX:0,offsetY:0,fps:60,...resource.preferences};
 prefs.background=applySceneBackground(prefs.background);prefs.scale=clampViewScale(prefs.scale);
 const loadStarted=performance.now(),loadTimings={cacheHits:0};
@@ -35,9 +37,11 @@ for(const [name,report]of Object.entries(resource.framingCache?.entries||{}))fra
 const api={ready,dispose,resource,settings:prefs,loadTimings};window.__ALW__=api;
 const viewControls=installViewControls({canvas,enabled:()=>prefs,get:()=>({scale:prefs.scale,offsetX:prefs.offsetX||0,offsetY:prefs.offsetY||0,centerX:innerWidth/2+(prefs.offsetX||0),centerY:innerHeight/2+(prefs.offsetY||0)}),set:next=>{Object.assign(prefs,next);prefs.offsetPercentX=100*prefs.offsetX/innerWidth;prefs.offsetPercentY=100*prefs.offsetY/innerHeight;draw();},changed:commit=>{send(false);if(commit&&!host.preview)save();}});
 const caption=id=>id==='normal'?'默认循环':id;
-function animations(){return data?.animations.map(a=>({id:a.name,label:caption(a.name),category:'drag'}))||[];}
+function expressions(){return [{id:'',label:'原始表情'},...[...(clipCatalog?.expressions||[])].map(id=>({id,label:'表情 '+id}))];}
+function isImageClip(name){return Boolean(clipCatalog&&(clipCatalog.staticClips.has(name)||clipCatalog.expressions.has(name)));}
+function animations(){return data?.animations.map(a=>({id:a.name,label:caption(a.name),category:'drag',imageExport:isImageClip(a.name)}))||[];}
 function metrics(){return {durationSeconds:data?.findAnimation(animation)?.duration||0,originalWidth,originalHeight,spineFraming:framingReport?{...framingReport,mode:prefs.spineBoundsMode||'content',active:bounds,native:exportSize('native')}:null,textures:Object.keys(textures).length,spineVersions:[...new Set(spineLayers.map(l=>l.version).filter(Boolean))],externalSceneImages:spineLayers.filter(l=>l.isSceneImage).length,viewport:{width:innerWidth,height:innerHeight},exportDefault:exportSize('native'),renderer:1,resolution:devicePixelRatio};}
-function status(){return {mode:host.mode,wallpaperId:resource.name,title:resource.name,engine:{currentMotion:animation,idlePoseId:animation,activeMotion:{group:animation,loop:true}},settings:{...prefs,paused,audio:sound?.audio.snapshot(),subtitles:sound?.subtitles.options},model:metrics(),config:{capabilities:{spine:true,live2d:false,spineLayers:true},animations:animations(),variants:variants.map(v=>({id:v.id,label:v.id})),activeVariant:prefs.variant||resource.defaultVariant||variants[0]?.id,activeHitAreas:[],inactiveHitAreas:[],pendingHitAreas:[],viewerMappings:[],errors:[],warnings:[]}};}
+function status(){return {mode:host.mode,wallpaperId:resource.name,title:resource.name,engine:{currentMotion:animation,idlePoseId:animation,activeMotion:{group:animation,loop:true}},settings:{...prefs,paused,audio:sound?.audio.snapshot(),subtitles:sound?.subtitles.options},model:metrics(),config:{capabilities:{spine:true,live2d:false,spineLayers:true},animations:animations(),spineExpressions:clipCatalog?.expressions.size?expressions():[],activeSpineExpression:expression,spineExpressionLocked:isImageClip(animation),variants:variants.map(v=>({id:v.id,label:v.id})),activeVariant:prefs.variant||resource.defaultVariant||variants[0]?.id,activeHitAreas:[],inactiveHitAreas:[],pendingHitAreas:[],viewerMappings:[],errors:[],warnings:[]}};}
 function inventory(){return {spineLayers:inspector?.inventory()||[],parts:[],drawables:[],counts:{parts:0,drawables:0}};}
 function send(includeInventory=true){if(host.preview)return;post({type:'live2d.status',status:status(),...(includeInventory?{inventory:inventory()}: {})});}
 function save(){post({type:'library.preferences',itemId:resource.id,value:prefs});}
@@ -91,16 +95,20 @@ async function loadLayer(desc){
   skeleton.x=desc.position?.[0]||0;skeleton.y=desc.position?.[1]||0;skeleton.scaleX=desc.scale?.[0]??1;skeleton.scaleY=desc.scale?.[1]??1;
   const state=new rt.AnimationState(new rt.AnimationStateData(data)),animation=data.findAnimation(desc.startingAnimation||'normal')?.name||data.animations[0]?.name;
   if(modern)state.getCurrent=index=>state.getTrack(index);
+  else adaptSpine38AnimationState(state);
   if(animation)state.setAnimation(0,animation,desc.loop!==false);state.timeScale=desc.timeScale??1;state.apply(skeleton);skeleton.updateWorldTransform();
   return {skeleton,state,data,animation,desc,modern,version:selected.version};
 }
 function advance(dt){for(const layer of spineLayers){layer.state.update(dt);if(layer.modern)layer.skeleton.update(dt);layer.state.apply(layer.skeleton);layer.skeleton.updateWorldTransform();}}
 async function spineLoad(){
   const variant=variants.find(v=>v.id===(prefs.variant||resource.defaultVariant))||variants[0];if(!variant)throw Error('没有可用的动态壁纸变体');
+  const descriptor=fetch(url('source-skin.json')).then(r=>r.ok?r.json():null).catch(()=>null);
   managed=new spine.webgl.ManagedWebGLRenderingContext(canvas,{alpha:true,premultipliedAlpha:true,preserveDrawingBuffer:true});renderer=new spine.webgl.SceneRenderer(canvas,managed);
   const descriptions=variant.layers?.length?variant.layers:[variant];
   for(const [index,desc]of descriptions.entries()){const layer=await loadLayer(desc);layer.id=(variant.id||'original')+':'+desc.skel+'@'+(desc.sortingOrder||0)+'#'+index;spineLayers.push(layer);}
   const main=spineLayers.find(l=>l.desc.skel===variant.skel)||spineLayers[0];({skeleton,state,data,animation}=main);
+  clipCatalog=spineClipCatalog(data,await descriptor);
+  expression=clipCatalog.expressions.has(prefs.spineExpression)?prefs.spineExpression:'';
   for(const [index,desc]of(variant.images||[]).entries()){
    const source=url(desc.file);if(!textures[source]){const image=await srImage(resource,source);checkTextureLimit(managed.gl,image);const entry=srEntry(resource,source);textures[source]={image,width:entry?.width||image.naturalWidth,height:entry?.height||image.naturalHeight,gl:createSceneImageTexture(managed,image)};}
    const layer=createSceneImageLayer(desc,textures[source]);layer.id=(variant.id||'original')+':image:'+desc.file+'#'+index;spineLayers.push(layer);
@@ -123,7 +131,28 @@ function resetTracks(name){
  animation=name;
  for(const layer of spineLayers){layer.state.clearTracks();layer.skeleton.setToSetupPose();layer.skeleton.x=layer.isSceneImage?0:layer.desc.position?.[0]||0;layer.skeleton.y=layer.isSceneImage?0:layer.desc.position?.[1]||0;
   const use=animationBindings.animationFor(layer,name);
-  if(use)layer.state.setAnimation(0,use,layer.desc.loop!==false);layer.state.apply(layer.skeleton);layer.skeleton.updateWorldTransform();}
+  if(use)layer.state.setAnimation(0,use,layer.desc.loop!==false);
+  const overlay=animationBindings.expressionFor(layer,isImageClip(name)?'':expression);
+  if(overlay)layer.state.setAnimation(1,overlay,true);
+  layer.state.apply(layer.skeleton);layer.skeleton.updateWorldTransform();}
+}
+function trackTimes(){return spineLayers.map(layer=>({id:layer.id,times:[0,1].map(index=>layer.state.getCurrent(index)?.trackTime??null)}));}
+function restoreTrackTimes(tracks){
+ for(const layer of spineLayers){
+  const saved=tracks?.find(track=>track.id===layer.id);
+  const times=saved?.times??[saved?.time];
+  times.forEach((time,index)=>{const track=layer.state.getCurrent(index);if(track&&Number.isFinite(time))track.trackTime=time;});
+  layer.state.apply(layer.skeleton);layer.skeleton.updateWorldTransform();
+ }
+}
+async function selectExpression(name){
+ if(!clipCatalog||(name!==''&&!clipCatalog.expressions.has(name)))return;
+ await framingWork.catch(()=>{});
+ if(isImageClip(animation)||name===expression)return;
+ const tracks=trackTimes();
+ expression=prefs.spineExpression=name;
+ resetTracks(animation);restoreTrackTimes(tracks.map(({id,times})=>({id,times:[times[0]]})));
+ draw();save();send(false);
 }
 function geometryBounds(){let result=null;for(const layer of spineLayers){const rows=drawOrderOf(layer.skeleton).map(slot=>({slot,rect:vertexBounds(attachmentPoints(slot))})).filter(r=>r.rect?.width>0&&r.rect?.height>0),filtered=stageGeometryRows(rows,stageAnchors.get(layer.id));for(const r of rows)unrestrictedBounds=unionBounds(unrestrictedBounds,r.rect);for(const r of filtered.excluded)excludedGeometry.add(layer.id+'/slot/'+r.slot.data.name);for(const r of filtered.included)result=unionBounds(result,r.rect);}return result;}
 function frameMode(report){return prefs.spineBoundsMode==='raw'?report.raw:prefs.spineBoundsMode==='visible'?report.visible:prefs.spineBoundsMode==='transparent'?report.transparent:report.content;}
@@ -131,18 +160,20 @@ function applyFraming(report,override){framingReport=report;bounds={...(override
 let framingWork=Promise.resolve();
 function measureCurrentFraming(name,force=false){const work=framingWork.catch(()=>{}).then(()=>measureFraming(name,force));framingWork=work;return work;}
 async function measureFraming(name,force=false){
- if(!force&&framingCache.has(name)){loadTimings.cacheHits++;const report=framingCache.get(name);applyFraming(report);resetTracks(name);return report;}
+ const overlay=isImageClip(name)?'':expression;
+ const cacheName=overlay?JSON.stringify(['deform-v2',name,overlay]):name;
+ if(!force&&framingCache.has(cacheName)){loadTimings.cacheHits++;const report=framingCache.get(cacheName);applyFraming(report);resetTracks(name);return report;}
  measuring=true;
  const frozen=api.thumbnailReady&&!host.preview?document.createElement('canvas'):null;
  if(frozen){frozen.width=canvas.width;frozen.height=canvas.height;frozen.getContext('2d').drawImage(canvas,0,0);Object.assign(frozen.style,{position:'fixed',inset:'0',width:'100%',height:'100%',pointerEvents:'none',zIndex:12});document.body.append(frozen);}
  const wasWidth=canvas.width,wasHeight=canvas.height;resetTracks(name);excludedGeometry.clear();unrestrictedBounds=null;
- const duration=Math.max(0,...spineLayers.map(l=>{const t=l.state.getCurrent(0);return t?.animation?.duration/Math.max(.001,Math.abs(l.state.timeScale||1))||0;}));
+ const duration=Math.max(0,...spineLayers.flatMap(l=>[0,1].map(index=>l.state.getCurrent(index)?.animation?.duration/Math.max(.001,Math.abs(l.state.timeScale||1))||0)));
  const copy=document.createElement('canvas'),ctx=copy.getContext('2d',{willReadFrequently:true});
  let report;
  try{report=await measureSpineBounds({duration,reset:()=>resetTracks(name),advance,geometry:geometryBounds,render:(raw,width,height)=>{
   bounds=raw;if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}if(copy.width!==width||copy.height!==height){copy.width=width;copy.height=height;}
   draw(true,{original:true});ctx.clearRect(0,0,width,height);ctx.drawImage(canvas,0,0);return ctx.getImageData(0,0,width,height).data;
- }});report.measuredRaw=report.raw;report.raw=unrestrictedBounds||report.raw;report.offstageExcluded=Array.from(excludedGeometry);framingCache.set(name,report);if(resource.framingCache?.key)post({type:'spine.framing.cache',key:resource.framingCache.key,name,report});applyFraming(report);}
+ }});report.measuredRaw=report.raw;report.raw=unrestrictedBounds||report.raw;report.offstageExcluded=Array.from(excludedGeometry);framingCache.set(cacheName,report);if(resource.framingCache?.key)post({type:'spine.framing.cache',key:resource.framingCache.key,name:cacheName,report});applyFraming(report);}
  finally{canvas.width=wasWidth;canvas.height=wasHeight;resetTracks(name);measuring=false;last=performance.now();draw();frozen?.remove();}
  return report;
 }
@@ -169,10 +200,10 @@ async function command(message){
     case 'layer.pick':layerPicking.command(value);return;
     case 'set.background':prefs.background=applySceneBackground({...prefs.background,...value});draw();break;
     case 'set.spineBoundsMode':if(!['content','visible','raw','transparent'].includes(value))throw Error('画面范围无效');prefs.spineBoundsMode=value;applyFraming(framingReport);draw();break;
-    case 'spine.remeasure':{const tracks=spineLayers.map(l=>{const t=l.state.getCurrent(0);return t?{name:t.animation.name,time:t.trackTime,loop:t.loop}:null;});await measureCurrentFraming(animation,true);for(const [i,l]of spineLayers.entries()){if(tracks[i]){l.state.clearTracks();l.skeleton.setToSetupPose();const t=l.state.setAnimation(0,tracks[i].name,tracks[i].loop);t.trackTime=tracks[i].time;l.state.apply(l.skeleton);l.skeleton.updateWorldTransform();}}last=performance.now();draw();save();send();return;}
-    case 'spine.export.plan':{const name=value.name;if(!data.findAnimation(name))return;const previous=animation,report=framingReport,rect={...bounds},tracks=spineLayers.map(l=>{const t=l.state.getCurrent(0);return t?{name:t.animation.name,time:t.trackTime,loop:t.loop}:null;});
+    case 'spine.remeasure':{const tracks=trackTimes();await measureCurrentFraming(animation,true);restoreTrackTimes(tracks);last=performance.now();draw();save();send();return;}
+    case 'spine.export.plan':{const name=value.name;if(!data.findAnimation(name))return;const previous=animation,report=framingReport,rect={...bounds},tracks=trackTimes();
       try{const measured=await measureCurrentFraming(name),planned=frameMode(measured),edge=Math.max(...Object.values(textures).flatMap(t=>[t.width,t.height]));post({type:'spine.export.plan',wallpaperId:resource.id,name,mode:prefs.spineBoundsMode||'content',bounds:planned,native:{...nativeSize(planned,edge),textureEdge:edge}});}
-      finally{animation=previous;applyFraming(report,rect);for(const [i,l]of spineLayers.entries())if(tracks[i]){l.state.clearTracks();l.skeleton.setToSetupPose();const t=l.state.setAnimation(0,tracks[i].name,tracks[i].loop);t.trackTime=tracks[i].time;l.state.apply(l.skeleton);l.skeleton.updateWorldTransform();}last=performance.now();draw();}return;}
+      finally{resetTracks(previous);applyFraming(report,rect);restoreTrackTimes(tracks);last=performance.now();draw();}return;}
     case 'request.inventory':send(true);return;
     case 'spine.preview':inspector.preview(value,bounds);return;
     case 'spine.batch':for(const m of value.members||[])inspector.edit({id:m.id,reset:value.opacity===null,opacity:value.opacity});draw();save();send();return;
@@ -192,12 +223,14 @@ async function command(message){
     case 'set.offset':delete prefs.offsetPercentX;delete prefs.offsetPercentY;prefs.offsetX=Number(value.x)||0;prefs.offsetY=Number(value.y)||0;draw();break;
     case 'set.fps':prefs.fps=Number(value)||60;break;
     case 'animation.play':if(data?.findAnimation(value)){await measureCurrentFraming(value);last=performance.now();draw();}break;
-    case 'reset.pose':state?.setAnimation(0,animation,true);if(resource.type==='video')video.currentTime=0;break;
+    case 'spine.expression':await selectExpression(value);return;
+    case 'reset.pose':if(state){resetTracks(animation);draw();}if(resource.type==='video')video.currentTime=0;break;
+    case 'center.view':delete prefs.offsetPercentX;delete prefs.offsetPercentY;Object.assign(prefs,{offsetX:0,offsetY:0});draw();break;
     case 'reset.view':delete prefs.offsetPercentX;delete prefs.offsetPercentY;Object.assign(prefs,{scale:resource.defaultPreferences?.scale??1,offsetX:0,offsetY:0,fit:resource.defaultPreferences?.fit||'contain'});draw();break;
     case 'export.screenshot':post({type:'live2d.capture',dataUrl:await api.compositeBackground(capture(value?.resolution),value?.background),resourceName:resource.name,exportOptions:value});break;
   }
   if(resource.type==='video')video.style.transform=`translate(${prefs.offsetX}px,${prefs.offsetY}px) scale(${prefs.scale})`;
-  if(message.command.startsWith('set.')||message.command==='reset.view')save();send();
+  if(message.command.startsWith('set.')||['center.view','reset.view'].includes(message.command))save();send();
 }
 function dispose(){if(disposed)return;layerPicking.dispose();frameStream.dispose();viewControls.dispose();inspector?.dispose();disposed=true;sound?.dispose();cancelAnimationFrame(frame);clearInterval(timer);video.pause();Object.values(textures).forEach(t=>t.gl.dispose());renderer?.dispose();renderer43?.dispose();}
 api.applySuperResolution=async descriptor=>{
@@ -206,9 +239,30 @@ api.applySuperResolution=async descriptor=>{
  catch(e){for(const{t,old}of replacements){t.gl._image=old;t.gl.update(t.gl.useMipMaps);t.image=old;}setMagnificationInterpolation();throw e;}
  resource.superResolution=descriptor;setMagnificationInterpolation();draw();send();return true;
 };
-api.setPaused=p=>command({type:'runtime.command',command:'set.paused',value:p});api.capture=options=>capture(typeof options==='string'?options:options?.resolution);api.getStatus=()=>({loaded:!disposed,elapsed,paused,measuring,animation,durationSeconds:data?.findAnimation(animation)?.duration||0,error:api.error,bounds,framing:framingReport,layers:spineLayers.length,declared:{x:data?.x,y:data?.y,width:data?.width,height:data?.height}});
-api.snapshotExportState=()=>({kind:'spine',animation,variant:prefs.variant||resource.defaultVariant,spineBoundsMode:prefs.spineBoundsMode||'content',framingBounds:{...bounds},spineLayers:structuredClone(prefs.spineLayers||{}),tracks:spineLayers.map(l=>({id:l.id,animation:l.state.getCurrent(0)?.animation.name,time:l.state.getCurrent(0)?.trackTime||0}))});
-api.restoreExportState=(value,apply=true)=>{if(value?.spineBoundsMode)prefs.spineBoundsMode=value.spineBoundsMode;if(framingReport)applyFraming(framingReport);if(value?.framingBounds)bounds={...value.framingBounds};if(apply&&value?.spineLayers)prefs.spineLayers=structuredClone(value.spineLayers);else if(!apply)delete prefs.spineLayers;return true;};
+api.setPaused=p=>command({type:'runtime.command',command:'set.paused',value:p});api.capture=options=>capture(typeof options==='string'?options:options?.resolution);api.getStatus=()=>({loaded:!disposed,elapsed,paused,measuring,animation,expression,durationSeconds:data?.findAnimation(animation)?.duration||0,error:api.error,bounds,framing:framingReport,layers:spineLayers.length,declared:{x:data?.x,y:data?.y,width:data?.width,height:data?.height}});
+api.snapshotExportState=()=>({kind:'spine',animation,expression,variant:prefs.variant||resource.defaultVariant,spineBoundsMode:prefs.spineBoundsMode||'content',framingBounds:{...bounds},spineLayers:structuredClone(prefs.spineLayers||{}),tracks:trackTimes()});
+api.restoreExportState=(value,apply=true,applyCurrentState=true)=>{
+ if(host.preview)cancelAnimationFrame(frame);
+ if(value?.spineBoundsMode)prefs.spineBoundsMode=value.spineBoundsMode;
+ if(framingReport)applyFraming(framingReport);
+ if(value?.framingBounds)bounds={...value.framingBounds};
+ if(apply&&value?.spineLayers)prefs.spineLayers=structuredClone(value.spineLayers);else if(!apply)delete prefs.spineLayers;
+ if(applyCurrentState&&typeof value?.expression==='string')expression=clipCatalog.expressions.has(value.expression)?value.expression:'';
+ if(!applyCurrentState)expression='';
+ resetTracks(data.findAnimation(value?.animation)?.name||animation);
+ if(applyCurrentState)restoreTrackTimes(value?.tracks);
+ return true;
+};
+api.prepareSpinePicture=async name=>{
+ cancelAnimationFrame(frame);
+ const clip=data.findAnimation(name);
+ if(!clip||!isImageClip(name))throw Error('所选动作没有可单独导出的静态画面或表情');
+ await measureCurrentFraming(name);
+ // For expressions with animated accents, use the middle of the authored
+ // clip so the export includes effects that start after the first frame.
+ let time=clip.duration/(2*Math.max(.001,Math.abs(state.timeScale||1)));
+ while(time>1e-6){const step=Math.min(time,1/30);advance(step);time-=step;}
+};
 api.configureExportFraming=async(names,options={})=>{
  cancelAnimationFrame(frame);clearInterval(timer);exportFramingLocked=false;exportFrame=null;
  const {mode,layer}=frameOptions(options),rows=inspector.inventory().flatMap(l=>[{id:l.id,name:l.name,aliases:l.kind==='image'?[l.file]:[],layer:l},...l.slots.map(s=>({id:s.id,name:l.kind==='image'?s.id:s.name,aliases:l.kind==='image'?[]:[s.attachment],slot:s,index:s.exportIndex}))]);
@@ -252,5 +306,8 @@ function fail(error){api.error=String(error);document.getElementById('loading').
     canvas.style.display='none';video.style.display='block';video.style.objectFit=prefs.fit==='cover'?'cover':'contain';video.style.transform=`translate(${prefs.offsetX}px,${prefs.offsetY}px) scale(${prefs.scale})`;video.src=url(resource.modelFile);await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(Error('无法播放视频'));});originalWidth=video.videoWidth;originalHeight=video.videoHeight;await video.play();
   } else await spineLoad();
   sound=await audioLoading;api.audio=sound?.audio;api.subtitles=sound?.subtitles;
-  loadTimings.readyMs=performance.now()-loadStarted;document.getElementById('loading').hidden=true;api.thumbnailReady=true;send();post({type:'live2d.ready',inventory:inventory(),animations:animations().map(a=>a.id)});timer=host.preview?null:setInterval(()=>send(false),1000);setTimeout(thumbnail,700);resolveReady(true);
-})().catch(fail);
+  loadTimings.readyMs=performance.now()-loadStarted;document.getElementById('loading').hidden=true;api.thumbnailReady=true;send();post({type:'live2d.ready', useRequest:host.useRequest,inventory:inventory(),animations:animations().map(a=>a.id)});timer=host.preview?null:setInterval(()=>send(false),1000);setTimeout(thumbnail,700);resolveReady(true);
+})().catch(error=>{
+ if(host.useRequest)post({type:'live2d.loadError',useRequest:host.useRequest,error:String(error)});
+ fail(error);
+});

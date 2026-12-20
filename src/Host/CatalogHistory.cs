@@ -70,9 +70,21 @@ public sealed partial class OnlineService
         };
     }
 
-    private void SaveCatalog(List<OnlineResource> items,JsonObject? versions,string? fetchedAt,Dictionary<string,string>? firstSeen=null)
+    private void SaveCatalog(List<OnlineResource> items,JsonObject? versions,string? fetchedAt,
+        Dictionary<string,string>? firstSeen=null,List<CatalogRefreshRecord>? history=null)
     {
-        Write(Path.Combine(_root,"network","catalog.json"),new{items,versions,fetchedAt,firstSeen=firstSeen??_catalogFirstSeen,history=CatalogHistory.TakeLast(20)});
+        Write(Path.Combine(_root,"network","catalog.json"),new{items,versions,fetchedAt,firstSeen=firstSeen??_catalogFirstSeen,history=history??CatalogHistory});
+    }
+
+    public int ClearCatalogHistoryWithoutAdditions()
+    {
+        if(CatalogBusy)throw new InvalidOperationException("请等待在线目录刷新完成");
+        var remaining=CatalogHistory.Where(record=>record.Baseline||record.Status!="completed"||record.Added.Count>0).ToList();
+        int removed=CatalogHistory.Count-remaining.Count;
+        if(removed==0)return 0;
+        SaveCatalog(Items,_versions,CatalogFetchedAt,history:remaining);
+        CatalogHistory=remaining;
+        return removed;
     }
 
     private Dictionary<string,string> _catalogFirstSeen = new(StringComparer.Ordinal);
@@ -110,7 +122,7 @@ public sealed partial class OnlineService
     private void LoadCatalogHistory(JsonObject? snapshot)
     {
         CatalogHistory=snapshot?["history"]?.Deserialize<List<CatalogRefreshRecord>>(Json)??[];
-        if(CatalogHistory.Count>0||Items.Count==0||!DateTimeOffset.TryParse(CatalogFetchedAt,out var latest))return;
+        if(snapshot?["history"] is JsonArray||Items.Count==0||!DateTimeOffset.TryParse(CatalogFetchedAt,out var latest))return;
         // Older releases retained versioned index responses. Recover one real
         // comparison when all three preceding datasets are still available.
         var directory=Path.Combine(_root,"network","metadata");

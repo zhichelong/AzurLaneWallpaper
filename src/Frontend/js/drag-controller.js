@@ -42,8 +42,10 @@ export class DragController {
   ensureRule(spec){
     let rule = this.rules.get(spec.id);
     if (!rule) {
-      const shared=this.engine?.behavior?.rules.find(r=>r.spec.id===spec.id);
-      const start = shared?.value ?? spec.start ?? 0;
+      const behavior = this.engine?.behavior;
+      const shared = behavior?.rules.find(r => r.spec.id === spec.id);
+      const linked = behavior?.linkedDrags?.has(spec);
+      const start = shared?.value ?? spec.start ?? (linked ? this.core.getParameterValueById(spec.param) : 0);
       rule = { spec, x: start, y: start, writeParameter:Boolean(spec.param && spec.param!=='empty'), direct:spec.param && spec.param!=='empty' || spec.trigger?.type===1
         ? shared||{value:start,target:start,from:start,elapsed:0}:null,sharedBehavior:Boolean(shared),
         values: (spec.relations || []).map(r => ({ value: r.start ?? start, velocity: 0 })) };
@@ -208,7 +210,9 @@ export class DragController {
       // Retained scene controls remain an overlay during transition clips.
       // Temporary drags still yield to explicitly authored motion channels.
       const ownsCircle=rule.spec.offsetCircle&&(active||rule.direct?.value!==rule.direct?.target);
-      if(rule.direct && rule.writeParameter && !rule.sharedBehavior && (rule.spec.trigger?.type===8 || ownsCircle
+      const behavior = this.engine?.behavior;
+      if(rule.direct && rule.writeParameter && !rule.sharedBehavior && !behavior?.motionControlsParameter?.(rule.spec)
+        && (behavior?.linkedDrags?.has(rule.spec) || rule.spec.trigger?.type===8 || ownsCircle
         || !rule.spec.offsetCircle&&(rule.spec.revert??0)<0 || !this.runner?.ownedParameters?.has(rule.spec.param))) {
         const mode=rule.spec.mode??1,value=rule.direct.value;
         if(mode===2)this.core.addParameterValueById(rule.spec.param,value);

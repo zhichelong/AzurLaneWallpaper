@@ -1,5 +1,6 @@
 import { fetchJson } from "./utils.js";
 import { compileRuleEffect } from './authored-rule-support.js';
+import { compilePersistentSwitches } from './persistent-switches.js';
 
 function groupExists(model3, group) {
   return Boolean(model3?.FileReferences?.Motions?.[group]?.length);
@@ -197,16 +198,20 @@ function matchesContext(interaction, context) {
 }
 
 export async function loadInteractionConfig(url, { model3, hits, core, analysis }) {
-  let config;
-  try {
-    config = await fetchJson(url);
-  } catch (error) {
-    console.warn("interactions.json unavailable, generating base mapping", error);
-    config = buildAutoConfig(model3, hits, core);
-  }
+  const skinUrl = new URL("skin.json", new URL(url, location.href));
+  const [config, skin, profiles] = await Promise.all([
+    fetchJson(url).catch(error => {
+      console.warn("interactions.json unavailable, generating base mapping", error);
+      return buildAutoConfig(model3, hits, core);
+    }),
+    fetchJson(skinUrl).catch(() => null),
+    fetchJson(new URL("../interaction-profiles.json", import.meta.url)).catch(error => {
+      console.warn("Unable to load bundled interaction profiles", error);
+      return null;
+    }),
+  ]);
   // Compile authored pointer rules; retain non-pointer and automatic rules
   // in skin for the behavior engine.
-  const skin = await fetchJson(new URL("skin.json", new URL(url, location.href)).href).catch(() => null);
   config.skin = skin;
   // Auto-generated numeric names are only a fallback. A skin's actual rules
   // define the motion and destination (TouchIdle4 need not lead to idle4).
@@ -241,6 +246,10 @@ export async function loadInteractionConfig(url, { model3, hits, core, analysis 
   }
   config.pendingManualMapping = (config.pendingManualMapping || []).filter((i) => !implemented.has(i.hitArea));
   const validation = validateConfig(config, { model3, hits, core, analysis });
+  const persistentSwitches = compilePersistentSwitches(
+    profiles?.persistentSwitches, config.persistentSwitches, skin,
+    analysis.inventory.parameterIds, validation.warnings
+  );
   const byHitArea = new Map();
   for (const interaction of validation.globalInteractions) {
     const area = interaction.hitArea;
@@ -259,6 +268,7 @@ export async function loadInteractionConfig(url, { model3, hits, core, analysis 
   }
   return {
     ...validation,
+    persistentSwitches,
     byHitArea,
     diagnostics: (config.pendingManualMapping || []).map((item) => ({
       ...item,

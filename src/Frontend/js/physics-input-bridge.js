@@ -18,10 +18,11 @@ export class PhysicsInputBridge {
       try{
         for(const rule of behavior.rules)if(behavior.writesParameter?.(rule)!==false && (behavior.overridesMotion?.(rule.spec)||rule.spec.trigger?.type===7||!behavior.runner.ownedParameters.has(rule.spec.param)))write(rule.spec.param,rule.value,rule.spec.mode);
         for(const [id,state] of behavior.relation104Values||[])write(id,state.value,state.mode);
+        behavior.forEachLinkedDefault?.(write);
         for(const rule of drags.rules.values()){
-          const circleYields=rule.spec.offsetCircle && !drags.actives?.some(a=>a.rule===rule)
+          const circleYields=rule.spec.offsetCircle && !behavior.linkedDrags?.has(rule.spec) && !drags.actives?.some(a=>a.rule===rule)
             && rule.direct?.value===rule.direct?.target && behavior.runner.ownedParameters.has(rule.spec.param);
-          if(rule.direct&&rule.writeParameter!==false&&!rule.sharedBehavior&&!circleYields)write(rule.spec.param,rule.direct.value,rule.spec.mode);
+          if(rule.direct&&rule.writeParameter!==false&&!rule.sharedBehavior&&!circleYields&&!behavior.motionControlsParameter?.(rule.spec))write(rule.spec.param,rule.direct.value,rule.spec.mode);
           (rule.spec.relations||[]).forEach((relation,index)=>write(relation.name,rule.values[index].value,relation.mode??rule.spec.mode));
         }
         return this.original.call(this.physics,core,dt);

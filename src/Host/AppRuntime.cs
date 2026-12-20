@@ -221,8 +221,14 @@ public sealed partial class AppRuntime
                 case "layer.preview":
                     if(surface=="live2d" && CurrentItem?.Id==root.GetProperty("wallpaperId").GetString()&&json.Length<8_000_000)Settings?.PostMessage(root.Clone());
                     break;
+                case "live2d.loadError":
+                    if(surface=="live2d"&&root.TryGetProperty("useRequest",out var failedUse))
+                        Live2D?.FinishWallpaperUse(failedUse.GetString(),root.GetProperty("error").GetString());
+                    break;
                 case "live2d.ready":
                 case "live2d.status":
+                    if(surface=="live2d"&&type=="live2d.ready"&&root.TryGetProperty("useRequest",out var readyUse))
+                        Live2D?.FinishWallpaperUse(readyUse.GetString());
                     StoreLive2DState(root);
                     if(type=="live2d.ready" && CurrentItem is not null && root.TryGetProperty("animations",out var actions))
                         Library.Inventory(CurrentItem.Id, actions.EnumerateArray().Select(x=>x.GetString()!).Where(x=>x is not null));
@@ -442,6 +448,16 @@ public sealed partial class AppRuntime
             try
             {
                 var v=root.TryGetProperty("value",out var ov)?ov:default;
+                if(command is "online.history" or "online.history.clearEmpty")
+                {
+                    try
+                    {
+                        int? removed=command=="online.history.clearEmpty"?Online.ClearCatalogHistoryWithoutAdditions():null;
+                        Settings?.PostMessage(new{type="online.history",records=Online.CatalogHistory,removed});
+                    }
+                    catch(Exception error){Settings?.PostMessage(new{type="online.history",error=error.Message});}
+                    return;
+                }
                 if(command=="online.refresh")await Online.RefreshCatalogAsync();
                 else if(command=="online.metadata.refresh")await Online.RefreshWikiAsync();
                 else if(command=="online.metadata.item")await Online.RefreshItemMetadataAsync(v.TryGetProperty("id",out var metadataId)?metadataId.GetString():null,v.TryGetProperty("key",out var metadataKey)?metadataKey.GetString():null);
@@ -530,6 +546,11 @@ public sealed partial class AppRuntime
         }
         if(command=="library.thumbnails"){QueueThumbnails();return;}
         if(command=="library.thumbnails.regenerate"){var opts=root.GetProperty("value");QueueThumbnails(force:opts.GetProperty("overwrite").GetBoolean(),preserveTarget:opts.GetProperty("preserveTarget").GetBoolean());return;}
+        if(command=="library.use")
+        {
+            await UseWallpaperAsync(root.GetProperty("value"));
+            return;
+        }
         if(command.StartsWith("library.",StringComparison.Ordinal))
         {
             if(LibraryBusy)return;
@@ -552,11 +573,6 @@ public sealed partial class AppRuntime
                         if(!string.IsNullOrWhiteSpace(path)){Library.AddSource(path);await Library.ScanAsync();}break;
                     case "library.remove": Library.RemoveSource(v.GetString()!);await Library.ScanAsync();break;
                     case "library.scan": await Library.ScanAsync();break;
-                    case "library.use":
-                        FlushUsage();
-                        var item=Library.Select(v.GetString()!);
-                        _live2dStatus=null;_inventory=null;
-                        CurrentItem=item;await Live2D!.NavigateItemAsync(item);break;
                     case "library.favorite.assign":Library.FavoriteAssign(v.GetProperty("id").GetString()!,v.GetProperty("folders").EnumerateArray().Select(x=>x.GetString()!));break;
                     case "library.favorite.folder":Library.FavoriteFolderEdit(v.GetProperty("action").GetString()!,v.TryGetProperty("id",out var fid)?fid.GetString():null,v.TryGetProperty("name",out var fn)?fn.GetString():null);break;
                     case "library.note": Library.Note(v.GetProperty("id").GetString()!,v.GetProperty("key").GetString()!,v.GetProperty("text").GetString()!);break;
@@ -599,6 +615,35 @@ public sealed partial class AppRuntime
     {
         Live2D?.PostMessage(payload);
     }
+    private async Task UseWallpaperAsync(JsonElement value)
+    {
+        var id=value.ValueKind==JsonValueKind.Object?value.GetProperty("id").GetString():value.GetString();
+        var request=value.ValueKind==JsonValueKind.Object&&value.TryGetProperty("request",out var key)
+            ?key.GetString():null;
+        if(LibraryBusy)
+        {
+            if(request is not null)Settings?.PostMessage(new{type="library.use.finished",request,error="资源库正在处理另一项操作，请稍后重试"});
+            return;
+        }
+        LibraryBusy=true;LibraryError=null;
+        try
+        {
+            if(id is null)throw new InvalidDataException("壁纸索引不存在");
+            var window=Live2D??throw new InvalidOperationException("壁纸窗口尚未就绪");
+            FlushUsage();
+            var item=await Task.Run(()=>Library.Select(id));
+            _live2dStatus=null;_inventory=null;CurrentItem=item;
+            await window.NavigateItemAsync(item,useRequest:request);
+        }
+        catch(Exception error)
+        {
+            LogHostError("library.use",error);
+            if(request is null)LibraryError=error.Message;
+            else Settings?.PostMessage(new{type="library.use.finished",request,error=error.Message});
+        }
+        finally{LibraryBusy=false;LibraryRevision++;SendLibraryState();SendSettingsState();}
+    }
+
     public void ImportPaths(string[] paths) => ForwardCommand(JsonSerializer.SerializeToElement(new { command="library.import",value=paths }));
     public string? ThumbnailProgress {get;private set;}
     public bool ThumbnailBusy {get;private set;}

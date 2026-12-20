@@ -131,7 +131,6 @@ public sealed partial class OnlineService
             var nextItems=await Task.Run(()=>ParseCatalog(painting,spine,ships));
             var record=CompareCatalogs(Items,nextItems,CatalogFetchedAt,Items.Count==0&&CatalogFetchedAt is null);
             CatalogHistory.Add(record);
-            if(CatalogHistory.Count>20)CatalogHistory.RemoveAt(0);
             var fetchedAt=record.At.ToString("O");
             var firstSeen=new Dictionary<string,string>(_catalogFirstSeen,StringComparer.Ordinal);
             var previousKeys=Items.Select(i=>i.Key).ToHashSet(StringComparer.Ordinal);
@@ -150,7 +149,6 @@ public sealed partial class OnlineService
         {
             CatalogError=e.Message;CatalogSummary="目录刷新失败："+e.Message;
             CatalogHistory.Add(new(){Status="failed",Error=e.Message,Total=Items.Count,BeforeFetchedAt=CatalogFetchedAt});
-            if(CatalogHistory.Count>20)CatalogHistory.RemoveAt(0);
             try{SaveCatalog(Items,_versions,CatalogFetchedAt);}catch(IOException){}
         }
         finally{CatalogBusy=false;_changed();}
@@ -219,7 +217,7 @@ public sealed partial class OnlineService
         LibraryRevision++;
         return installed.Id;
     }
-    public object State(bool includeCatalog=false,bool includePlan=true)=>new{busy=CatalogBusy,error=CatalogError,fetchedAt=CatalogFetchedAt,summary=CatalogSummary,history=CatalogHistory,metadataKey=MetadataKey,batchBusy=BatchBusy,batchSummary=BatchSummary,batch=Batch is {} batch?new{batch.Id,batch.Status,batch.Cursor,batch.Added,batch.Skipped,total=batch.Keys.Length,errors=batch.Errors.TakeLast(5)}:null,wikiBusy=WikiBusy,wikiSummary=WikiSummary,items=includeCatalog?Items:null,
+    public object State(bool includeCatalog=false,bool includePlan=true)=>new{busy=CatalogBusy,error=CatalogError,fetchedAt=CatalogFetchedAt,summary=CatalogSummary,metadataKey=MetadataKey,batchBusy=BatchBusy,batchSummary=BatchSummary,batch=Batch is {} batch?new{batch.Id,batch.Status,batch.Cursor,batch.Added,batch.Skipped,total=batch.Keys.Length,errors=batch.Errors.TakeLast(5)}:null,wikiBusy=WikiBusy,wikiSummary=WikiSummary,items=includeCatalog?Items:null,
         jobs=Jobs.Select(j=>new{j.Id,j.Title,j.Status,j.Error,j.CompletedFiles,j.DownloadedBytes,j.ReusedBytes,j.CurrentFile,j.LibraryId,j.CreatedAt,forceDownload=j.Plan.ForceDownload,replaceItemId=j.Plan.ReplaceItemId,warning=j.Plan.Warning,requestedServer=j.Plan.RequestedServer,sourceAttempts=j.Plan.SourceAttempts,key=j.Plan.Key,server=j.Plan.Server,totalFiles=j.TotalFiles,destination=j.Plan.Destination}),
         plan=includePlan&&CurrentPlan is {} p?new{p.Id,p.Mode,p.ForceDownload,p.ReplaceItemId,p.TargetPath,p.EstimateComplete,p.Key,p.Server,p.RequestedServer,p.AutoFallback,p.VoiceFollowsServer,p.SourceAttempts,p.Voice,p.VoiceServer,p.VoiceVariant,p.VoiceOptions,p.Languages,p.Destination,p.Warning,p.LocalMatches,files=p.Files.Select(f=>new{f.Relative,f.Bytes}),generatedFiles=p.Generated.Keys,relatedPlans=p.RelatedPlans.Select(r=>new{r.Server,r.Destination,r.Warning,files=r.Files.Select(f=>new{f.Relative,f.Bytes}),generatedFiles=r.Generated.Keys})}:null};
 }

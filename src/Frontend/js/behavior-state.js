@@ -1,3 +1,5 @@
+import { parameterTrack } from './persistent-switches.js';
+
 // Resource-driven state, independent of hit areas and motion queue lifetime.
 // Semantics checked against the local Viewer reference: listener types 1/2/3
 // are action/part/idle; change mode 1 adds to the target, mode 2 assigns it.
@@ -8,12 +10,35 @@ function isConstantRule(spec) {
 }
 
 export class BehaviorState {
-  constructor({ skin, core, model, runner }) {
+  constructor({ skin, persistentSwitches = [], core, model, runner }) {
     this.core = core;
     this.runner = runner;
     this.specs = skin?.drags || [];
     this.rules = this.specs.filter(s => isConstantRule(s) || s.listener || s.trigger?.type===5
       || s.relations?.some(r=>[103,104].includes(r.type))|| (s.trigger?.type === 2 && s.trigger.target !== undefined && s.param && s.param !== "empty")).map(spec => ({ spec }));
+    this.switchGroups = new Map();
+    this.linkedDrags = new Map();
+    this.motionTracks = new WeakMap();
+    this.poseTransitions = new Set();
+    for (const { master, linked, threshold } of persistentSwitches) {
+      const group = {
+        rule: this.rules.find(rule => rule.spec === master),
+        linked,
+        threshold
+      };
+      this.switchGroups.set(master, group);
+      for (const spec of linked) {
+        const defaultValue = core.getParameterDefaultValue(core.getParameterIndex(spec.param));
+        this.linkedDrags.set(spec, { group, defaultValue });
+      }
+    }
+    if (this.switchGroups.size) {
+      for (const spec of this.specs) {
+        if (spec.idle == null || spec.trigger?.type === 12) continue;
+        const action = spec.trigger?.action;
+        for (const motion of [action].flat()) if (typeof motion === 'string') this.poseTransitions.add(motion);
+      }
+    }
     this.reset();
     this.applyFrame = () => this.apply();
     model.internalModel.on("beforeModelUpdate", this.applyFrame);
@@ -28,6 +53,7 @@ export class BehaviorState {
       r.relationClock=0;r.relationActive=false;r.relationDueAt=null;r.firstRelationTick=true;r.removed=false;
       for(const key of Object.keys(r))if(key.startsWith('cycle:'))delete r[key];
     }
+    this.clearManualOverrides();
     this.gate = { enable: [], ignore: [] };
     this.idleIndex = 0;
     this.lastTime = undefined;
@@ -37,6 +63,10 @@ export class BehaviorState {
     for(const spec of this.specs)for(const relation of spec.relations||[])if(relation.type===104&&!this.relation104Values.has(relation.name)){
       this.relation104Values.set(relation.name,{value:relation.start??spec.start??0,mode:relation.mode??spec.mode??1});
     }
+  }
+
+  clearManualOverrides() {
+    for (const { rule } of this.switchGroups.values()) rule.manualOverride = false;
   }
 
   clamp(value, spec) {
@@ -85,13 +115,58 @@ export class BehaviorState {
   setTarget(spec, target) {
     const r = this.rules.find(r => r.spec.id === spec.id);
     if (!r || target === undefined) return;
+    const initial = spec.start ?? 0;
     r.from = r.target;
-    r.target = this.clamp(spec.trigger?.circle && target === r.target ? spec.start ?? 0 : target, spec);
+    let next = spec.trigger?.circle && target === r.target ? initial : target;
+    const group = this.switchGroups.get(r.spec);
+    if (group) {
+      r.from = r.value;
+      r.manualOverride = true;
+      if (group.linked.length) {
+        const anyActive = group.linked.some(link =>
+          (this.drags?.rules.get(link.id)?.direct?.target ?? this.linkedDrags.get(link).defaultValue) > group.threshold);
+        next = r.target === initial && anyActive ? target : initial;
+        // Restoring the initial switch state also restores its linked defaults.
+        if (next === initial) for (const link of group.linked) this.drags?.rules.delete(link.id);
+      }
+    }
+    r.target = this.clamp(next, spec);
     r.elapsed = 0;
   }
   setCycle(spec,cycle){const r=this.rules.find(r=>r.spec.id===spec.id);if(r)r.cycle=cycle;}
-  overridesMotion(spec) { return [5,7].includes(spec.trigger?.type) || isConstantRule(spec); }
-  writesParameter(rule) { return !rule.removed; }
+  overridesMotion(spec) {
+    return this.switchGroups.has(spec) || [5,7].includes(spec.trigger?.type) || isConstantRule(spec);
+  }
+
+  trackFor(active, spec) {
+    if (!this.motionTracks.has(active.motion)) this.motionTracks.set(active.motion, new Map());
+    const tracks = this.motionTracks.get(active.motion);
+    if (!tracks.has(spec.param)) tracks.set(spec.param, parameterTrack(active.motion, spec.param));
+    return tracks.get(spec.param);
+  }
+
+  motionControlsParameter(spec) {
+    const master = this.switchGroups.get(spec);
+    const group = master ?? this.linkedDrags.get(spec)?.group;
+    const active = this.runner.active;
+    if (!group || group.rule.manualOverride || !active?.motion || active.loop) return false;
+    const track = this.trackFor(active, spec);
+    if (!track) return false;
+    // A constant transition curve describes the pose baseline. An authored
+    // change can drive the switch until the first manual selection.
+    return track.changes || !this.poseTransitions.has(active.group)
+      && (!master || Math.abs(track.start - (spec.start ?? 0)) > 0.001);
+  }
+
+  writesParameter(rule) {
+    return !rule.removed && !this.motionControlsParameter(rule.spec);
+  }
+
+  forEachLinkedDefault(write) {
+    for (const [spec, { defaultValue }] of this.linkedDrags) {
+      if (!this.motionControlsParameter(spec) && !this.drags?.rules.has(spec.id)) write(spec.param, defaultValue);
+    }
+  }
 
   adoptFinishedAction() {
     const active = this.runner.active;
@@ -101,6 +176,16 @@ export class BehaviorState {
       return Array.isArray(actions) ? actions.includes(active.group) : actions === active.group;
     });
     if (!authored) return;
+    if (active.motion && this.poseTransitions.has(active.group) && this.runner.pollFinished()) {
+      for (const { rule } of this.switchGroups.values()) {
+        if (rule.manualOverride) continue;
+        const track = this.trackFor(active, rule.spec);
+        if (track?.changes && Number.isFinite(track.end)) {
+          rule.value = rule.target = rule.from = this.clamp(track.end, rule.spec);
+          rule.elapsed = 0;
+        }
+      }
+    }
     for (const r of this.rules) {
       if (this.overridesMotion(r.spec) || !this.runner.ownedParameters.has(r.spec.param) || !Number.isFinite(r.shown)) continue;
       r.value = r.target = r.from = r.shown;
@@ -208,6 +293,7 @@ export class BehaviorState {
       if(this.core.getParameterIndex(id)<0)continue;
       if(mode===2)this.core.addParameterValueById(id,value);else if(mode===3)this.core.multiplyParameterValueById(id,value);else this.core.setParameterValueById(id,value);
     }
+    this.forEachLinkedDefault((id, value) => this.core.setParameterValueById(id, value));
     // Same presentation switches as the Viewer; motion clips can author hx=1
     // even when the user has selected the original costume version.
     for (const [id, value] of [['l2d_hx', this.runner.censored ? 1 : 0], ['Paramring', 0]]) {

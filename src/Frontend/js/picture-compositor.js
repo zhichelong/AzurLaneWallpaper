@@ -1,4 +1,4 @@
-﻿// Both supported formats describe original layer geometry. Legacy extractor
+// Both supported formats describe original layer geometry. Legacy extractor
 // rects use root-centred coordinates; schema12 uses top-left canvas coordinates.
 export function normalizePicture(manifest,source){
  if(source){
@@ -32,8 +32,11 @@ export function drawTiles(ctx,img,list,position=[0,0],wireframe=false){
   if(tile.length===8)ctx.drawImage(img,sx,sy,sw,sh,d[0],d[1],d[2]-d[0],d[5]-d[1]);
   else if(tile.length===12){
    const s=[sx,sy,sx+sw,sy,sx+sw,sy+sh,sx,sy+sh],m=ctx.getTransform(),points=Array.from({length:4},(_,i)=>({x:m.a*d[i*2]+m.c*d[i*2+1]+m.e,y:m.b*d[i*2]+m.d*d[i*2+1]+m.f}));
-   const left=Math.floor(Math.min(...points.map(p=>p.x))),top=Math.floor(Math.min(...points.map(p=>p.y))),tileCanvas=document.createElement('canvas');
-   tileCanvas.width=Math.max(1,Math.ceil(Math.max(...points.map(p=>p.x)))-left);tileCanvas.height=Math.max(1,Math.ceil(Math.max(...points.map(p=>p.y)))-top);
+   const left=Math.max(0,Math.floor(Math.min(...points.map(p=>p.x)))),top=Math.max(0,Math.floor(Math.min(...points.map(p=>p.y))));
+   const right=Math.min(ctx.canvas.width,Math.ceil(Math.max(...points.map(p=>p.x)))),bottom=Math.min(ctx.canvas.height,Math.ceil(Math.max(...points.map(p=>p.y))));
+   if(right<=left||bottom<=top)continue;
+   const tileCanvas=document.createElement('canvas');
+   tileCanvas.width=right-left;tileCanvas.height=bottom-top;
    const tileCtx=tileCanvas.getContext('2d');tileCtx.imageSmoothingEnabled=ctx.imageSmoothingEnabled;tileCtx.setTransform(m.a,m.b,m.c,m.d,m.e-left,m.f-top);
    // Complementary triangle coverage must add along their shared edge.
    // Source-over would leave a translucent diagonal even for opaque artwork.
@@ -45,6 +48,33 @@ export function drawTiles(ctx,img,list,position=[0,0],wireframe=false){
   if(wireframe){ctx.save();ctx.strokeStyle='#ffbd50';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(d[0],d[1]);for(let i=2;i<8;i+=2)ctx.lineTo(d[i],d[i+1]);ctx.closePath();ctx.moveTo(d[0],d[1]);ctx.lineTo(d[4],d[5]);ctx.stroke();ctx.restore();}
  }
 }
+// The preview and export use independent canvas budgets. Texture coordinates
+// remain in the asset's original units even when enhanced textures are used.
+const maxPictureEdge=16384, maxPicturePixels=64*1024*1024;
+
+export function pictureOutputSize(canvas,textureScale=1,resolution='native'){
+ const {width,height}=canvas,longEdge=Math.max(width,height);
+ if(!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)throw Error('图片画布无效');
+ const chosen=resolution==='native'?longEdge*textureScale:resolution==='canvas'?longEdge:Number(resolution);
+ if(!Number.isFinite(chosen)||chosen<=0)throw Error('分辨率无效');
+ const scale=chosen/longEdge;
+ const w=Math.max(1,Math.round(width*scale)),h=Math.max(1,Math.round(height*scale));
+ return {width:w,height:h,tiled:Math.max(w,h)>maxPictureEdge||w*h>maxPicturePixels};
+}
+
+function layerFrame({layer,position:[x,y]}){
+ if(!layer.tiles?.length)return {width:layer.size[0],height:layer.size[1],origin:[x,y]};
+ let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+ for(const tile of layer.tiles){
+  const vertices=tileQuad(tile);
+  for(let i=0;i<vertices.length;i+=2){
+   left=Math.min(left,vertices[i]);right=Math.max(right,vertices[i]);
+   top=Math.min(top,vertices[i+1]);bottom=Math.max(bottom,vertices[i+1]);
+  }
+ }
+ return right>left&&bottom>top?{width:right-left,height:bottom-top,origin:[x+left,y+top]}:null;
+}
+
 export class PictureCompositor{
  constructor(source,load){this.source=source;this.load=load;}
  selection(prefs){const s=this.source,variant=s.variants.find(v=>v.id===prefs.pictureVariant)||s.variants.find(v=>v.id===s.defaultVariant)||s.variants[0],layout=s.layouts.find(l=>l.id===variant.layout);return {variant,layout,face:s.faces.find(f=>f.id===(prefs.pictureFace??s.defaultFace??''))};}
@@ -53,18 +83,51 @@ export class PictureCompositor{
   if(face?.subFile&&layout.subFaceSlot)rows.push({id:'sub-expression',name:'附加表情',kind:'expression',file:face.subFile,position:layout.subFaceSlot.position,size:layout.subFaceSlot.size,zIndex:layout.subFaceSlot.zIndex,tiles:layout.expressionTiles?.[face.id]?.subTiles});
   return rows.sort((a,b)=>(a.zIndex||0)-(b.zIndex||0));
  }
- async compose(prefs,options={}){
-  const {layout}=this.selection(prefs),original=layout.canvas,edge=options.edge||Math.max(original.width,original.height)*(this.textureScale||1),scale=Math.min(this.textureScale||1,edge/Math.max(original.width,original.height)),out=document.createElement('canvas');
-  if(!(original.width>0&&original.height>0))throw Error('图片画布无效');out.width=Math.max(1,Math.round(original.width*scale));out.height=Math.max(1,Math.round(original.height*scale));const ctx=out.getContext('2d');if(options.smoothing===false||prefs.magnificationInterpolation===false)ctx.imageSmoothingEnabled=false;ctx.scale(scale,scale);if(layout.origin)ctx.translate(-layout.origin[0],-layout.origin[1]);
+ async prepare(prefs,{only=null,reveal=false}={}){
+  const layers=[];
   for(const layer of this.layers(prefs)){
-   if(options.only&&layer.id!==options.only)continue;
-   const edit=prefs.pictureLayers?.[layer.id]||{},opacity=options.reveal&&options.only?1:edit.opacity??1;if(opacity<=0)continue;
-   ctx.save();ctx.globalAlpha=opacity;const pos=[layer.position[0]+(edit.x||0),layer.position[1]+(edit.y||0)],img=await this.load(layer.file);
-   if(layer.tiles?.length)drawTiles(ctx,img,layer.tiles,pos,Boolean(options.wireframe));
-   else {ctx.drawImage(img,...pos,...layer.size);if(options.wireframe){ctx.strokeStyle='#ffbd50';ctx.lineWidth=1/scale;ctx.strokeRect(...pos,...layer.size);ctx.beginPath();ctx.moveTo(...pos);ctx.lineTo(pos[0]+layer.size[0],pos[1]+layer.size[1]);ctx.stroke();}}
-   if(options.locate===layer.id){ctx.strokeStyle='#ffbd50';ctx.lineWidth=3/scale;ctx.strokeRect(...pos,...layer.size);}
+   if(only&&layer.id!==only)continue;
+   const edit=prefs.pictureLayers?.[layer.id]||{};
+   const opacity=reveal&&only?1:edit.opacity??1;
+   if(opacity<=0)continue;
+   const position=[layer.position[0]+(edit.x||0),layer.position[1]+(edit.y||0)];
+   layers.push({layer,opacity,position,image:this.load(layer.file)});
+  }
+  return await Promise.all(layers.map(async entry=>({...entry,image:await entry.image})));
+ }
+ paint(ctx,layers,options={}){
+  const lineWidth=1/(ctx.getTransform().a||1);
+  for(const {layer,opacity,position,image} of layers){
+   ctx.save();ctx.globalAlpha=opacity;
+   if(layer.tiles?.length)drawTiles(ctx,image,layer.tiles,position,Boolean(options.wireframe));
+   else {
+    ctx.drawImage(image,...position,...layer.size);
+    if(options.wireframe){
+     ctx.strokeStyle='#ffbd50';ctx.lineWidth=lineWidth;ctx.strokeRect(...position,...layer.size);
+     ctx.beginPath();ctx.moveTo(...position);ctx.lineTo(position[0]+layer.size[0],position[1]+layer.size[1]);ctx.stroke();
+    }
+   }
+   if(options.locate===layer.id){ctx.strokeStyle='#ffbd50';ctx.lineWidth=3*lineWidth;ctx.strokeRect(...position,...layer.size);}
    ctx.restore();
-  }return out;
+  }
+ }
+ async compose(prefs,options={}){
+  const {layout}=this.selection(prefs);
+  const layers=await this.prepare(prefs,options);
+  const frame=options.cropLayer&&layers.length===1?layerFrame(layers[0]):null;
+  const original=frame||layout.canvas;
+  const size=options.size||pictureOutputSize(original,this.textureScale,options.edge??'canvas');
+  if(size.tiled)throw Error('此图片需要使用分块导出');
+  const out=document.createElement('canvas');
+  out.width=size.width;out.height=size.height;
+  const ctx=out.getContext('2d');
+  if(!ctx)throw Error('无法创建图片画布');
+  ctx.imageSmoothingEnabled=options.smoothing!==false&&prefs.magnificationInterpolation!==false;
+  ctx.scale(size.width/original.width,size.height/original.height);
+  const origin=frame?.origin||layout.origin;
+  if(origin)ctx.translate(-origin[0],-origin[1]);
+  this.paint(ctx,layers,options);
+  return out;
  }
  inventory(prefs){return this.layers(prefs).map((l,index)=>({id:l.id,index,name:l.name,kind:l.kind,position:l.position,size:l.size,opacity:prefs.pictureLayers?.[l.id]?.opacity??1,override:prefs.pictureLayers?.[l.id],tileCount:l.tiles?.length||1,triangleCount:(l.tiles?.length||1)*2}));}
 }

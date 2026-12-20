@@ -1,5 +1,50 @@
 # Changelog / 更新记录
 
+## 1.2.3 — 2026-12-19
+
+- 恢复早期版本的更新日志，设置/更新日志支持选择单个版本或查看全部版本。
+  Restored earlier release notes and added individual-version and all-version views in Settings / Update History.
+- 修复诺曼底姿态 50 的丝袜开关与左右穿袜状态冲突，以及直接选择默认姿势误播脱袜转场的问题。普通姿态切换保留手动选择。
+  Fixed Normandie’s stocking switch in pose 50 and an incorrect undressing transition when selecting the default pose. Normal pose changes retain the manual selection.
+- 修复图片集超分把表情预览图和缩略图当作必需源文件的问题；按原始图层和表情贴图生成增强版本。
+  Fixed image-set super-resolution treating expression previews and thumbnails as required files. Enhanced versions use the original layer and expression textures.
+- 屏幕页新增「定位到画面中心」，保留当前缩放和适配方式。
+  Added a display centering button that preserves the current zoom and fit.
+- 图片集放大时直接绘制当前可见区域的原始或超分贴图，修复放大后细节模糊。超大「原始」尺寸改用分块导出，保留完整宽高。
+  Image-set zoom now samples source or enhanced textures directly into the visible area. Oversized native exports use tiles to preserve full dimensions.
+- 壁纸新增混合收录时间分组，日期可按多日、多月或多年合并成区间，列表和页码栏显示总组数和组序号。
+  Added combined release-date grouping, with configurable day, month and year ranges, group totals and numbered headings.
+- 混合收录时间优先显示改造皮肤的改造实装日期。卡片支持混合日期与改造实装日期，并可按来源设置日期颜色。
+  Combined release date prefers the retrofit date for retrofit skins. Cards support combined and retrofit dates with source-specific colors.
+- Wiki 角色筛选改为侧边浮层，按内容自适应高度。
+  Wiki character filters now open in a side panel sized to their content.
+- 点击使用壁纸时可立即显示流动描边，等待加载成功或失败后结束。设置 / 辅助可关闭，设置 / 个性化可调整描边颜色。
+  The Use button shows an animated outline until wallpaper loading completes. Toggle it in Assistance and customize colors in Personalization.
+- 在线目录刷新记录取消数量上限，可清理新增 0 项的成功记录。
+  Online refresh history has no entry limit. Successful refreshes with zero additions can be cleared.
+- 设置 / 个性化新增壁纸卡片描边，可按舰船稀有度或壁纸色系取色，支持纯色、渐变、流动和多颜色自定义。
+  Added wallpaper card outlines in Personalization, with rarity or wallpaper palette colors, solid, gradient and flowing styles, and custom color stops.
+- 稀有度分组和卡片稀有度字段按改造皮肤的改造后稀有度显示。
+  Retrofit skins use the upgraded rarity in wallpaper groups and card fields.
+- 壁纸分组列表支持上一组、下一组及按组序号跨页跳转。
+  Grouped wallpaper lists support jumping to the previous, next or numbered group across pages.
+- 修复卡片流动描边角度没有应用到实际边框的问题，增强移动高光的可见度。
+  Flowing card outlines now display the rotating gradient and a more visible highlight.
+- 修复诺曼底的丝袜状态被姿态 1 和姿态 48 的固定动画参数覆盖的问题。姿态过渡 35 保留换装动作，并在结束后同步实际丝袜状态。
+  Fixed Normandie’s idle poses 1 and 48 overriding stocking settings. Pose transition 35 preserves its outfit animation and applies the resulting state on completion.
+- 修复诺曼底在姿态 50 用 Drag1 关闭丝袜后，经 Idle51 返回姿态 1 再打开设置时被固定动画参数覆盖的问题，保留真实换装过渡。
+  Fixed Normandie’s Drag1 setting being overwritten when leaving pose 50 through Idle51 and reopening the panel. Authored outfit-change transitions still play.
+- 诺曼底使用 Drag1 后，所有姿态和过渡保留手动丝袜状态，修复过渡 8 闪现、过渡 35 改写设置以及返回设置面板后状态不一致的问题。
+  Once Normandie’s Drag1 switch is used, poses and transitions preserve the manual stocking setting. Fixed flashing in transition 8 and transition 35 overwriting the selection.
+- Live2D 手动开关改用可复用的交互配置，统一处理动作过渡、关联拖动、物理和导出状态。诺曼底的丝袜开关通过配置接入。
+  Live2D manual switches use reusable interaction profiles across transitions, linked drags, physics and export state. Normandie’s stocking switch now uses a profile.
+- 动态壁纸支持在动作上叠加切换表情，当前帧图片和视频导出沿用所选表情。静态动作与表情动作新增右键导出图片。
+  Spine wallpapers support expression overlays during playback, with the selected expression carried into images and video. Static and expression clips support image export from their context menu.
+- 修复 Spine 3.8 切换表情附件时继承不兼容的网格变形，导致诺曼底等壁纸的五官消失。播放静态姿态或独立表情动作时禁用表情叠加控件。
+  Fix disappearing facial features when Spine 3.8 expression attachments inherit incompatible mesh deformation. Expression controls are disabled during standalone still poses and expression clips.
+- 补全英文和日文的 1.0.1 更新日志、设置说明、导出与超分、图层和背景识别。角色资料与筛选使用游戏术语，下载列表按界面语言显示角色和换装名称。
+  Complete English and Japanese localization for the 1.0.1 release notes, settings descriptions, export, super resolution, layers and background detection. Localize game terms in character details and filters, and use the interface language for download titles.
+
 ## 1.2.2 — 2026-12-19
 
 **实验性功能 · 超分**

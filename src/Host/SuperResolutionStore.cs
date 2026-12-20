@@ -41,16 +41,13 @@ public sealed class SuperResolutionStore {
  public static async Task<string> Hash(string file,CancellationToken ct){using var s=File.OpenRead(file);return Convert.ToHexString(await SHA256.HashDataAsync(s,ct)).ToLowerInvariant();}
  static bool Image(string file)=>new[]{".png",".jpg",".jpeg",".webp"}.Contains(Path.GetExtension(file).ToLowerInvariant());
  public static string[] Discover(LibraryItem item){
-  var files=new HashSet<string>(StringComparer.OrdinalIgnoreCase);var visited=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+  var files=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
   void Add(string relative){var full=Safe(item.ResourceDirectory,relative);if(!File.Exists(full))throw new FileNotFoundException("缺少超分源图片："+relative);files.Add(Path.GetRelativePath(item.ResourceDirectory,full).Replace('\\','/'));}
-  void Json(string relative){if(!visited.Add(relative))return;var file=Safe(item.ResourceDirectory,relative);var node=JsonNode.Parse(File.ReadAllText(file));
-   void Visit(JsonNode? n){if(n is JsonObject o)foreach(var p in o)Visit(p.Value);else if(n is JsonArray a)foreach(var v in a)Visit(v);else if(n is JsonValue v&&v.TryGetValue<string>(out var text)&&!Uri.IsWellFormedUriString(text,UriKind.Absolute)){
-    if(Image(text))Add(text);else if(text.EndsWith(".json",StringComparison.OrdinalIgnoreCase)&&File.Exists(Safe(item.ResourceDirectory,text)))Json(text);
-   }}Visit(node);
-  }
   if(item.Kind=="live2d"){
    var model=JsonNode.Parse(File.ReadAllText(item.EntryFile))!;foreach(var t in model["FileReferences"]!["Textures"]!.AsArray())Add(Path.GetRelativePath(item.ResourceDirectory,Safe(Path.GetDirectoryName(item.EntryFile)!,t!.ToString())));
-  }else if(item.Kind=="picture")Json(Path.GetRelativePath(item.ResourceDirectory,item.EntryFile));
+  }else if(item.Kind=="picture"){
+   foreach(var file in PictureInputs(item))Add(file);
+  }
   else if(item.Kind=="spine"){
    foreach(var variant in item.Variants){foreach(var image in variant.Images)Add(image.File);
     foreach(var atlas in new[]{variant.Atlas}.Concat(variant.Layers.Select(l=>l.Atlas)).Where(p=>!string.IsNullOrWhiteSpace(p)).Distinct()){
@@ -60,6 +57,33 @@ public sealed class SuperResolutionStore {
   }else throw new InvalidDataException("此类型不支持超分");
   if(files.Count==0)throw new InvalidDataException("没有找到可处理的贴图");return files.Order(StringComparer.OrdinalIgnoreCase).ToArray();
  }
+ static IEnumerable<string> PictureInputs(LibraryItem item){
+  static JsonObject Read(string path)=>JsonNode.Parse(File.ReadAllText(path)) as JsonObject
+   ??throw new InvalidDataException("图片清单格式无效："+Path.GetFileName(path));
+  static string? PathValue(JsonNode? node)=>node is JsonValue value && value.TryGetValue<string>(out var text) && !string.IsNullOrWhiteSpace(text)?text:null;
+
+  var entry=Safe(item.ResourceDirectory,Path.GetRelativePath(item.ResourceDirectory,item.EntryFile));
+  var manifest=Read(entry);
+  if(PathValue(manifest["painting"]) is {} painting){
+   var source=Read(Safe(item.ResourceDirectory,painting));
+   // PictureCompositor consumes layer and expression textures. Preview and
+   // thumbnail references can be present even when those files were never downloaded.
+   foreach(var node in source["layers"] as JsonArray??[])
+    if(PathValue(node?["file"]) is {} file)yield return file;
+   foreach(var node in source["faces"] as JsonArray??[]){
+    if(PathValue(node?["file"]) is {} file)yield return file;
+    if(PathValue(node?["subFile"]) is {} subFile)yield return subFile;
+   }
+   yield break;
+  }
+
+  if(PathValue(manifest["base"]) is {} background)yield return background;
+  foreach(var node in manifest["layers"] as JsonArray??[])
+   if(PathValue(node?["file"]) is {} file)yield return file;
+  foreach(var node in manifest["faces"] as JsonArray??[])
+   if(PathValue(node) is {} face)yield return face;
+ }
+
  public static HashSet<string> Premultiplied(LibraryItem item){
   var result=new HashSet<string>(StringComparer.OrdinalIgnoreCase);if(item.Kind!="spine")return result;
   foreach(var variant in item.Variants)foreach(var layer in new[]{new SpineLayer{Skel=variant.Skel,Atlas=variant.Atlas}}.Concat(variant.Layers).DistinctBy(l=>l.Atlas)){

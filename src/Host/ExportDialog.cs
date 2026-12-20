@@ -14,6 +14,8 @@ public sealed partial class AppRuntime
    try{
     using var worker=await VideoExportWorker.CreateAsync(this,item,timeout.Token);
     if(item.Kind=="live2d"&&CurrentItem?.Id==id&&Live2D is not null){var scene=await Live2D.ExportStateAsync(id!);if(scene is{} snapshot&&snapshot.ValueKind==JsonValueKind.Object)await worker.CallAsync("__ALW__.restoreExportState("+snapshot.GetRawText()+",true)",timeout.Token);}
+    if(item.Kind=="spine"&&input.TryGetProperty("spineImageAnimation",out var motion)&&motion.ValueKind==JsonValueKind.String)
+        await worker.CallAsync("__ALW__.prepareSpinePicture("+motion.GetRawText()+")",timeout.Token);
     var info=await worker.CallAsync(item.Kind=="picture"?"({faces:__ALW__.pictureFaces()})":item.Kind=="live2d"?"({animations:__ALW__.exportPoses(),current:__ALW__.engine.state.idlePoseId,timing:__ALW__.exportTimingInfo()})":"({animations:__ALW__.exportAnimations(),current:__ALW__.getStatus().animation,dimensions:__ALW__.exportSize('native')})",timeout.Token);
     Settings?.PostMessage(new{type="export.dialog.info",request,id,info,currentStateAvailable=CurrentItem?.Id==id});
    }finally{_dialogReadGate.Release();}

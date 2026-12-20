@@ -279,6 +279,15 @@ async function handleHostCommand(message) {
       alw.renderer.resize();
     } else if (command === "set.fps" && alw.renderer?.app) {
       alw.renderer.app.ticker.maxFPS = Math.max(10, Math.min(144, Number(value) || 0));
+    } else if (command === "center.view" && alw.renderer?.model) {
+      const {wallpaper,model,viewport}=alw.renderer;
+      wallpaper.offsetX=wallpaper.offsetY=0;
+      delete wallpaper.offsetPercentX;delete wallpaper.offsetPercentY;
+      alw.renderer.layout();
+      wallpaper.offsetX=viewport.width/2-model.x;wallpaper.offsetY=viewport.height/2-model.y;
+      wallpaper.offsetPercentX=100*wallpaper.offsetX/viewport.width;wallpaper.offsetPercentY=100*wallpaper.offsetY/viewport.height;
+      alw.renderer.layout();
+      alw.renderer.app.renderer.render(alw.renderer.app.stage);
     } else if (command === "reset.view" && alw.renderer) {
       alw.renderer.wallpaper.scale = host.resource?.defaultPreferences?.scale ?? 1;
       alw.renderer.wallpaper.offsetX = 0;
@@ -823,7 +832,9 @@ async function boot() {
     alw.engine = engine;
     engine.statusObserved=()=>!host.preview&&alw.settingsObserved;
     engine.isSpeechBusy = () => alw.audio.busy;
-    alw.behavior = new BehaviorState({ skin: config.config.skin, core: alw.core, model, runner });
+    alw.behavior = new BehaviorState({
+      skin: config.config.skin, persistentSwitches: config.persistentSwitches, core: alw.core, model, runner
+    });
     engine.behavior = alw.behavior;
     alw.behavior.drags=alw.drags;
     alw.chatter = new IdleChatter({ model, engine, audio: alw.audio, enabled: preferences.idleChatter !== false,interval:preferences.idleInterval||30 });
@@ -966,7 +977,7 @@ async function boot() {
     loading.hidden = true;
     logger.ok("READY", { wallpaperId, mode: host.mode, model: model3Url });
     alw.thumbnailReady=true;
-    if(!host.preview)postHost({ type: "live2d.ready", inventory: alw.getInventory(), animations:alw.animations.map(a=>a.id) });
+    if(!host.preview)postHost({ type: "live2d.ready", useRequest:host.useRequest, inventory: alw.getInventory(), animations:alw.animations.map(a=>a.id) });
     if(host.resource?.id && !host.resource.hasThumbnail && !host.preview)alw.thumbnailTimer=setTimeout(()=>{
       if(alw.disposed)return;
       try {
@@ -979,6 +990,7 @@ async function boot() {
     sendHostStatus(true);
     ready.resolve(alw);
   } catch (error) {
+    if(host.useRequest)postHost({type:'live2d.loadError',useRequest:host.useRequest,error:String(error)});
     showError(error);
   }
 }

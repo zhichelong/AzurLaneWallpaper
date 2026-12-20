@@ -26,7 +26,59 @@ globalThis.ResourceCatalogIndex=class {
   return rows;
  }
  static wikiCharacter(row){return row.local?.metadata?.wikiCharacter||row.remote?.wikiCharacter;}
- static date(value){const time=/^\d{4}-\d{2}-\d{2}$/.test(value||'')?Date.parse(value):NaN;return Number.isFinite(time)?time:null;}
+ static date(value){
+  const time=/^\d{4}-\d{2}-\d{2}$/.test(value||'')?Date.parse(value):NaN;
+  return Number.isFinite(time)&&new Date(time).toISOString().slice(0,10)===value?time:null;
+ }
+ static isRetrofit(item){
+  if(!item)return false;
+  const meta=item.metadata||item;
+  // A character may have a retrofit date even when this item is an unrelated outfit.
+  return [item.asset,item.name,meta.resourceName].some(name=>/_g(?:_hx)?$/i.test(name||''))||
+   /(?:[·・]改|改造)$/.test(meta.skinNames?.CN||'')||/改$/.test(meta.skinNames?.JP||'')||
+   /\(Retrofit\)$/i.test(meta.skinNames?.EN||'');
+ }
+ static rarity(row){
+  const character=this.wikiCharacter(row);
+  if(this.isRetrofit(row.local)||this.isRetrofit(row.remote))return character?.retrofitRarity||character?.rarity||'';
+  return character?.rarity||'';
+ }
+ static mixedRelease(row){
+  const character=this.wikiCharacter(row);
+  const retrofit=[row.remote,row.local].some(item=>this.isRetrofit(item))?this.date(character?.retrofitDate):null;
+  if(retrofit!==null)return {value:retrofit,field:'retrofitRelease'};
+  const skin=this.wikiReleaseDate(row);
+  if(skin!==null)return {value:skin,field:'release'};
+  const debut=this.date(character?.releaseDate);
+  return debut===null?null:{value:debut,field:'characterRelease'};
+ }
+ static dateGroups={date:'release',mixedRelease:'mixedRelease',catalogFirstSeen:'catalogFirstSeen',addedDate:'modified',viewedDate:'visited'};
+ static dateGroupOptions(unit,count){
+  const max={day:3650,month:120,year:100};
+  const selected=Object.hasOwn(max,unit)?unit:'month';
+  return {unit:selected,count:Math.min(max[selected],Math.max(1,Math.trunc(Number(count))||1)),max:max[selected]};
+ }
+ static dateRange(value,unit,count){
+  const day=86400000;
+  let start,end;
+  if(unit==='day'){
+   start=Math.floor(value/day/count)*count*day;
+   end=start+count*day-day;
+  }else{
+   const date=new Date(value),year=date.getUTCFullYear(),month=date.getUTCMonth();
+   const index=unit==='year'?year:year*12+month;
+   const first=Math.floor(index/count)*count;
+   const boundary=index=>{
+    const result=new Date(0);
+    result.setUTCFullYear(unit==='year'?index:Math.floor(index/12),unit==='year'?0:index%12,1);
+    return result.valueOf();
+   };
+   start=boundary(first);
+   end=boundary(first+count)-day;
+  }
+  const iso=time=>new Date(time).toISOString().slice(0,10);
+  return {start,label:start===end?iso(start):iso(start)+'~'+iso(end)};
+ }
  static wikiReleaseDate(row){
   for(const record of [row.remote?.wikiInfo,row.local?.metadata?.wikiInfo,...row.locals.map(item=>item.metadata?.wikiInfo)]){
    const date=record?.status==='reported_by_wiki'?this.date(record.date):null;
@@ -63,7 +115,7 @@ globalThis.ResourceCatalogIndex=class {
   if(sort==='release')return this.releaseDate(row,edition);
   if(sort==='characterNumber')return this.characterNumber(row)?.sort??null;
   if(sort==='characterRelease')return this.date(this.wikiCharacter(row)?.releaseDate);
-  if(sort==='mixedRelease')return this.wikiReleaseDate(row)??this.date(this.wikiCharacter(row)?.releaseDate);
+  if(sort==='mixedRelease')return this.mixedRelease(row)?.value??null;
   if(sort==='catalogFirstSeen'){const at=Date.parse(row.catalogFirstSeenAt||'');return Number.isFinite(at)?at:null;}
   if(sort==='characterId')return row.groupId?Number(row.groupId):null;
   if(sort==='id')return row.remote?.skinId||local?.metadata?.skinId?Number(row.remote?.skinId||local?.metadata?.skinId):null;
@@ -75,30 +127,40 @@ globalThis.ResourceCatalogIndex=class {
   if(sort==='visited'){const values=row.locals.map(i=>Date.parse(i.lastViewedAt||i.lastAccess||'')).filter(Number.isFinite);return values.length?Math.max(...values):null;}
   return row.title;
  }
- static group(row,group){
+ static group(row,group,edition='all',dateUnit='month',dateCount=1){
   const character=this.wikiCharacter(row);
   if(group==='characterNumber'||group==='rarity'||group==='faction'){
    const number=group==='characterNumber'?this.characterNumber(row):null;
-   const value=group==='characterNumber'?number?.family:character?.[group];
+   const value=group==='characterNumber'?number?.family:group==='rarity'?this.rarity(row):character?.faction;
    const unknown={characterNumber:'角色编号未确认',rarity:'稀有度未确认',faction:'阵营未确认'};
    return {key:group+':'+(value||'unknown'),label:value||unknown[group],rank:value?0:1};
   }
-  if(group==='catalogFirstSeen'){const at=Date.parse(row.catalogFirstSeenAt||'');return Number.isFinite(at)?{key:'catalog:'+new Date(at).toISOString(),label:'资源刷新获取时间 · '+new Date(at).toLocaleString(),rank:0}:{key:'catalog:unknown',label:'资源刷新获取时间未确认',rank:1};}
-  if(['date','addedDate','viewedDate'].includes(group)){const raw=group==='date'?this.releaseDate(row):Date.parse(group==='viewedDate'?row.local?.lastViewedAt||row.local?.lastAccess||'':row.local?.resourceModifiedAt||''),d=raw!=null&&Number.isFinite(raw)?new Date(raw):null,key=d?(group==='date'?d.toISOString().slice(0,7):d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')):'unknown';return {key:group+':'+key,label:d?key:'日期未确认',rank:d?0:1};}
+  if(Object.hasOwn(this.dateGroups,group)){
+   let time=this.metric(row,this.dateGroups[group],edition);
+   if(time==null)return {key:group+':unknown',label:'日期未确认',rank:1};
+   if(group!=='date'&&group!=='mixedRelease'){
+    const date=new Date(time);
+    time=this.date([String(date.getFullYear()).padStart(4,'0'),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-'));
+    if(time==null)return {key:group+':unknown',label:'日期未确认',rank:1};
+   }
+   const {unit,count}=this.dateGroupOptions(dateUnit,dateCount);
+   const range=this.dateRange(time,unit,count);
+   return {key:group+':'+range.start,label:range.label,rank:0,date:range.start};
+  }
   if(group==='ownership')return {key:row.owned?'owned':'unowned',label:row.owned?'已拥有':'未拥有',rank:row.owned?0:1};
   if(group==='character')return {key:row.groupId?'ship:'+row.groupId:row.key,label:row.character,rank:0};
   if(group==='type')return {key:row.kind,label:({live2d:'Live2D',spine:'动态壁纸',picture:'图片集'})[row.kind]||row.kind,rank:({live2d:0,spine:1,picture:2})[row.kind]??3};
   return {key:'all',label:'',rank:0};
  }
- static select(rows,{query='',kind='all',edition='all',ownership='all',group='ownership',sort='name',direction='asc',ranks=new Map(),groupRanks=new Map(),randomScope={groups:true,items:true},filters=null}={}){
+ static select(rows,{query='',kind='all',edition='all',ownership='all',group='ownership',sort='name',direction='asc',ranks=new Map(),groupRanks=new Map(),randomScope={groups:true,items:true},filters=null,dateUnit='month',dateCount=1}={}){
   const found=rows.filter(r=>(kind==='all'||r.kind===kind)&&(edition==='all'||r.editions.has(edition))&&(ownership==='all'||(ownership==='owned'?r.owned:!r.owned))&&r.search.includes(query.toLowerCase().trim()));
   const compareText=(a,b)=>String(a).localeCompare(String(b),'zh',{numeric:true});
   const metricSort=(a,b)=>this.compareMetric(a,b,direction);
-  const buckets=new Map();for(const row of found){const g=this.group(row,group);if(!buckets.has(g.key))buckets.set(g.key,{...g,rows:[]});buckets.get(g.key).rows.push(row);}
+  const buckets=new Map();for(const row of found){const g=this.group(row,group,edition,dateUnit,dateCount);if(!buckets.has(g.key))buckets.set(g.key,{...g,rows:[]});buckets.get(g.key).rows.push(row);}
   const groupMetric=g=>{
    if(sort==='count')return g.rows.length;
    if(sort==='random')return groupRanks.get(g.key)??0;
-   if(sort==='name')return g.label;
+   if(sort==='name')return Object.hasOwn(this.dateGroups,group)?g.date??null:group==='rarity'&&g.rank?null:g.label;
    const values=g.rows.map(row=>this.metric(row,sort,edition,ranks,filters?.palette)).filter(v=>v!=null);
    if(!values.length)return null;
    if(['size','used','poses','drags'].includes(sort))return values.reduce((n,v)=>n+v,0);
@@ -106,7 +168,7 @@ globalThis.ResourceCatalogIndex=class {
   };
   const groups=[...buckets.values()].sort((a,b)=>{
    const delta=sort==='count'||randomScope.groups!==false?metricSort(groupMetric(a),groupMetric(b)):0;
-   return delta||a.rank-b.rank||compareText(a.label,b.label)||compareText(a.key,b.key);
+   return delta||a.rank-b.rank||(a.date!=null&&b.date!=null?a.date-b.date:compareText(a.label,b.label))||compareText(a.key,b.key);
   });
   return groups.flatMap(g=>g.rows.sort((a,b)=>{
    const effective=sort==='count'||randomScope.items===false?'name':sort;

@@ -1,6 +1,6 @@
 // Local/online catalogue presentation; resource mutations stay in the host.
 window.OnlineLibrary=class {
- constructor({send,render,esc,getLibrary=()=>null,getDefaults=()=>({}),getTools=()=>({}),previewToolbar=()=>'',previewProgress=()=>'',renderLocal,setCharacterFavorite}){Object.assign(this,{send,render,esc,getLibrary,getDefaults,getTools,previewToolbar,previewProgress,renderLocal,setCharacterFavorite});this.data={items:[],jobs:[]};this.query='';this.kind='all';this.filters={kinds:['live2d','spine','picture'],identity:'all',availability:'all',preview:'all'};this.serverOverride=null;this.edition='all';this.ownership='all';this.group='ownership';this.page=0;this.direction='asc';this.sort='name';this.ranks=new Map();this.groupRanks=new Map();this.randomScope={groups:true,items:true};try{Object.assign(this.randomScope,JSON.parse(localStorage.getItem('alw.online.sortScope')||'{}'));}catch{}this.historyFilter=null;this.characterFavoritesView=false;this.selectedSources=new Map();this.selected=new Set();this.pendingPlan=null;this.expectedOptions=null;this.error=null;}
+ constructor({send,render,esc,getLibrary=()=>null,getDefaults=()=>({}),getTools=()=>({}),previewToolbar=()=>'',previewProgress=()=>'',renderLocal,setCharacterFavorite,useWallpaper}){Object.assign(this,{send,render,esc,getLibrary,getDefaults,getTools,previewToolbar,previewProgress,renderLocal,setCharacterFavorite,useWallpaper});this.data={items:[],jobs:[]};this.query='';this.kind='all';this.filters={kinds:['live2d','spine','picture'],identity:'all',availability:'all',preview:'all'};this.serverOverride=null;this.edition='all';this.ownership='all';this.group='ownership';this.dateUnit='month';this.dateCount=1;this.page=0;this.direction='asc';this.sort='name';this.ranks=new Map();this.groupRanks=new Map();this.randomScope={groups:true,items:true};try{Object.assign(this.randomScope,JSON.parse(localStorage.getItem('alw.online.sortScope')||'{}'));}catch{}try{const saved=JSON.parse(localStorage.getItem('alw.online.dateGrouping'));if(saved){const {unit,count}=ResourceCatalogIndex.dateGroupOptions(saved.unit,saved.count);this.dateUnit=unit;this.dateCount=count;}}catch{}this.historyFilter=null;this.characterFavoritesView=false;this.selectedSources=new Map();this.selected=new Set();this.pendingPlan=null;this.expectedOptions=null;this.error=null;}
  get server(){return this.serverOverride||this.getDefaults().downloads?.server||'JP';}
  set server(value){this.serverOverride=value;}
  downloadDefaults(kind){const d=this.getDefaults().downloads||{},c=d.contents?.[kind]||{};return {voice:c.voice??kind==='live2d',languages:c.languages??(kind==='live2d'?['CN','JP','EN']:[]),voiceServer:d.voiceServer&&d.voiceServer!=='auto'?d.voiceServer:null,voiceVariant:d.voiceVariant||1,autoFallback:d.autoFallback!==false,includeCn:Boolean(d.includeCn)};}
@@ -16,12 +16,13 @@ window.OnlineLibrary=class {
  }
  acceptsRules(item){const hidden=WallpaperPolicy.hidden(item,this.getTools());return this.filters.hiddenOnly?hidden:this.filters.applyKeywords===false||!hidden;}
 
- results(){if(this.sort==='palette'&&!this.filters.palette?.enabled)this.sort='name';const rows=this.rows().filter(row=>(!this.historyFilter||this.historyFilter.keys.includes(row.remote?.key))&&(!(this.characterFavoritesView||this.filters.favoriteCharacters)||row.characterFavorite));for(const row of rows){if(!this.ranks.has(row.key))this.ranks.set(row.key,Math.random());const key=ResourceCatalogIndex.group(row,this.group).key;if(!this.groupRanks.has(key))this.groupRanks.set(key,Math.random());}return ResourceCatalogIndex.select(rows.filter(row=>this.filters.kinds.includes(row.kind)&&LibraryUi.matches(row.local,this.filters,row.remote)&&WallpaperPolicy.visible({...row.remote,...row.local,metadata:row.local?.metadata||row.remote},this.filters,this.getTools())),this);}
- shuffle(){this.groupRanks=new Map([...new Set(this.rows().map(r=>ResourceCatalogIndex.group(r,this.group).key))].map(k=>[k,Math.random()]));const keys=this.rows().map(r=>r.key);for(let n=keys.length-1;n>0;n--){const j=Math.floor(Math.random()*(n+1));[keys[n],keys[j]]=[keys[j],keys[n]];}this.ranks=new Map(keys.map((key,n)=>[key,n]));}
+ groupOf(row){return ResourceCatalogIndex.group(row,this.group,this.edition,this.dateUnit,this.dateCount);}
+ results(){if(this.sort==='palette'&&!this.filters.palette?.enabled)this.sort='name';const rows=this.rows().filter(row=>(!this.historyFilter||this.historyFilter.keys.includes(row.remote?.key))&&(!(this.characterFavoritesView||this.filters.favoriteCharacters)||row.characterFavorite));for(const row of rows){if(!this.ranks.has(row.key))this.ranks.set(row.key,Math.random());const key=this.groupOf(row).key;if(!this.groupRanks.has(key))this.groupRanks.set(key,Math.random());}return ResourceCatalogIndex.select(rows.filter(row=>this.filters.kinds.includes(row.kind)&&LibraryUi.matches(row.local,this.filters,row.remote)&&WallpaperPolicy.visible({...row.remote,...row.local,metadata:row.local?.metadata||row.remote},this.filters,this.getTools())),this);}
+ shuffle(){this.groupRanks=new Map([...new Set(this.rows().map(r=>this.groupOf(r).key))].map(k=>[k,Math.random()]));const keys=this.rows().map(r=>r.key);for(let n=keys.length-1;n>0;n--){const j=Math.floor(Math.random()*(n+1));[keys[n],keys[j]]=[keys[j],keys[n]];}this.ranks=new Map(keys.map((key,n)=>[key,n]));}
  card(row){
   const e=this.esc,i=row.remote;
-  if(row.local&&(!i||row.owned))return this.renderLocal(row.local,{onlineKey:i?.key,catalogKey:row.key,versionCount:row.locals.length,coverUrl:i?.coverUrl});
-  return `<article class="resource-card online-card" data-catalog-key="${e(row.key)}" data-online-key="${e(i.key)}" tabindex="0" aria-label="${e(row.title)} · 查看详情"><div class="resource-cover"><img src="${e(i.coverUrl)}" alt="角色头像" loading="lazy" onerror="this.style.display='none'">${this.getTools().cardFields?.some(f=>f.key==='type')?`<span class="resource-kind" style="color:${e(this.getTools().cardFields.find(f=>f.key==='type').color)}">${this.type(i.kind)}</span>`:''}<label class="online-check"><input type="checkbox" data-online-check="${e(i.key)}" ${this.selected.has(i.key)?'checked':''} aria-label="选择 ${e(row.title)}"></label></div><div class="resource-card-body">${this.getTools().cardFields?.some(f=>f.key==='name')?`<h3 data-i18n-ignore style="color:${e(this.getTools().cardFields.find(f=>f.key==='name').color)}">${e(row.title)}</h3>`:''}${this.getTools().cardFields?.some(f=>f.key==='name')?`<p class="resource-original">${e(i.asset)}</p>`:''}<p class="resource-card-meta">${WallpaperPolicy.cardMeta({...i,kind:i.kind},this.getTools(),e)}<span>${row.hasLocal?'另有本地版本':'未拥有'}</span></p></div><div class="resource-card-actions"><button class="primary-button" data-online-plan="${e(i.key)}">${row.hasLocal?'查看版本 / 下载':'下载'}</button><button class="resource-icon" data-character-favorite="${e(i.groupId||'')}" data-character-enabled="${!row.characterFavorite}" title="${row.characterFavorite?'取消收藏角色':'收藏角色'}" ${i.groupId?'':'disabled'}>${row.characterFavorite?'♥':'♡'}</button><button class="resource-icon" data-online-metadata="${e(i.key)}" title="补充此对象资料">ⓘ</button><button class="resource-icon" data-online-wiki="${e(i.key)}" title="查看Wiki">↗</button></div></article>`;
+  if(row.local&&(!i||row.owned))return this.renderLocal(row.local,{onlineKey:i?.key,catalogKey:row.key,versionCount:row.locals.length,coverUrl:i?.coverUrl,catalogRow:row});
+  return `<article class="resource-card online-card" data-catalog-key="${e(row.key)}" data-online-key="${e(i.key)}" data-card-rarity="${e(WallpaperPolicy.cardRarity(i,row))}" tabindex="0" aria-label="${e(row.title)} · 查看详情"><div class="resource-cover"><img src="${e(i.coverUrl)}" alt="角色头像" loading="lazy" onerror="this.style.display='none'">${this.getTools().cardFields?.some(f=>f.key==='type')?`<span class="resource-kind" style="color:${e(this.getTools().cardFields.find(f=>f.key==='type').color)}">${this.type(i.kind)}</span>`:''}<label class="online-check"><input type="checkbox" data-online-check="${e(i.key)}" ${this.selected.has(i.key)?'checked':''} aria-label="选择 ${e(row.title)}"></label></div><div class="resource-card-body">${this.getTools().cardFields?.some(f=>f.key==='name')?`<h3 data-i18n-ignore style="color:${e(this.getTools().cardFields.find(f=>f.key==='name').color)}">${e(row.title)}</h3>`:''}${this.getTools().cardFields?.some(f=>f.key==='name')?`<p class="resource-original">${e(i.asset)}</p>`:''}<p class="resource-card-meta">${WallpaperPolicy.cardMeta(i,this.getTools(),e,row)}<span>${row.hasLocal?'另有本地版本':'未拥有'}</span></p></div><div class="resource-card-actions"><button class="primary-button" data-online-plan="${e(i.key)}">${row.hasLocal?'查看版本 / 下载':'下载'}</button><button class="resource-icon" data-character-favorite="${e(i.groupId||'')}" data-character-enabled="${!row.characterFavorite}" title="${row.characterFavorite?'取消收藏角色':'收藏角色'}" ${i.groupId?'':'disabled'}>${row.characterFavorite?'♥':'♡'}</button><button class="resource-icon" data-online-metadata="${e(i.key)}" title="补充此对象资料">ⓘ</button><button class="resource-icon" data-online-wiki="${e(i.key)}" title="查看Wiki">↗</button></div></article>`;
  }
  characterButton(groupId,label='收藏角色'){
   if(!groupId)return '';
@@ -35,20 +36,64 @@ window.OnlineLibrary=class {
   if(status)status.textContent=[this.data.summary,this.data.wikiSummary].filter(Boolean).join(' · ');
  }
  showHistory(){
-  document.querySelector('.catalog-history-dialog')?.remove();
-  const e=this.esc,dialog=document.createElement('dialog');dialog.className='download-dialog catalog-history-dialog';
-  const records=[...(this.data.history||[])].reverse();
-  dialog.innerHTML=`<header><h2>目录刷新记录</h2><button data-close class="resource-icon" aria-label="关闭">×</button></header><div class="download-content">${records.length?records.map(record=>`<section class="catalog-record"><strong>${e(new Date(record.at).toLocaleString())}</strong><p>${record.status==='failed'?e('刷新失败 · '+record.error):record.baseline?'已建立首次目录基线，共 '+record.total+' 项':'新增 '+record.added.length+' 项 · 资料变化 '+record.changed.length+' 项 · 移除 '+record.removed.length+' 项'}${record.recovered?' · 根据历史缓存恢复':''}</p>${record.status!=='failed'&&!record.baseline?`<div class="resource-actions">${[['added','查看新增',record.added],['changed','查看资料变化',record.changed]].map(([kind,label,rows])=>`<button class="subtle-button" data-history-record="${e(record.id)}" data-history-kind="${kind}" ${rows.length?'':'disabled'}>${label}</button>`).join('')}</div>${record.removed.length?`<details><summary>查看已移除条目</summary><ul>${record.removed.map(i=>`<li data-i18n-ignore>${e(i.title||i.asset)} · ${e(i.key)}</li>`).join('')}</ul></details>`:''}`:''}</section>`).join(''):'<p>刷新目录后会记录新增、变化和移除的条目。</p>'}</div>`;
-  document.body.append(dialog);dialog.querySelector('[data-close]').onclick=()=>dialog.close();dialog.onclose=()=>dialog.remove();
-  dialog.querySelectorAll('[data-history-record]').forEach(button=>button.onclick=()=>{
+  document.querySelector('.catalog-history-dialog')?.close();
+  const dialog=document.createElement('dialog');dialog.className='download-dialog catalog-history-dialog';
+  dialog.innerHTML=`<header><h2>目录刷新记录</h2><button data-close class="resource-icon" aria-label="关闭">×</button></header>
+   <div class="catalog-history-toolbar"><span data-history-count></span><button class="subtle-button" data-history-clear-empty disabled>清理新增 0 项记录</button></div>
+   <div class="catalog-history-status" data-history-status role="status">正在读取刷新记录…</div>
+   <div class="download-content" data-history-list></div>`;
+  document.body.append(dialog);
+  dialog.querySelector('[data-close]').onclick=()=>dialog.close();
+  dialog.onclose=()=>dialog.remove();
+  const clear=dialog.querySelector('[data-history-clear-empty]');
+  clear.onclick=()=>{
+   if(!window.confirm('清理所有新增为 0 的成功刷新记录，包括仅有资料变化或移除的记录？'))return;
+   clear.disabled=true;
+   dialog.querySelector('[data-history-status]').textContent='正在清理刷新记录…';
+   this.send('online.history.clearEmpty');
+  };
+  dialog.showModal();
+  this.send('online.history');
+ }
+ receiveHistory({records,removed,error}){
+  const dialog=document.querySelector('.catalog-history-dialog[open]');
+  if(records&&this.historyFilter&&!records.some(record=>record.id===this.historyFilter.id)){
+   this.historyFilter=null;this.page=0;this.render();
+  }
+  if(!dialog)return;
+  dialog.querySelector('[data-history-status]').textContent=error||(removed==null?'':'已清理 '+removed+' 条刷新记录');
+  const clear=dialog.querySelector('[data-history-clear-empty]');
+  if(error){clear.disabled=false;return;}
+  const latest=[...records].reverse();
+  const count=records.filter(record=>record.status==='completed'&&!record.baseline&&!record.added.length).length;
+  clear.disabled=!count||this.data.busy;
+  dialog.querySelector('[data-history-count]').textContent='共 '+records.length+' 条记录';
+  const list=dialog.querySelector('[data-history-list]');
+  const scroll=list.scrollTop;
+  list.innerHTML=latest.length?latest.map(record=>this.historyRecordHtml(record)).join(''):'<p>暂无刷新记录</p>';
+  list.scrollTop=scroll;
+  list.querySelectorAll('[data-history-record]').forEach(button=>button.onclick=()=>{
    const record=records.find(r=>r.id===button.dataset.historyRecord),kind=button.dataset.historyKind;
    this.historyFilter={id:record.id,kind,keys:record[kind].map(i=>i.key)};
    this.query='';this.kind='all';this.edition='all';this.ownership='all';this.page=0;this.characterFavoritesView=false;
    this.filters={kinds:['live2d','spine','picture'],identity:'all',availability:'all',preview:'all'};
    dialog.close();window.__SETTINGS__.state.menuId='wallpaper';window.__SETTINGS__.state.tabId='all';this.render();
   });
-  dialog.showModal();
  }
+ historyRecordHtml(record){
+  const e=this.esc;
+  let summary,actions='';
+  if(record.status==='failed')summary=e('刷新失败 · '+record.error);
+  else if(record.baseline)summary='已建立首次目录基线，共 '+record.total+' 项';
+  else{
+   summary='新增 '+record.added.length+' 项 · 资料变化 '+record.changed.length+' 项 · 移除 '+record.removed.length+' 项';
+   actions=`<div class="resource-actions">${[['added','查看新增',record.added],['changed','查看资料变化',record.changed]].map(([kind,label,rows])=>
+    `<button class="subtle-button" data-history-record="${e(record.id)}" data-history-kind="${kind}" ${rows.length?'':'disabled'}>${label}</button>`).join('')}</div>`;
+   if(record.removed.length)actions+=`<details><summary>查看已移除条目</summary><ul>${record.removed.map(i=>`<li data-i18n-ignore>${e(i.title||i.asset)} · ${e(i.key)}</li>`).join('')}</ul></details>`;
+  }
+  return `<section class="catalog-record"><strong>${e(new Date(record.at).toLocaleString())}</strong><p>${summary}${record.recovered?' · 根据历史缓存恢复':''}</p>${actions}</section>`;
+ }
+
  submitBatch(keys,server,sources={}){
   if(!keys.length)return;
   this.send('online.batch',{keys:[...keys],server,sources});
@@ -56,8 +101,20 @@ window.OnlineLibrary=class {
   this.render();
  }
  html(jobs=false){
-  if(jobs)return this.jobsHtml();if(this.group==='none'&&this.sort==='count')this.sort='name';const e=this.esc,all=this.results(),pageSize=this.getDefaults().pageSize||24,pages=Math.max(1,Math.ceil(all.length/pageSize));this.page=Math.min(this.page,pages-1);const visible=all.slice(this.page*pageSize,this.page*pageSize+pageSize);let previousGroup=null;const groupCounts=new Map();for(const row of all){const key=ResourceCatalogIndex.group(row,this.group).key;groupCounts.set(key,(groupCounts.get(key)||0)+1);}
-  return `<section class="online-library"><header class="resource-heading"><div><h1>${this.characterFavoritesView?'收藏角色':'全部壁纸'}</h1><p>${all.length} 项 · ${all.filter(r=>r.owned).length} 项已拥有${this.data.fetchedAt?' · 目录更新 '+new Date(this.data.fetchedAt).toLocaleString():''}</p></div><div class="online-header-actions"><button id="onlineHistory" class="subtle-button">刷新记录</button><button id="onlineMetadata" class="subtle-button" ${this.data.wikiBusy?'disabled':''}>${this.data.wikiBusy?'正在补充资料…':'补充皮肤资料'}</button><button id="onlineRefresh" class="subtle-button" ${this.data.busy?'disabled':''}>${this.data.busy?'正在刷新…':'刷新在线目录'}</button></div></header>
+  if(jobs)return this.jobsHtml();if(this.group==='none'&&this.sort==='count')this.sort='name';const e=this.esc,all=this.results(),pageSize=this.getDefaults().pageSize||24,pages=Math.max(1,Math.ceil(all.length/pageSize));this.page=Math.min(this.page,pages-1);const visible=all.slice(this.page*pageSize,this.page*pageSize+pageSize);let previousGroup=null;
+  const groups=new Map(),rowGroups=new Map(),grouped=this.group!=='none';
+  if(grouped)all.forEach((row,first)=>{
+   const group=this.groupOf(row);
+   if(!groups.has(group.key))groups.set(group.key,{...group,count:0,index:groups.size+1,first});
+   const entry=groups.get(group.key);
+   entry.count++;
+   rowGroups.set(row,entry);
+  });
+  const groupCount=grouped?groups.size:undefined;
+  const active=this.activeGroup?.mode===this.group&&this.activeGroup?.page===this.page?groups.get(this.activeGroup.key):null;
+  const activeOnPage=active&&active.first<this.page*pageSize+visible.length&&active.first+active.count>this.page*pageSize;
+  this.groupNavigation={groups:[...groups.values()],pageSize,index:activeOnPage?active.index:rowGroups.get(visible[0])?.index||1,scrollTop:null};
+  return `<section class="online-library"><header class="resource-heading"><div><h1>${this.characterFavoritesView?'收藏角色':'全部壁纸'}</h1><p><span data-i18n-ignore>${e(AppI18n.format('共 {total} 项',{total:all.length}))}${grouped?' · '+e(AppI18n.format('{count} 组',{count:groupCount})):''} · ${e(AppI18n.format('{total} 项已拥有',{total:all.filter(r=>r.owned).length}))}</span>${this.data.fetchedAt?' · 目录更新 '+new Date(this.data.fetchedAt).toLocaleString(AppI18n.language):''}</p></div><div class="online-header-actions"><button id="onlineHistory" class="subtle-button">刷新记录</button><button id="onlineMetadata" class="subtle-button" ${this.data.wikiBusy?'disabled':''}>${this.data.wikiBusy?'正在补充资料…':'补充皮肤资料'}</button><button id="onlineRefresh" class="subtle-button" ${this.data.busy?'disabled':''}>${this.data.busy?'正在刷新…':'刷新在线目录'}</button></div></header>
    <p id="onlineOperationStatus" class="online-offline" role="status" aria-live="polite">${e([this.data.summary,this.data.wikiSummary].filter(Boolean).join(' · '))}</p>
    ${this.historyFilter?`<div class="resource-actions"><span>正在查看本次${this.historyFilter.kind==='added'?'新增':'资料变化'} · ${this.historyFilter.keys.length} 项</span><button id="onlineHistoryClear" class="subtle-button">返回全部</button></div>`:''}
    ${this.previewToolbar()}${this.previewProgress()}${this.getLibrary()?.thumbnailProgress?`<div class="resource-progress"><span>${this.esc(this.getLibrary().thumbnailProgress)}</span><button id="cancelThumbnails" class="subtle-button" ${this.getLibrary().thumbnailBusy?'':'hidden'}>停止生成</button></div>`:''}${this.data.wikiSummary?`<p class="online-offline">${e(this.data.wikiSummary)}</p>`:''}${this.error||this.data.error?`<p class="online-error">${e(this.error||this.data.error)} · 已有本地资源仍可使用。</p>`:''}${this.data.batchSummary?`<p class="online-error">${e(this.data.batchSummary)}。已有对象可在下载详情中直接使用或补充组件。</p>`:''}
@@ -66,27 +123,108 @@ window.OnlineLibrary=class {
    ${WallpaperPolicy.sortHtml('online',this.sort,e,this.randomScope,this.group!=='none',this.filters.palette)}
    ${WallpaperPolicy.displayHtml('online',this.filters)}
    <button id="onlineDirection" class="resource-icon" title="切换排序方向" aria-label="切换排序方向">${this.direction==='asc'?'↑':'↓'}</button><button id="onlineShuffle" class="resource-icon" title="重新随机排序" aria-label="重新随机排序" ${this.sort!=='random'?'disabled':''}>↻</button><button id="onlineQueue" class="resource-icon" title="查看下载任务" aria-label="查看下载任务">☷</button></div>
-   <div class="online-filters"><details class="library-filter-menu ownership-menu"><summary>拥有状态 · ${{all:'全部',owned:'已拥有',unowned:'未拥有'}[this.ownership]}</summary><div class="library-filter-popover" role="group" aria-label="拥有状态">${[['all','全部'],['owned','已拥有'],['unowned','未拥有']].map(([id,label])=>`<label><input type="radio" name="onlineOwnership" data-online-ownership="${id}" value="${id}" ${id===this.ownership?'checked':''}> ${label}</label>`).join('')}</div></details>${LibraryUi.menuHtml('onlineEdition','内容版本',[['all','全部'],['International','海外'],['CN','中国'],['unknown','本地来源未确认']],this.edition)}${LibraryUi.menuHtml('onlineGroup','分组',WallpaperPolicy.groups,this.group)}${LibraryUi.menuHtml('onlineServer','本次下载来源',[['default','使用默认 · '+(this.getDefaults().downloads?.server||'JP')],['JP','日本 JP'],['EN','国际 EN'],['CN','中国 CN']],this.serverOverride||'default')}</div>
+   <div class="online-filters"><details class="library-filter-menu ownership-menu"><summary>拥有状态 · ${{all:'全部',owned:'已拥有',unowned:'未拥有'}[this.ownership]}</summary><div class="library-filter-popover" role="group" aria-label="拥有状态">${[['all','全部'],['owned','已拥有'],['unowned','未拥有']].map(([id,label])=>`<label><input type="radio" name="onlineOwnership" data-online-ownership="${id}" value="${id}" ${id===this.ownership?'checked':''}> ${label}</label>`).join('')}</div></details>${LibraryUi.menuHtml('onlineEdition','内容版本',[['all','全部'],['International','海外'],['CN','中国'],['unknown','本地来源未确认']],this.edition)}${LibraryUi.menuHtml('onlineGroup','分组',WallpaperPolicy.groups,this.group,this.dateGroupingHtml())}${LibraryUi.menuHtml('onlineServer','本次下载来源',[['default','使用默认 · '+(this.getDefaults().downloads?.server||'JP')],['JP','日本 JP'],['EN','国际 EN'],['CN','中国 CN']],this.serverOverride||'default')}</div>
    <div class="online-selection"><span>保留本地副本与设置；下载前会核对版本。未知大小和上线日期排在后面。</span><div class="online-batch-actions"><button id="onlineClearSelection" class="subtle-button" ${this.selected.size?'':'disabled'}>取消勾选</button><button id="onlineBatchSources" class="subtle-button" ${!this.selected.size||!window.__SETTINGS__?.state.performance?.mixedDownloadServers?'disabled':''}>逐项选择来源…</button><button id="onlineBatchAll" class="subtle-button" ${!all.some(r=>r.remote&&!r.owned)||this.data.batchBusy?'disabled':''}>下载筛选结果…</button><button id="onlineBatch" class="subtle-button" ${!this.selected.size||this.data.batchBusy?'disabled':''}>下载所选 ${this.selected.size||''}</button></div></div>
    ${!this.data.items.length?'<p class="online-offline">尚无在线目录，可刷新获取；下方仍显示已添加的本地对象。</p>':''}
-   ${LibraryUi.pager('onlineTop',this.page,pages,all.length)}
-   ${visible.length?`<div class="resource-grid">${visible.map(row=>{const group=ResourceCatalogIndex.group(row,this.group),header=this.group!=='none'&&group.key!==previousGroup?`<h2 class="resource-group-heading"><span ${this.group==='character'?'data-i18n-ignore':''}>${e(group.label)}</span><small> · ${groupCounts.get(group.key)||0} 项</small>${this.group==='character'?this.characterButton(row.groupId):''}</h2>`:'';previousGroup=group.key;return header+this.card(row);}).join('')}</div>`:'<div class="resource-empty"><strong>没有匹配的壁纸</strong><p>可以更改筛选，或添加本地目录。</p></div>'}
-   ${LibraryUi.pager('online',this.page,pages,all.length)}</section>`;
+   ${LibraryUi.pager('onlineTop',this.page,pages,all.length,groupCount)}
+   ${groupCount?this.groupNavigationHtml():''}
+   ${visible.length?`<div class="resource-grid">${visible.map(row=>{
+    const group=rowGroups.get(row);
+    const header=group&&group.key!==previousGroup?`<h2 class="resource-group-heading" data-online-group-heading="${group.index}"><span class="resource-group-number">${group.index}/${groupCount}</span><span ${['character','faction'].includes(this.group)?'data-i18n-ignore':''}>${e(this.group==='faction'?(group.label==='阵营未确认'?AppI18n.translate(group.label):LibraryUi.characterValue('faction',group.label)):group.label)}</span><small>${group.count} 项</small>${this.group==='character'?this.characterButton(row.groupId):''}</h2>`:'';
+    previousGroup=group?.key;return header+this.card(row);
+   }).join('')}</div>`:'<div class="resource-empty"><strong>没有匹配的壁纸</strong><p>可以更改筛选，或添加本地目录。</p></div>'}
+   ${LibraryUi.pager('online',this.page,pages,all.length,groupCount)}</section>`;
+ }
+ groupNavigationHtml(){
+  const {groups,index}=this.groupNavigation;
+  return `<form id="onlineGroupNavigation" class="library-group-navigation" aria-label="分组导航">
+   <output id="onlineActiveGroup" aria-live="polite">${index} / ${groups.length}</output>
+   <button type="button" id="onlineGroupPrev" class="subtle-button" ${index===1?'disabled':''}>上一组</button>
+   <button type="button" id="onlineGroupNext" class="subtle-button" ${index===groups.length?'disabled':''}>下一组</button>
+   <label class="page-jump">组序号 <input id="onlineGroupJump" type="number" min="1" max="${groups.length}" value="${index}" aria-label="组序号" required></label>
+   <button type="submit" id="onlineGroupGo" class="subtle-button">跳到组</button>
+  </form>`;
+ }
+ showGroupIndex(index){
+  const nav=this.groupNavigation;
+  const form=document.getElementById('onlineGroupNavigation');
+  if(!form)return;
+  nav.index=index;
+  this.activeGroup={mode:this.group,page:this.page,key:nav.groups[index-1].key};
+  form.querySelector('#onlineActiveGroup').value=index+' / '+nav.groups.length;
+  form.querySelector('#onlineGroupPrev').disabled=index<=1;
+  form.querySelector('#onlineGroupNext').disabled=index>=nav.groups.length;
+  const input=form.querySelector('#onlineGroupJump');
+  if(document.activeElement!==input)input.value=String(index);
+ }
+ syncGroupNavigation(scroll){
+  const form=document.getElementById('onlineGroupNavigation'),nav=this.groupNavigation;
+  if(!form||nav.scrollTop===scroll.scrollTop)return;
+  nav.scrollTop=scroll.scrollTop;
+  const heads=[...document.querySelectorAll('[data-online-group-heading]')];
+  const target=heads.findLast(heading=>heading.getBoundingClientRect().top<=form.getBoundingClientRect().bottom+20)||heads[0];
+  if(target&&Number(target.dataset.onlineGroupHeading)!==nav.index)this.showGroupIndex(Number(target.dataset.onlineGroupHeading));
+ }
+ jumpToGroup(index,focusId){
+  const nav=this.groupNavigation,group=nav.groups[index-1];
+  if(!group)return;
+  const page=Math.floor(group.first/nav.pageSize);
+  if(page!==this.page){this.page=page;this.render();}
+  const scroll=document.getElementById('scrollArea'),form=document.getElementById('onlineGroupNavigation');
+  const heading=document.querySelector(`[data-online-group-heading="${index}"]`);
+  if(!heading||!form)return;
+  // Reserve room for the sticky group controls at the top of the scroll pane.
+  scroll.scrollTop+=heading.getBoundingClientRect().top-scroll.getBoundingClientRect().top-form.offsetHeight-12;
+  this.groupNavigation.scrollTop=scroll.scrollTop;
+  this.showGroupIndex(index);
+  const input=form.querySelector('#onlineGroupJump');input.value=String(index);
+  const button=document.getElementById(focusId);
+  (button&&!button.disabled?button:input).focus({preventScroll:true});
+ }
+ dateGroupingHtml(){
+  if(!Object.hasOwn(ResourceCatalogIndex.dateGroups,this.group))return '';
+  const {max}=ResourceCatalogIndex.dateGroupOptions(this.dateUnit,this.dateCount);
+  const units=[['day','日'],['month','月'],['year','年']];
+  return `<fieldset class="library-date-grouping"><legend>日期分组间隔</legend>
+   <label>时间单位<select id="onlineDateUnit" class="select-control">${units.map(([value,label])=>`<option value="${value}" ${value===this.dateUnit?'selected':''}>${label}</option>`).join('')}</select></label>
+   <label>每组间隔<input id="onlineDateCount" class="text-control" type="number" min="1" max="${max}" step="1" value="${this.dateCount}"></label></fieldset>`;
  }
  bind(){const $=s=>document.querySelector(s);
+  const groupNavigation=$('#onlineGroupNavigation');
+  if(groupNavigation){
+   const prev=$('#onlineGroupPrev'),next=$('#onlineGroupNext'),go=$('#onlineGroupGo');
+   prev.onclick=()=>this.jumpToGroup(this.groupNavigation.index-1,prev.id);
+   next.onclick=()=>this.jumpToGroup(this.groupNavigation.index+1,next.id);
+   groupNavigation.onsubmit=event=>{event.preventDefault();this.jumpToGroup(Number($('#onlineGroupJump').value),go.id);};
+  }
   document.querySelectorAll('[data-online-ownership]').forEach(e=>e.onchange=()=>{this.ownership=e.dataset.onlineOwnership;this.page=0;this.render();});
   $('#onlineMetadata')?.addEventListener('click',()=>{this.data.wikiBusy=true;this.data.wikiSummary='正在补充皮肤资料…';this.updateStatus();this.send('online.metadata.refresh')});
   $('#onlineHistory')?.addEventListener('click',()=>this.showHistory());
   $('#onlineHistoryClear')?.addEventListener('click',()=>{this.historyFilter=null;this.page=0;this.render()});
   $('#onlineRefresh')?.addEventListener('click',()=>{this.error=null;this.data.busy=true;this.data.summary='正在请求在线目录…';this.updateStatus();this.send('online.refresh')});
   $('#onlineQuery')?.addEventListener('change',ev=>{this.query=ev.target.value;this.page=0;this.render()});
-  for(const [id,key]of [['onlineOwnership','ownership'],['onlineEdition','edition'],['onlineGroup','group'],['onlineSort','sort']])$('#'+id)?.addEventListener('change',ev=>{this[key]=ev.target.value;if(this.sort==='count'&&this.group==='none')this.sort='name';this.page=0;this.render()});
+  for(const [id,key]of [['onlineEdition','edition'],['onlineGroup','group'],['onlineSort','sort']])$('#'+id)?.addEventListener('change',ev=>{
+   this[key]=ev.target.value;
+   if(this.sort==='count'&&this.group==='none')this.sort='name';
+   this.page=0;this.render();
+   if(key==='group'&&Object.hasOwn(ResourceCatalogIndex.dateGroups,this.group))$('#onlineGroup')?.closest('details')?.setAttribute('open','');
+  });
+  const updateDateGrouping=()=>{
+   const {unit,count}=ResourceCatalogIndex.dateGroupOptions($('#onlineDateUnit').value,$('#onlineDateCount').value);
+   this.dateUnit=unit;this.dateCount=count;this.page=0;
+   localStorage.setItem('alw.online.dateGrouping',JSON.stringify({unit,count}));
+   this.render();
+   $('#onlineGroup')?.closest('details')?.setAttribute('open','');
+  };
+  $('#onlineDateUnit')?.addEventListener('change',updateDateGrouping);
+  $('#onlineDateCount')?.addEventListener('change',updateDateGrouping);
+  $('#onlineDateCount')?.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();event.currentTarget.blur();}});
   WallpaperPolicy.bindDisplay('online',this.filters,()=>{this.page=0;this.render()});
   document.querySelectorAll('[data-online-random]').forEach(c=>c.onchange=()=>{this.randomScope[c.dataset.onlineRandom]=c.checked;localStorage.setItem('alw.online.sortScope',JSON.stringify(this.randomScope));this.page=0;this.render();document.querySelector('.sort-menu').open=true});
   $('#onlineServer')?.addEventListener('change',ev=>{this.server=ev.target.value==='default'?null:ev.target.value;this.render()});
   $('#onlineDirection')?.addEventListener('click',()=>{this.direction=this.direction==='asc'?'desc':'asc';this.render()});
   $('#onlineShuffle')?.addEventListener('click',()=>{this.shuffle();this.render()});
-  LibraryUi.bindFilters('online',this.filters,()=>{this.page=0;this.render()});for(const prefix of ['online','onlineTop'])LibraryUi.bindPager(prefix,this.page,Number($('#onlineJump')?.max)||1,n=>{this.page=n;this.render();LibraryUi.top()});
+  LibraryUi.bindFilters('online',this.filters,()=>{this.page=0;this.render()});for(const prefix of ['online','onlineTop'])LibraryUi.bindPager(prefix,this.page,Number($('#onlineJump')?.max)||1,n=>{this.activeGroup=null;this.page=n;this.render();LibraryUi.top()});
   $('#onlineQueue')?.addEventListener('click',()=>{window.__SETTINGS__.state.tabId='downloads';this.render()});
   document.querySelectorAll('[data-online-plan]').forEach(b=>b.onclick=()=>this.plan(b.dataset.onlinePlan));
   document.querySelectorAll('[data-character-favorite]').forEach(b=>b.onclick=()=>this.setCharacterFavorite(b.dataset.characterFavorite,b.dataset.characterEnabled==='true'));
@@ -107,7 +245,7 @@ window.OnlineLibrary=class {
   $('#onlineBatchSources')?.addEventListener('click',()=>this.sourceDialog());
   document.querySelectorAll('[data-job-action]').forEach(b=>b.onclick=()=>this.send('online.control',{id:b.dataset.jobId,action:b.dataset.jobAction}));
   document.querySelectorAll('[data-job-redownload]').forEach(b=>b.onclick=()=>this.redownloadJob(this.data.jobs.find(j=>j.id===b.dataset.jobRedownload)));
-  document.querySelectorAll('[data-job-use]').forEach(b=>b.onclick=()=>this.send('library.use',b.dataset.jobUse));
+  document.querySelectorAll('[data-job-use]').forEach(b=>b.onclick=()=>this.useWallpaper(b.dataset.jobUse));
  }
  sourceDialog(){
   const dialog=document.createElement('dialog');dialog.className='download-dialog';const e=this.esc;
@@ -165,8 +303,22 @@ window.OnlineLibrary=class {
   body.querySelector('#forceRedownload')?.addEventListener('change',()=>this.plan(plan.key,{server:plan.server,voice:plan.voice,languages:plan.languages,autoFallback:plan.autoFallback,voiceServer:plan.voiceFollowsServer?null:plan.voiceServer,voiceVariant:plan.voiceVariant,mode:'redownload'}));
   body.querySelector('#confirmDownload').onclick=()=>{this.send('online.enqueue',{id:plan.id});d.close()};
  }
- updateJobs(){for(const j of this.data.jobs){const row=document.querySelector('[data-download-job="'+j.id+'"]');if(!row)continue;const p=row.querySelector('progress');p.value=j.completedFiles;p.max=Math.max(1,j.totalFiles);row.querySelector('.library-path').textContent=j.currentFile||j.error||j.destination;const source=row.querySelector('[data-job-source]');if(source)source.textContent=j.key+' · '+j.server+' · '+({queued:'等待中',downloading:'下载中',validating:'校验并入库',paused:'已暂停',cancelled:'已取消',failed:'失败',completed:'已完成'}[j.status]||j.status);const warning=row.querySelector('[data-job-warning]');if(warning){warning.hidden=!j.warning;warning.textContent=j.warning||'';}}}
+ jobTitle(job){
+  const items=this.data.items;
+  if(this.jobCatalog?.items!==items)this.jobCatalog={items,byKey:new Map(items.map(item=>[item.key,item]))};
+  const resource=this.jobCatalog.byKey.get(job.key);
+  const language=WallpaperPolicy.language();
+  const localized=entry=>[...new Set([entry?.shipNames?.[language],entry?.skinNames?.[language]].filter(Boolean))].join(' · ');
+  return localized(resource)||localized(this.getLibrary()?.catalog?.items?.find(item=>item.id===job.libraryId)?.metadata)||job.title;
+ }
+ jobProgress(job){
+  return AppI18n.format('{done}/{total} 个文件 · 已下载 {downloaded} MiB · 已复用 {reused} MiB',{
+   done:job.completedFiles,total:job.totalFiles,downloaded:(job.downloadedBytes/1048576).toFixed(1),
+   reused:(job.reusedBytes/1048576).toFixed(1)
+  });
+ }
+ updateJobs(){for(const j of this.data.jobs){const row=document.querySelector('[data-download-job="'+j.id+'"]');if(!row)continue;const p=row.querySelector('progress');p.value=j.completedFiles;p.max=Math.max(1,j.totalFiles);row.querySelector('[data-job-title]').textContent=this.jobTitle(j);row.querySelector('[data-job-progress]').textContent=this.jobProgress(j);const detail=row.querySelector('[data-job-detail]');detail.classList.toggle('library-path',Boolean(j.currentFile||!j.error));detail.textContent=j.currentFile||j.error||j.destination;const source=row.querySelector('[data-job-source]');if(source)source.textContent=j.key+' · '+j.server+' · '+({queued:'等待中',downloading:'下载中',validating:'校验并入库',paused:'已暂停',cancelled:'已取消',failed:'失败',completed:'已完成'}[j.status]||j.status);const warning=row.querySelector('[data-job-warning]');if(warning){warning.hidden=!j.warning;warning.textContent=j.warning||'';}}}
  jobsHtml(){const e=this.esc;const labels={queued:'等待中',downloading:'下载中',validating:'校验并入库',paused:'已暂停',cancelled:'已取消',failed:'失败',completed:'已完成'};
-  return `<header class="resource-heading"><div><h1>下载任务</h1><p>支持暂停、继续、失败重试；已完成资源自动加入本地库。</p></div><div class="online-header-actions"><button class="subtle-button" data-queue-control="pause">暂停全部</button><button class="subtle-button" data-queue-control="resume">继续暂停项</button><button class="subtle-button" data-queue-control="cancel">取消未完成项</button></div></header>${this.data.batch?`<section class="download-secondary-plan"><strong>批量规划 · ${e(({planning:'正在添加',paused:'已暂停',cancelled:'已取消',completed:'已完成'})[this.data.batch.status]||this.data.batch.status)}</strong><p>${this.data.batch.cursor}/${this.data.batch.total} 项已核对 · 加入 ${this.data.batch.added} 项 · 跳过 ${this.data.batch.skipped} 项</p>${this.data.batch.status==='planning'?'<button class="subtle-button" data-batch-control="pause">暂停添加</button>':this.data.batch.status==='paused'?'<button class="subtle-button" data-batch-control="resume">继续剩余项目</button>':''}</section>`:''}${this.error?`<p class="online-error">${e(this.error)}</p>`:''}<div class="download-jobs">${this.data.jobs.slice().reverse().map(j=>`<article class="download-job" data-download-job="${e(j.id)}"><div><h3>${e(j.title)}</h3><p data-job-source>${e(j.key)} · ${e(j.server)} · ${labels[j.status]||j.status}</p><progress value="${j.completedFiles}" max="${Math.max(1,j.totalFiles)}"></progress><p>${j.completedFiles}/${j.totalFiles} 文件 · 下载 ${(j.downloadedBytes/1048576).toFixed(1)} MiB · 复用 ${(j.reusedBytes/1048576).toFixed(1)} MiB</p><p class="library-path">${e(j.currentFile||j.error||j.destination)}</p><p class="online-error" data-job-warning ${j.warning?'':'hidden'}>${e(j.warning||'')}</p></div><div>${['queued','downloading'].includes(j.status)?`<button class="subtle-button" data-job-action="pause" data-job-id="${j.id}">暂停</button><button class="subtle-button" data-job-action="cancel" data-job-id="${j.id}">取消</button>`:''}${['paused','failed','cancelled'].includes(j.status)?`<button class="primary-button" data-job-action="retry" data-job-id="${j.id}">${j.status==='failed'?'重试':'继续'}</button>`:''}${j.status==='completed'?`<button class="subtle-button" data-job-redownload="${e(j.id)}">重新下载／修复</button>`:''}${j.libraryId?`<button class="primary-button" data-job-use="${e(j.libraryId)}">使用</button>`:''}</div></article>`).join('')||'<div class="resource-empty">暂无下载任务</div>'}</div>`;
+  return `<header class="resource-heading"><div><h1>下载任务</h1><p>支持暂停、继续、失败重试；已完成资源自动加入本地库。</p></div><div class="online-header-actions"><button class="subtle-button" data-queue-control="pause">暂停全部</button><button class="subtle-button" data-queue-control="resume">继续暂停项</button><button class="subtle-button" data-queue-control="cancel">取消未完成项</button></div></header>${this.data.batch?`<section class="download-secondary-plan"><strong>批量规划 · ${e(({planning:'正在添加',paused:'已暂停',cancelled:'已取消',completed:'已完成'})[this.data.batch.status]||this.data.batch.status)}</strong><p>${this.data.batch.cursor}/${this.data.batch.total} 项已核对 · 加入 ${this.data.batch.added} 项 · 跳过 ${this.data.batch.skipped} 项</p>${this.data.batch.status==='planning'?'<button class="subtle-button" data-batch-control="pause">暂停添加</button>':this.data.batch.status==='paused'?'<button class="subtle-button" data-batch-control="resume">继续剩余项目</button>':''}</section>`:''}${this.error?`<p class="online-error">${e(this.error)}</p>`:''}<div class="download-jobs">${this.data.jobs.slice().reverse().map(j=>`<article class="download-job" data-download-job="${e(j.id)}"><div><h3 data-job-title data-i18n-ignore>${e(this.jobTitle(j))}</h3><p data-job-source>${e(j.key)} · ${e(j.server)} · ${labels[j.status]||j.status}</p><progress value="${j.completedFiles}" max="${Math.max(1,j.totalFiles)}"></progress><p data-job-progress data-i18n-ignore>${e(this.jobProgress(j))}</p><p data-job-detail class="${j.currentFile||!j.error?'library-path':''}">${e(j.currentFile||j.error||j.destination)}</p><p class="online-error" data-job-warning ${j.warning?'':'hidden'}>${e(j.warning||'')}</p></div><div>${['queued','downloading'].includes(j.status)?`<button class="subtle-button" data-job-action="pause" data-job-id="${j.id}">暂停</button><button class="subtle-button" data-job-action="cancel" data-job-id="${j.id}">取消</button>`:''}${['paused','failed','cancelled'].includes(j.status)?`<button class="primary-button" data-job-action="retry" data-job-id="${j.id}">${j.status==='failed'?'重试':'继续'}</button>`:''}${j.status==='completed'?`<button class="subtle-button" data-job-redownload="${e(j.id)}">重新下载／修复</button>`:''}${j.libraryId?`<button class="primary-button" data-job-use="${e(j.libraryId)}">使用</button>`:''}</div></article>`).join('')||'<div class="resource-empty">暂无下载任务</div>'}</div>`;
  }
 };

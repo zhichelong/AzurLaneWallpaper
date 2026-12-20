@@ -7,7 +7,7 @@ export function interactionSnapshot(a){
  return {
   idle:a.engine.state.idlePoseId,
   behavior:a.behavior.snapshot(),
-  behaviorState:{idleIndex:a.behavior.idleIndex,gate:copy(a.behavior.gate),rules:a.behavior.rules.map(r=>({id:r.spec.id,...Object.fromEntries(fields.filter(k=>r[k]!==undefined).map(k=>[k,copy(r[k])])),cycles:Object.fromEntries(Object.keys(r).filter(k=>k.startsWith('cycle:')).map(k=>[k,copy(r[k])]))}))},
+  behaviorState:{idleIndex:a.behavior.idleIndex,gate:copy(a.behavior.gate),rules:a.behavior.rules.map(r=>({id:r.spec.id,...Object.fromEntries(fields.filter(k=>r[k]!==undefined).map(k=>[k,copy(r[k])])),...(r.manualOverride!==undefined?{manualOverride:r.manualOverride}:{}),cycles:Object.fromEntries(Object.keys(r).filter(k=>k.startsWith('cycle:')).map(k=>[k,copy(r[k])]))}))},
   relation104:copy([...a.behavior.relation104Values]),appearance:copy(a.appearance.state),censored:Boolean(a.engine.runner.censored),
   drags:[...a.drags.rules.values()].map(r=>({id:r.spec.id,x:r.x,y:r.y,direct:r.direct?Object.fromEntries(['value','target','from','elapsed'].map(k=>[k,r.direct[k]])):null,values:copy(r.values),revertRemaining:r.revertRemaining,reverting:r.reverting,writeParameter:r.writeParameter})),
   progress:a.drags.progressRules.map(r=>({id:r.spec.id,...Object.fromEntries(['value','target','from','elapsed','sample','ticks','fired'].map(k=>[k,r[k]]))}))
@@ -16,10 +16,13 @@ export function interactionSnapshot(a){
 export function restoreInteractionControls(a,state){
  const index=Number(/^idle(\d+)$/.exec(a.engine.state.idlePoseId)?.[1]||0),samePose=!state.idle||state.idle===a.engine.state.idlePoseId;
  const skip=spec=>!samePose&&(spec.revertIdle===true||spec.revertIdle?.includes?.(index));
+ a.behavior.clearManualOverrides();
  for(const saved of state.behaviorState?.rules||state.behavior||[]){
   const r=a.behavior.rules.find(r=>r.spec.id===saved.id);if(!r||skip(r.spec))continue;
   if(state.behaviorState){for(const key of fields)if(saved[key]!==undefined)r[key]=copy(saved[key]);for(const key of Object.keys(r))if(key.startsWith('cycle:'))delete r[key];Object.assign(r,copy(saved.cycles||{}));}
   else{r.value=r.from=saved.value;r.target=saved.target??saved.value;r.elapsed=0;}
+  // Older queued exports used the original feature's field name.
+  if (r.manualOverride !== undefined) r.manualOverride = (saved.manualOverride ?? saved.manualStockings) === true;
  }
  if(samePose&&state.behaviorState?.gate)a.behavior.gate=copy(state.behaviorState.gate);
  a.behavior.idleIndex=index;a.behavior.lastTime=a.model.elapsedTime;a.behavior.tickDebt=0;a.behavior.firstTick=false;
@@ -50,6 +53,7 @@ export function installExportCurrentState(a,host){
    // Without retained state, use authored toggle defaults after entry while
    // keeping the pose's listener state and movement intact.
    for(const r of a.behavior.rules)if(r.spec.trigger?.type===2&&r.spec.trigger.target!==undefined){r.value=r.target=r.from=r.spec.start??0;r.elapsed=0;}
+   a.behavior.clearManualOverrides();
   }
  };
  a.exportStateReport=()=>({requested:a.exportCurrentStateRequested!==false,available:!!a.exportInteractionState,applied:!!a.exportCurrentStateApplied,behavior:a.behavior.snapshot(),drags:[...a.drags.rules.values()].map(r=>({id:r.spec.id,param:r.spec.param,value:r.direct?.value,values:copy(r.values)})),appearance:copy(a.appearance.state)});

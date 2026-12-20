@@ -66,24 +66,71 @@ public sealed class VideoExportWorker:IDisposable
         await _view.CoreWebView2.ExecuteScriptAsync("void(async()=>{try{const value=await("+expression+");chrome.webview.postMessage({type:'export.result',request:"+request+",value});}catch(e){chrome.webview.postMessage({type:'export.result',request:"+request+",error:String(e)});}})()");
         return await _pending.Task.WaitAsync(TimeSpan.FromSeconds(timeoutSeconds),token);
     }
-    public async Task StreamFramesAsync(Stream destination,int frames,int fps,string resolution,int width,int height,Action<int> progress,CancellationToken token,bool opaqueBlack=true)
+    public Task StreamFramesAsync(Stream destination,int frames,int fps,string resolution,int width,int height,Action<int> progress,CancellationToken token,bool opaqueBlack=true)
     {
-        var core=_view.CoreWebView2;var length=checked(width*height*4);using var shared=core.Environment.CreateSharedBuffer((ulong)length);var pixelBytes=ArrayPool<byte>.Shared.Rent(length);var received=0;var frameId=Guid.NewGuid().ToString("N");var writing=false;Task? pendingWrite=null;
+        return StreamPixelsAsync(frames,width,height,
+            streamId=>"__ALW__.streamExport("+JsonSerializer.Serialize(new{streamId,frames,fps,resolution,opaqueBlack})+")",
+            (pixels,_)=>destination.WriteAsync(pixels,token),progress,token);
+    }
+
+    internal async Task StreamPictureAsync(Stream destination,int width,int height,
+        Dictionary<string,object> settings,ExportBackgroundOptions background,bool opaque,Action<int> progress,CancellationToken token)
+    {
+        const int tileWidth=2048,tileHeight=256;
+        int columns=(width-1)/tileWidth+1,bands=(height-1)/tileHeight+1;
+        int stride=checked(width*4),tileStride=tileWidth*4;
+        var scanlines=ArrayPool<byte>.Shared.Rent(checked(stride*Math.Min(height,tileHeight)));
+        try
+        {
+            string Start(string streamId)=>"__ALW__.streamPictureTiles("+JsonSerializer.Serialize(new
+            {
+                streamId,frames=checked(columns*bands),tile=new{width=tileWidth,height=tileHeight},
+                image=new{width,height},settings,background,opaque
+            },WallpaperLibrary.Json)+")";
+            ValueTask WriteTile(ReadOnlyMemory<byte> pixels,int index)
+            {
+                int column=index%columns,band=index/columns,x=column*tileWidth,y=band*tileHeight;
+                int bytes=4*Math.Min(tileWidth,width-x),rows=Math.Min(tileHeight,height-y);
+                for(int row=0;row<rows;row++)
+                    pixels.Span.Slice(row*tileStride,bytes).CopyTo(scanlines.AsSpan(row*stride+x*4,bytes));
+                return column==columns-1?destination.WriteAsync(scanlines.AsMemory(0,rows*stride),token):ValueTask.CompletedTask;
+            }
+            await StreamPixelsAsync(checked(columns*bands),tileWidth,tileHeight,Start,WriteTile,
+                count=>{if(count%columns==0)progress(Math.Min(height,count/columns*tileHeight));},token);
+        }
+        finally{ArrayPool<byte>.Shared.Return(scanlines);}
+    }
+
+    private async Task StreamPixelsAsync(int frames,int width,int height,Func<string,string> start,
+        Func<ReadOnlyMemory<byte>,int,ValueTask> write,Action<int> progress,CancellationToken token)
+    {
+        var core=_view.CoreWebView2;
+        var length=checked(width*height*4);
+        using var shared=core.Environment.CreateSharedBuffer((ulong)length);
+        var pixelBytes=ArrayPool<byte>.Shared.Rent(length);
+        var received=0;
+        var frameId=Guid.NewGuid().ToString("N");
+        var writing=false;
+        Task? pendingWrite=null;
         EventHandler<CoreWebView2WebMessageReceivedEventArgs> handler=async(_,args)=>{
             using var doc=JsonDocument.Parse(args.WebMessageAsJson);var msg=doc.RootElement;
             if(!msg.TryGetProperty("type",out var type)||type.GetString()!="export.frame"||msg.GetProperty("streamId").GetString()!=frameId)return;
             try{
-                if(writing||msg.GetProperty("index").GetInt32()!=received)throw new IOException("视频像素帧顺序无效");writing=true;
+                token.ThrowIfCancellationRequested();
+                if(writing||msg.GetProperty("index").GetInt32()!=received)throw new IOException("导出像素块顺序无效");
+                writing=true;
                 System.Runtime.InteropServices.Marshal.Copy(shared.Buffer,pixelBytes,0,length);
-                pendingWrite=destination.WriteAsync(pixelBytes.AsMemory(0,length),token).AsTask();await pendingWrite;
-                received++;progress(received);writing=false;core.PostWebMessageAsJson(JsonSerializer.Serialize(new{type="export.frame.ack",streamId=frameId,index=received-1}));
+                pendingWrite=write(pixelBytes.AsMemory(0,length),received).AsTask();
+                await pendingWrite;
+                received++;progress(received);writing=false;
+                core.PostWebMessageAsJson(JsonSerializer.Serialize(new{type="export.frame.ack",streamId=frameId,index=received-1}));
             }catch(Exception e){writing=false;_pending?.TrySetException(e);}
         };
         core.WebMessageReceived+=handler;
         try{
             core.PostSharedBufferToScript(shared,CoreWebView2SharedBufferAccess.ReadWrite,JsonSerializer.Serialize(new{streamId=frameId}));
-            var value=JsonSerializer.Serialize(new{streamId=frameId,frames,fps,resolution,opaqueBlack});await CallAsync("__ALW__.streamExport("+value+")",token,3600);
-            if(received!=frames)throw new IOException("视频帧数量不匹配");
+            await CallAsync(start(frameId),token,3600);
+            if(received!=frames)throw new IOException("导出像素块数量不匹配");
         }finally{core.WebMessageReceived-=handler;if(pendingWrite is not null)try{await pendingWrite;}catch{}ArrayPool<byte>.Shared.Return(pixelBytes);}
     }
 

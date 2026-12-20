@@ -44,8 +44,36 @@ public sealed class Live2DWindow : Window
         PostMessage(new{type="runtime.command",command="audio.reload",value=new{audioUrl=audioUrl.Split('?')[0]+"?v="+DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),dialogueUrl}});return Task.CompletedTask;
     }
     public void Reveal(){if(!IsVisible)Show();if(WindowState==System.Windows.WindowState.Minimized)WindowState=System.Windows.WindowState.Normal;Activate();var was=Topmost;Topmost=true;Topmost=was;Focus();}
-    public async Task NavigateItemAsync(LibraryItem? item,bool preview=false)
+    private string? _wallpaperUseRequest;
+    private CancellationTokenSource? _wallpaperUseTimeout;
+    private ulong? _wallpaperUseNavigation;
+
+    internal void FinishWallpaperUse(string? request,string? error=null)
     {
+        if(request is null||request!=_wallpaperUseRequest)return;
+        _wallpaperUseRequest=null;
+        _wallpaperUseNavigation=null;
+        _wallpaperUseTimeout?.Cancel();
+        _wallpaperUseTimeout=null;
+        _runtime.Settings?.PostMessage(new{type="library.use.finished",request,error});
+    }
+
+    private async Task WatchWallpaperUseAsync(string request,CancellationTokenSource timeout)
+    {
+        using(timeout)
+        {
+            try
+            {
+                await Task.Delay(TimeSpan.FromMinutes(2),timeout.Token);
+                FinishWallpaperUse(request,"壁纸加载超时，请重试");
+            }
+            catch(OperationCanceledException) when(timeout.IsCancellationRequested) { }
+        }
+    }
+
+    public async Task NavigateItemAsync(LibraryItem? item,bool preview=false,string? useRequest=null)
+    {
+        FinishWallpaperUse(_wallpaperUseRequest);
         _srSwitchCancellation?.Cancel();
         var core=_webView!.CoreWebView2;
         try { await core.ExecuteScriptAsync("window.__ALW__?.dispose?.()"); } catch { }
@@ -55,6 +83,7 @@ public sealed class Live2DWindow : Window
         if(_audioReloadHost is not null){core.ClearVirtualHostNameToFolderMapping(_audioReloadHost);_audioReloadHost=null;}
         var info=JsonNode.Parse(_baseHostJson)!.AsObject();
         if(preview){info["test"]=true;info["preview"]=true;}
+        if(useRequest is not null)info["useRequest"]=useRequest;
         if(item is not null)
         {
             if(item.SrVersionId is not null&&_runtime.SuperResolutionDescriptor(item)is null){item.SrVersionId=null;_runtime.Library.SetSuperResolution(item.Id,null);_runtime.Settings?.PostMessage(new{type="sr.error",error="所选超分版本已失效，本次使用原始贴图；请在工具 / 超分重新生成。"});}
@@ -82,7 +111,16 @@ public sealed class Live2DWindow : Window
         }
         if(_hostScript is not null)core.RemoveScriptToExecuteOnDocumentCreated(_hostScript);
         _hostScript=await core.AddScriptToExecuteOnDocumentCreatedAsync("window.__HOST__ = "+info.ToJsonString()+";");
-        core.Navigate(item is null?"https://azurlane.local/empty.html":item?.Kind=="picture"?"https://azurlane.local/picture.html":item?.Kind is "spine" or "video"?"https://azurlane.local/dynamic.html":"https://azurlane.local/index.html");
+        var url=item is null?"https://azurlane.local/empty.html":item.Kind=="picture"?"https://azurlane.local/picture.html":item.Kind is "spine" or "video"?"https://azurlane.local/dynamic.html":"https://azurlane.local/index.html";
+        if(useRequest is not null)
+        {
+            _wallpaperUseRequest=useRequest;
+            _wallpaperUseTimeout=new CancellationTokenSource();
+            _=WatchWallpaperUseAsync(useRequest,_wallpaperUseTimeout);
+            url+="?use="+Uri.EscapeDataString(useRequest);
+        }
+        try{core.Navigate(url);}
+        catch(Exception error){FinishWallpaperUse(useRequest,error.Message);throw;}
     }
     public Live2DWindow(AppRuntime runtime)
     {
@@ -245,9 +283,20 @@ public sealed class Live2DWindow : Window
             };
             _baseHostJson=JsonSerializer.Serialize(hostInfo);
 
+            core.NavigationStarting += (_,args) =>
+            {
+                if(_wallpaperUseRequest is {} request&&args.Uri.EndsWith("?use="+Uri.EscapeDataString(request),StringComparison.Ordinal))
+                    _wallpaperUseNavigation=args.NavigationId;
+            };
             core.NavigationCompleted += (_, args) =>
             {
-                if (args.IsSuccess) return;
+                if(args.IsSuccess)return;
+                if(args.NavigationId==_wallpaperUseNavigation)
+                {
+                    FinishWallpaperUse(_wallpaperUseRequest,"壁纸加载失败："+args.WebErrorStatus);
+                    return;
+                }
+                if(args.WebErrorStatus==CoreWebView2WebErrorStatus.OperationCanceled)return;
                 Dispatcher.Invoke(() =>
                 {
                     MessageBox.Show(
@@ -281,6 +330,7 @@ public sealed class Live2DWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        FinishWallpaperUse(_wallpaperUseRequest);
         _runtime.FlushUsage();
         try { _webView?.Dispose(); } catch { }
         _webView = null;

@@ -105,9 +105,13 @@ export class InteractionEngine {
       const candidates = (this.config.skin?.drags || []).filter(s => s.trigger?.type !== 12 &&
         (Array.isArray(s.idle) ? s.idle.includes(index) : s.idle === index));
       const actions = s => Array.isArray(s.trigger?.action) ? s.trigger.action : [s.trigger?.action];
-      const entry = candidates.find(s => actions(s).includes(`touch_idle${index}`))
-        || candidates.find(s => actions(s).some(a => /^touch_idle\d*$/.test(a || ""))) || candidates[0];
+      // Direct selection of default idle cannot infer which authored return hotspot was used.
+      const entry = index === 0
+        ? candidates.find(s => actions(s).includes("touch_idle") || actions(s).includes("touch_idle0"))
+        : candidates.find(s => actions(s).includes(`touch_idle${index}`))
+          || candidates.find(s => actions(s).some(a => /^touch_idle\d*$/.test(a || ""))) || candidates[0];
       if (entry) return this.executeResourceRule(entry, { targetIdle: index, bypassGate: true });
+      if(index===0&&target===this.config.defaultState.idlePose) this.behavior?.activate({enable:[],ignore:[]});
     }
     // The target state is committed immediately. A transition must never
     // return to the previous pose when it finishes.

@@ -16,6 +16,28 @@ try{
  File.Copy(image,Path.Combine(source,"face.png"));File.WriteAllText(Path.Combine(source,"data.json"),"""{"canvas":[2,1],"base":"base.png","faces":["face.png"],"source":{"bundle":"ignore"}}""");
  var item=new LibraryItem{Id="w123abc",Name="fixture",Kind="picture",ResourceDirectory=source,EntryFile=Path.Combine(source,"data.json")};
  Check(SuperResolutionStore.Discover(item).SequenceEqual(new[]{"base.png","face.png"}),"discover base and expressions");
+ File.WriteAllText(item.EntryFile,"""{"canvas":[2,1],"base":"base.png","layers":[{"file":"legacy-coat.png","previewFile":"missing-preview.png"}],"faces":["face.png"],"source":{"bundle":"ignored.json"}}""");
+ File.Copy(image,Path.Combine(source,"legacy-coat.png"));
+ Check(SuperResolutionStore.Discover(item).SequenceEqual(new[]{"base.png","face.png","legacy-coat.png"}),"legacy picture uses source files only");
+ File.WriteAllText(item.EntryFile,"""{"kind":"picture","painting":"painting.json"}""");
+ var painting=Path.Combine(source,"painting.json");
+ File.Copy(image,Path.Combine(source,"coat.png"));
+ File.Copy(image,Path.Combine(source,"sub-face.png"));
+ File.Copy(image,Path.Combine(source,"thumbnail.png"));
+ File.WriteAllText(painting,"""
+ {"layers":[{"id":"base","file":"./base.png"},{"id":"coat","file":"coat.png"},{"id":"alternate","file":"base.png"}],
+  "faces":[{"id":"1","file":"face.png","subFile":"sub-face.png","previewFile":"faces/previews/missing.png","thumbFile":"thumbnail.png"}],
+  "variants":[{"id":"original","layers":["base"]},{"id":"coat","layers":["base","coat"]}],
+  "layouts":[{"shadow":{"file":"metadata-only-shadow.png"}}]}
+ """);
+ Check(SuperResolutionStore.Discover(item).SequenceEqual(new[]{"base.png","coat.png","face.png","sub-face.png"}),
+     "downloaded painting processes all layer and face textures, ignoring previews, thumbnails and metadata");
+ File.Delete(Path.Combine(source,"sub-face.png"));
+ try{SuperResolutionStore.Discover(item);throw new Exception("missing sub-expression accepted");}
+ catch(FileNotFoundException error){Check(error.Message.EndsWith("sub-face.png"),"missing compositing texture still reports its exact path");}
+ File.Delete(painting);
+ File.WriteAllText(item.EntryFile,"""{"canvas":[2,1],"base":"base.png","faces":["face.png"]}""");
+
  var straight=Path.Combine(root,"straight.png");var premult=Path.Combine(root,"pma.png");
  SuperResolutionPixelsTest(image,straight,premult);
  var info=new FileInfo(image);var version=new SrVersion{ItemId=item.Id,SourceDirectory=source,Images=[new(){File="base.png",Output="images/base.png",Width=2,Height=1,SourceBytes=info.Length,SourceWriteTicks=info.LastWriteTimeUtc.Ticks,Hash=await SuperResolutionStore.Hash(image,default)}]};

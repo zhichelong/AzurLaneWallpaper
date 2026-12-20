@@ -1,0 +1,12 @@
+{
+  "persistentSwitches": [
+    {
+      "label": "Normandie: stockings",
+      "switchRule": { "id": 8050401, "parameter": "touch_drag1" },
+      "linkedDrags": [
+        { "id": 8050409, "parameter": "touch_drag9" },
+        { "id": 8050410, "parameter": "touch_drag10" }
+      ]
+    }
+  ]
+}

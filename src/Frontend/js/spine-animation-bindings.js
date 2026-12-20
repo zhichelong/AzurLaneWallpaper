@@ -13,5 +13,7 @@ export function spineAnimationBindings(layers,main){
   const sync=layer===main||coupled.has(layer)&&main.data.findAnimation(name)?.duration>0;
   const requested=sync?name:layer.desc.startingAnimation||'normal';
   return layer.data.findAnimation(requested)?.name||layer.data.animations[0]?.name;
+ },expressionFor(layer,name){
+  return name&&(layer===main||coupled.has(layer))&&layer.data.findAnimation(name)?.name||null;
  }};
 }

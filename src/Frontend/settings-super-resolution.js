@@ -22,7 +22,7 @@ window.createSuperResolutionPanel=({state,send,esc,row,group,select,textField,to
  ]);}
  function tools(){const item=currentItem(),versions=(state.sr?.versions||[]).filter(v=>allVersions||v.itemId===item?.id);return pageHead('超分（实验性）','生成可切换的壁纸贴图版本，或批量处理外部图片。原始资源始终保留。')+
  group('当前壁纸',[
-  row('对象',item?item.name:'尚未选择壁纸',item?`<span class="chip">${esc(({picture:'图片集',live2d:'Live2D',spine:'动态壁纸'})[item.kind])}</span>`:''),
+  row('对象','',item?`<span class="chip">${esc(({picture:'图片集',live2d:'Live2D',spine:'动态壁纸'})[item.kind])}</span> <span data-i18n-ignore>${esc(WallpaperPolicy.title(item))}</span>`:'尚未选择壁纸'),
   row('正在使用','选择已有画质版本；保留当前姿态、交互和画面位置',select('srCurrentVersion',[['','原始'],...(state.sr?.versions||[]).filter(v=>v.itemId===item?.id).sort((a,b)=>a.scale-b.scale||a.createdAt.localeCompare(b.createdAt)).map(v=>[v.id,`${v.scale}× · ${v.model}${v.valid?'':' · 已失效'}`])],item?.srVersionId||'',!item)),
   ...modelControls(),row('完成后切换','仅影响此壁纸，其他对象独立记录',toggle('srActivate',state.srActivate!==false)),
   actions(button('srGenerate','生成超分版本','primary-button')+button('srConfigure','配置引擎与下载模型')+button('srRefresh','刷新')),
