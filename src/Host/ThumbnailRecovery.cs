@@ -16,6 +16,7 @@ public sealed partial class AppRuntime
         if(!automatic)_thumbnailStopped=false;
         var catalog=Library.Snapshot();var requested=ids?.ToHashSet(StringComparer.Ordinal);
         foreach(var item in catalog.Items.Where(i=>i.Valid&&(i.Kind is "picture" or "live2d" or "spine")&&(requested is null||requested.Contains(i.Id)))){
+            if(automatic&&item.ActualThumbnailCleared)continue;
             if((!force&&Library.HasThumbnailFile(item))||(preserveTarget&&Library.PreviewImages.FindActual(item,WallpaperTools.ThumbnailFormat)is not null))continue;
             if(_thumbnailActive.Contains(item.Id))continue;
             if(automatic&&_thumbnailQueue.Count>=256&&!_thumbnailQueue.ContainsKey(item.Id))break;
@@ -50,8 +51,8 @@ public sealed partial class AppRuntime
                         if(!items.TryGetValue(id,out var item)){item=Library.Snapshot().Items.FirstOrDefault(i=>i.Id==id);if(item is null)continue;items[id]=item;}
                         if((!request.Force&&Library.HasThumbnailFile(item))||(request.Preserve&&Library.PreviewImages.FindActual(item,WallpaperTools.ThumbnailFormat)is not null))continue;
                         string image;if(item.Kind=="spine"){
-                            using var dynamicWorker=await VideoExportWorker.CreateAsync(this,item,token);
-                            var result=await dynamicWorker.CallAsync("__ALW__.capture('512')",token);image=result.GetString()??throw new IOException("动态预览为空");
+                            using var dynamicWorker=await VideoExportWorker.CreateAsync(this,item,token,hideBlackMasks:WallpaperTools.ThumbnailIgnoreBlackMasks);
+                            var result=await dynamicWorker.CallAsync("__ALW__.captureThumbnail()",token);image=result.GetString()??throw new IOException("动态预览为空");
                             var status=await dynamicWorker.CallAsync("__ALW__.getStatus()",token);if(status.TryGetProperty("durationSeconds",out var sec)&&sec.TryGetDouble(out var duration)&&duration>0){item.DurationSeconds=duration;Library.Duration(item.Id,duration);}
                         }else{
                             worker??=await ThumbnailWorker.CreateAsync(this,items.Values.Where(i=>_thumbnailQueue.ContainsKey(i.Id)||_thumbnailActive.Contains(i.Id)).ToArray(),token);

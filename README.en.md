@@ -2,9 +2,9 @@
 
 **Browse Azur Lane artwork, animated illustrations and Live2D in one place. Download what you like and make your own wallpapers.**
 
-[Download 1.2.3 portable](https://github.com/zhichelong/AzurLaneWallpaper/releases/latest) · [简体中文](README.md) · [Screenshots](#screenshots) · [Build and run](BUILDING.md) · [Changelog](CHANGELOG.md)
+[Download 1.3.0 portable](https://github.com/zhichelong/AzurLaneWallpaper/releases/latest) · [简体中文](README.md) · [Screenshots](#screenshots) · [Build and run](BUILDING.md) · [Changelog](CHANGELOG.md)
 
-Windows x64 · 1.2.3 · 2026-12-19
+Windows x64 · 1.3.0 · 2026-12-26
 
 ![AzurLane Wallpaper: images, Spine and Live2D](media/overview.svg)
 
@@ -58,7 +58,7 @@ These are actual application screens using original geometric demo content creat
 
 The current target is **Windows x64**. A complete portable package includes self-contained .NET 10, a fixed WebView2 runtime and media tools; end users do not need the .NET SDK or Chrome. WebGL-capable graphics drivers are required. NVENC options need compatible NVIDIA encoding hardware, while software encoding does not. A complete minimum Windows/GPU/VRAM compatibility matrix has not been established.
 
-1. Extract the complete [1.2.3 portable package](https://github.com/zhichelong/AzurLaneWallpaper/releases/tag/v1.2.3) and run `AzurLaneWallpaper.exe`.
+1. Extract the complete [1.3.0 portable package](https://github.com/zhichelong/AzurLaneWallpaper/releases/tag/v1.3.0) and run `AzurLaneWallpaper.exe`.
 2. Use Wallpaper / Add to scan or import supported, already organized local resources, or refresh the online catalogue and review a download plan.
 3. Adjust the view, playback and layers. Export from Tools / Export and inspect progress under Tasks.
 4. To upgrade, close the old app and move the entire `root/` folder next to the new executable. Keep any referenced external files in place.

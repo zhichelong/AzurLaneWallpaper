@@ -13,8 +13,11 @@
   event.preventDefault();document.querySelector('.layer-group-menu')?.remove();
   const menu=document.createElement('div');menu.className='animation-context-menu layer-group-menu';menu.setAttribute('role','menu');
   const item=(label,run,name=null)=>{const b=document.createElement('button');b.className='subtle-button';b.textContent=label;if(name!==null){const span=document.createElement('span');span.dataset.i18nIgnore='';span.textContent=name;b.append(span);}b.setAttribute('role','menuitem');b.onclick=()=>{menu.remove();run();};menu.append(b);};
-  item('创建新组并添加',()=>create(member));
-  for(const group of groups())item('添加进组：',()=>add(group.id,member),group.name);
+  window.__ALW_BLACK_MASK_CONTEXT__?.(menu,member);
+  if(currentItem()?.kind!=='picture'){
+   item('创建新组并添加',()=>create(member));
+   for(const group of groups())item('添加进组：',()=>add(group.id,member),group.name);
+  }
   document.body.append(menu);menu.style.left=Math.max(4,Math.min(event.clientX,innerWidth-menu.offsetWidth-8))+'px';menu.style.top=Math.max(4,Math.min(event.clientY,innerHeight-menu.offsetHeight-8))+'px';
   menu.addEventListener('keydown',e=>{if(e.key==='Escape')menu.remove();});menu.querySelector('button').focus();
   const dismiss=e=>{if(!menu.contains(e.target)){menu.remove();document.removeEventListener('pointerdown',dismiss);}};document.addEventListener('pointerdown',dismiss);

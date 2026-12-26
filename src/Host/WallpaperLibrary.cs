@@ -62,6 +62,11 @@ public sealed class LibraryItem
     public int DragActionCount {get;set;}
     public Dictionary<string,string> Notes { get; set; } = new();
     public List<string> FavoriteFolderIds {get;set;}=new();
+    public DateTimeOffset? FavoriteAt {get;set;}
+    public string? ClearedDownloadKey {get;set;}
+    public bool VoiceCleared {get;set;}
+    public bool SubtitlesCleared {get;set;}
+    public bool ActualThumbnailCleared {get;set;}
     public List<LayerGroup> LayerGroups{get;set;}=new();
     public Dictionary<string,int> AnimationIds { get; set; } = new();
     public JsonElement? Preferences { get; set; }
@@ -173,7 +178,7 @@ public sealed partial class WallpaperLibrary
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
-        File.WriteAllText(temp,JsonSerializer.Serialize(value,Json),new UTF8Encoding(false));
+        using(var file=File.Create(temp))JsonSerializer.Serialize(file,value,Json);
         File.Move(temp,path,true);
     }
     private void SaveItem(LibraryItem item) => Save(Path.Combine(_root,item.IndexPath,"object.json"),item);
@@ -192,6 +197,66 @@ public sealed partial class WallpaperLibrary
         var node=JsonSerializer.SerializeToNode(state,Json)!;AppRuntime.RewritePaths(node,oldRoot,newRoot);var changed=node.Deserialize<LibraryCatalog>(Json)!;
         state.Items=changed.Items;state.Sources=changed.Sources;foreach(var item in state.Items)SaveItem(item);return true;
     });
+    internal void ConsolidateDownloads((string Old, string New, bool Duplicate)[] moves, string cn, string international)
+    {
+        Edit(state =>
+        {
+            foreach (var (old, next, duplicate) in moves)
+            {
+                var source = state.Items.FirstOrDefault(item => CnWallpaperMerge.SamePath(item.ResourceDirectory, old));
+                if (source is null) continue;
+                var retained = state.Items.FirstOrDefault(item => CnWallpaperMerge.SamePath(item.ResourceDirectory, next));
+                if (retained is null)
+                {
+                    if (duplicate)
+                    {
+                        retained = ReadResourceDirectory(next) ?? throw new IOException("无法读取 International 壁纸：" + next);
+                        ReadResourceSize(retained);
+                        Validate(retained);
+                        retained.Id = source.Id;
+                        retained.IndexPath = source.IndexPath;
+                        retained.LastAccess = source.LastAccess;
+                        retained.LastViewedAt = source.LastViewedAt;
+                        retained.ResourceRevision = source.ResourceRevision + 1;
+                        retained.SupplementDirectory = source.SupplementDirectory;
+                    }
+                    else
+                    {
+                        var node = JsonSerializer.SerializeToNode(source, Json)!;
+                        AppRuntime.RewritePaths(node, old, next);
+                        retained = node.Deserialize<LibraryItem>(Json)!;
+                    }
+                    state.Items.Add(retained);
+                }
+                if (retained.Id != source.Id || duplicate)
+                {
+                    if (retained.FavoriteFolderIds.Count == 0) retained.FavoriteAt = source.FavoriteAt;
+                    retained.FavoriteFolderIds = retained.FavoriteFolderIds.Union(source.FavoriteFolderIds).ToList();
+                    foreach (var note in source.Notes) retained.Notes.TryAdd(note.Key, note.Value);
+                    if (retained.FavoriteFolderIds.Count > 0) retained.Notes["favorite"] = "true";
+                    retained.UsageSeconds += source.UsageSeconds;
+                }
+                if (state.SelectedId == source.Id) state.SelectedId = retained.Id;
+                state.Items.Remove(source);
+                AddSource(state, next);
+                SaveItem(retained);
+            }
+            // Replace explicit sources for packages and their CN parent folders.
+            var remaining = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var source in state.Sources)
+            {
+                var move = moves.FirstOrDefault(move => CnWallpaperMerge.SamePath(source.Path, move.Old) ||
+                    ManagedResourceMerge.IsInside(move.Old, source.Path));
+                if (move.Old is not null) source.Path = move.New;
+                else if (CnWallpaperMerge.SamePath(source.Path, cn)) source.Path = international;
+                else if (ManagedResourceMerge.IsInside(cn, source.Path) &&
+                         moves.Any(entry => CnWallpaperMerge.SamePath(Path.GetDirectoryName(entry.Old)!, source.Path)))
+                    source.Path = Path.Combine(international, Path.GetFileName(source.Path));
+            }
+            state.Sources.RemoveAll(source => !remaining.Add(source.Path));
+            return true;
+        });
+    }
     public void AddSource(string path) => Edit(s=> { AddSource(s,path);return true; });
     private void AddSource(LibraryCatalog catalog,string path)
     {
@@ -265,6 +330,7 @@ public sealed partial class WallpaperLibrary
     }
     private static void Validate(LibraryItem item)
     {
+        if(item.ClearedDownloadKey is not null){item.Valid=false;item.InvalidReason="壁纸文件缺失，请重新下载";return;}
         try
         {
             if(!Directory.Exists(item.ResourceDirectory))throw new FileNotFoundException("资源目录不存在");
@@ -389,6 +455,8 @@ public sealed partial class WallpaperLibrary
             item.SrVersionId=old.SrVersionId;item.Palette=old.Palette?.DeepClone().AsObject();item.SupplementDirectory=old.SupplementDirectory;
             item.LastAccess=old.LastAccess;item.LastViewedAt=old.LastViewedAt??old.LastAccess;item.Notes=old.Notes;
             item.FavoriteFolderIds=old.FavoriteFolderIds;item.LayerGroups=old.LayerGroups;item.AnimationIds=old.AnimationIds;
+            item.FavoriteAt=old.FavoriteAt;item.VoiceCleared=old.VoiceCleared;
+            item.SubtitlesCleared=old.SubtitlesCleared;item.ActualThumbnailCleared=old.ActualThumbnailCleared;
             item.Preferences=old.Preferences;item.HasThumbnail=old.HasThumbnail;item.ThumbnailVersion=old.ThumbnailVersion;
             item.UsageSeconds=old.UsageSeconds;catalog.Items.Remove(old);
         }
@@ -418,6 +486,7 @@ public sealed partial class WallpaperLibrary
     public Task<LibraryCatalog> ScanAsync() => Task.Run(()=>Edit(s=> {
         var found=new Dictionary<string,LibraryItem>();
         var visited=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var cleared=s.Items.Where(item=>item.ClearedDownloadKey is not null).Select(item=>item.ResourceDirectory).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach(var root in s.Sources.OrderBy(r=>r.Path.Length))
         {
             root.Available=Directory.Exists(root.Path);root.Error=root.Available?null:"扫描目录不存在或无法访问";
@@ -439,6 +508,7 @@ public sealed partial class WallpaperLibrary
                 if(!visited.Add(dir)||((dir.Equals(_root,StringComparison.OrdinalIgnoreCase)||dir.StartsWith(_root+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))&&!dir.StartsWith(Path.Combine(_root,"data"),StringComparison.OrdinalIgnoreCase)))continue;
                 try
                 {
+                    if(cleared.Contains(dir))continue;
                     var item=ReadResourceDirectory(dir,()=>
                     {
                         var ancestor=Directory.GetParent(dir);
@@ -490,19 +560,23 @@ public sealed partial class WallpaperLibrary
             }
         }
         // Preserve object identity, notes, preferences, usage and associated CV.
-        target.ResourceDirectory=directory;target.EntryFile=entry;target.ResourceRevision++;target.Valid=true;target.InvalidReason=null;
+        var restoring=target.ClearedDownloadKey is not null;
+        target.ResourceDirectory=directory;target.EntryFile=entry;target.ResourceRevision++;target.Valid=true;target.InvalidReason=null;target.ClearedDownloadKey=null;
         target.ResourceBytes=Directory.EnumerateFiles(directory,"*",new EnumerationOptions{RecurseSubdirectories=true,IgnoreInaccessible=true,AttributesToSkip=FileAttributes.ReparsePoint}).Sum(p=>new FileInfo(p).Length);target.ResourceModifiedAt=File.GetLastWriteTimeUtc(entry);
         if(kind=="spine"){
             var data=Read(entry);target.Variants=replacement.Variants;target.DefaultVariant=Text(data,"default_variant");
         }
-        var thumbnail=Path.Combine(_root,target.IndexPath,"thumbnail.png");if(File.Exists(thumbnail))File.Move(thumbnail,Path.Combine(_root,target.IndexPath,"thumbnail-before-repair-"+Guid.NewGuid().ToString("N")+".png"));
-        foreach(var cached in new[]{PreviewImages.ActualPath(target.Id,"png"),PreviewImages.ActualPath(target.Id,"webp"),Path.Combine(_root,target.IndexPath,"thumbnail.webp")})if(File.Exists(cached))File.Move(cached,cached+".before-repair-"+Guid.NewGuid().ToString("N"));target.ThumbnailRelativePath="";target.PictureVariantCount=0;target.DurationSeconds=0;
-        target.HasThumbnail=false;target.ThumbnailVersion=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        if(!restoring){
+            var thumbnail=Path.Combine(_root,target.IndexPath,"thumbnail.png");if(File.Exists(thumbnail))File.Move(thumbnail,Path.Combine(_root,target.IndexPath,"thumbnail-before-repair-"+Guid.NewGuid().ToString("N")+".png"));
+            foreach(var cached in new[]{PreviewImages.ActualPath(target.Id,"png"),PreviewImages.ActualPath(target.Id,"webp"),Path.Combine(_root,target.IndexPath,"thumbnail.webp")})if(File.Exists(cached))File.Move(cached,cached+".before-repair-"+Guid.NewGuid().ToString("N"));target.ThumbnailRelativePath="";target.PictureVariantCount=0;target.DurationSeconds=0;
+            target.HasThumbnail=false;target.ThumbnailVersion=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        }
         SaveItem(target);return true;
     });
     public LibraryItem Select(string id) => Edit(s=> {
         var item=s.Items.FirstOrDefault(i=>i.Id==id)??throw new KeyNotFoundException("壁纸索引不存在");
-        Validate(item);SaveItem(item);if(!item.Valid){Save(_catalogPath,s);throw new IOException(item.InvalidReason);}
+        Validate(item);
+        if(!item.Valid){SaveItem(item);Save(_catalogPath,s);throw new IOException(item.InvalidReason);}
         item.LastAccess=item.LastViewedAt=DateTimeOffset.UtcNow;s.SelectedId=id;SaveItem(item);return item;
     });
     public void Duration(string id,double seconds)=>Edit(s=>{var item=s.Items.FirstOrDefault(i=>i.Id==id);if(item is not null){item.DurationSeconds=seconds;SaveItem(item);}return true;});
@@ -526,15 +600,21 @@ public sealed partial class WallpaperLibrary
         item.Notes[key]=value;
         if(key=="favorite")
         {
-            if(value=="true"&&item.FavoriteFolderIds.Count==0)item.FavoriteFolderIds.Add("default");
-            if(value!="true")item.FavoriteFolderIds.Clear();
+            if(value=="true"&&item.FavoriteFolderIds.Count==0){item.FavoriteFolderIds.Add("default");item.FavoriteAt=DateTimeOffset.UtcNow;}
+            if(value!="true"){item.FavoriteFolderIds.Clear();item.FavoriteAt=null;}
         }
         SaveItem(item);
         return item;
     });
     public void Note(string id,string key,string value)=>UpdateNote(id,key,value);
     internal LibraryItem SetFavorite(string id,bool favorite)=>UpdateNote(id,"favorite",favorite?"true":"false");
-    public void FavoriteAssign(string id,IEnumerable<string> folders)=>Edit(s=>{var item=s.Items.First(i=>i.Id==id);item.FavoriteFolderIds=folders.Distinct().Where(f=>s.FavoriteFolders.Any(g=>g.Id==f)).ToList();item.Notes["favorite"]=item.FavoriteFolderIds.Count>0?"true":"false";SaveItem(item);return true;});
+    public void FavoriteAssign(string id,IEnumerable<string> folders)=>Edit(s=>{
+        var item=s.Items.First(i=>i.Id==id);
+        var next=folders.Distinct().Where(f=>s.FavoriteFolders.Any(g=>g.Id==f)).ToList();
+        if(next.Count==0)item.FavoriteAt=null;
+        else if(item.FavoriteFolderIds.Count==0)item.FavoriteAt=DateTimeOffset.UtcNow;
+        item.FavoriteFolderIds=next;item.Notes["favorite"]=next.Count>0?"true":"false";SaveItem(item);return true;
+    });
     public void FavoriteFolderEdit(string action,string? id,string? name)=>Edit(s=>{
         name=name?.Trim();if(action is "create" or "rename"&&(string.IsNullOrWhiteSpace(name)||name.Length>60))throw new InvalidDataException("收藏夹名称须为1–60个字符");
         if(action=="create"){if(s.FavoriteFolders.Any(f=>f.Name==name))throw new InvalidDataException("收藏夹名称已存在");s.FavoriteFolders.Add(new(){Id=Guid.NewGuid().ToString("N"),Name=name!});}
@@ -543,12 +623,22 @@ public sealed partial class WallpaperLibrary
         return true;
     });
     public void Supplement(string id,string directory)=>Edit(s=>{var item=s.Items.First(i=>i.Id==id);item.SupplementDirectory=Canonical(directory);SaveItem(item);return true;});
-    public static string AudioManifestPath(LibraryItem item)=>new[]{
-        item.SupplementDirectory is not null?Path.Combine(item.SupplementDirectory,"audio.json"):null,
-        item.CvDirectory is not null?Path.Combine(item.CvDirectory,"audio","audio.json"):null,
-        Path.Combine(item.ResourceDirectory,"audio.json"),
-        item.CvDirectory is not null?Path.Combine(item.CvDirectory,"audio.json"):null
-    }.FirstOrDefault(path=>path is not null&&File.Exists(path))??Path.Combine(item.ResourceDirectory,"audio.json");
+    public static string AudioManifestPath(LibraryItem item)
+    {
+        var original = Path.Combine(item.ResourceDirectory,"audio.json");
+        var paths = new[]{
+            item.SupplementDirectory is not null?Path.Combine(item.SupplementDirectory,"audio.json"):null,
+            item.CvDirectory is not null?Path.Combine(item.CvDirectory,"audio","audio.json"):null,
+            original,
+            item.CvDirectory is not null?Path.Combine(item.CvDirectory,"audio.json"):null
+        }.OfType<string>().Where(File.Exists).ToArray();
+        if (item.VoiceCleared)
+        {
+            var native = paths.FirstOrDefault(path => AudioMaintenance.Lines(OnlineService.ReadObject(path)).Any());
+            if (native is not null) return native;
+        }
+        return paths.FirstOrDefault()??original;
+    }
     public void Preferences(string id,JsonElement preferences) => Edit(s=>{var item=s.Items.FirstOrDefault(i=>i.Id==id);if(item is null||item.Preferences is{} before&&JsonElement.DeepEquals(before,preferences))return false;item.Preferences=preferences.Clone();SaveItem(item);return true;});
     public void Inventory(string id,IEnumerable<string> actions) => Edit(s=>{var item=s.Items.First(i=>i.Id==id);var changed=false;var next=item.AnimationIds.Count==0?0:item.AnimationIds.Values.Max()+1;foreach(var name in actions)if(!item.AnimationIds.ContainsKey(name)){item.AnimationIds[name]=next++;changed=true;}if(changed)SaveItem(item);return changed;});
     public void Thumbnail(string id,string data)=>Thumbnails(new[]{(id,data)});
@@ -560,7 +650,7 @@ public sealed partial class WallpaperLibrary
             var bytes=Convert.FromBase64String(data[22..]);if(bytes.Length<24||bytes[0]!=137||bytes[1]!=80)throw new InvalidDataException("Invalid PNG");
             var path=CachedThumbnailPath(item);Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             PreviewImages.Write(bytes,path);PreviewImages.RemoveOtherFormats(path,new[]{PreviewImages.ActualPath(item.Id,"png"),PreviewImages.ActualPath(item.Id,"webp"),Path.Combine(_root,item.IndexPath,"thumbnail.png"),Path.Combine(_root,item.IndexPath,"thumbnail.webp")});
-            item.ThumbnailRelativePath=Path.GetRelativePath(_root,path).Replace('\\','/');item.HasThumbnail=true;item.ThumbnailVersion=Math.Max(item.ThumbnailVersion+1,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());SaveItem(item);updated.Add(item);
+            item.ThumbnailRelativePath=Path.GetRelativePath(_root,path).Replace('\\','/');item.HasThumbnail=true;item.ActualThumbnailCleared=false;item.ThumbnailVersion=Math.Max(item.ThumbnailVersion+1,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());SaveItem(item);updated.Add(item);
         }return updated;
     });
     private string CachedThumbnailPath(LibraryItem item)=>PreviewImages.ActualPath(item.Id);

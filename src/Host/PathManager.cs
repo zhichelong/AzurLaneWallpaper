@@ -11,6 +11,7 @@ public sealed class PathManager
  public string FfmpegDirectory{get;}
  public string FfmpegExe{get;}
  public string FfprobeExe{get;}
+ public string VgmstreamExe{get;}
  public string CacheDirectory{get;}
  public string WebView2DataDirectory{get;}
  public string DataDirectory{get;}
@@ -23,7 +24,7 @@ public sealed class PathManager
   FrontendDirectory=portable?Path.Combine(dependencies,"frontend"):Path.Combine(BaseDirectory,"Frontend");
   AssetsDirectory=Path.Combine(FrontendDirectory,"assets");WallpapersDirectory=Path.Combine(AssetsDirectory,"Wallpapers");
   RuntimeDirectory=portable?Path.Combine(dependencies,"tools"):Path.Combine(BaseDirectory,"Runtime");
-  FfmpegDirectory=Path.Combine(RuntimeDirectory,"FFmpeg","bin");FfmpegExe=Path.Combine(FfmpegDirectory,"ffmpeg.exe");FfprobeExe=Path.Combine(FfmpegDirectory,"ffprobe.exe");
+  FfmpegDirectory=Path.Combine(RuntimeDirectory,"FFmpeg","bin");FfmpegExe=Path.Combine(FfmpegDirectory,"ffmpeg.exe");FfprobeExe=Path.Combine(FfmpegDirectory,"ffprobe.exe");VgmstreamExe=Path.Combine(RuntimeDirectory,"Vgmstream","vgmstream-cli.exe");
   DataDirectory=Path.GetFullPath(options.DataDirectory??Path.Combine(BaseDirectory,"root"),BaseDirectory);Directory.CreateDirectory(DataDirectory);
   CacheDirectory=Path.GetFullPath(options.CacheDirectory??Path.Combine(DataDirectory,"cache"),BaseDirectory);Directory.CreateDirectory(CacheDirectory);
   foreach(var directory in new[]{"Screenshots","Video","data/imports","data/downloads"})Directory.CreateDirectory(Path.Combine(DataDirectory,directory));

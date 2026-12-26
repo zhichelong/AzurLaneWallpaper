@@ -11,7 +11,7 @@ public sealed partial class AppRuntime
         if(item.Kind!="spine")return null;
         var jsonSkeletons=item.Variants.SelectMany(v=>v.Layers.Select(l=>l.Skel).Append(v.Skel)).Where(p=>p.EndsWith(".json",StringComparison.OrdinalIgnoreCase)).Select(p=>Path.GetFullPath(Path.Combine(item.ResourceDirectory,p))).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var files=Directory.EnumerateFiles(item.ResourceDirectory,"*",new EnumerationOptions{RecurseSubdirectories=true,IgnoreInaccessible=true,AttributesToSkip=FileAttributes.ReparsePoint}).Where(p=>new[]{".skel",".atlas",".png",".webp",".jpg",".jpeg"}.Contains(Path.GetExtension(p).ToLowerInvariant())||jsonSkeletons.Contains(Path.GetFullPath(p))).OrderBy(p=>p,StringComparer.OrdinalIgnoreCase).ToArray();
-        var text="scene-images-v9-formats-20261213|"+item.ResourceDirectory+"|"+item.ResourceRevision+"|"+Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(item.EntryFile)));
+        var text="spine-alpha-v10|"+item.ResourceDirectory+"|"+item.ResourceRevision+"|"+Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(item.EntryFile)));
         foreach(var file in files){var info=new FileInfo(file);text+="|"+Path.GetRelativePath(item.ResourceDirectory,file)+":"+info.Length+":"+info.LastWriteTimeUtc.Ticks;}
         var key=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();_framingKeys.Add(key);
         var saved=OnlineService.ReadObject(Path.Combine(Paths.CacheDirectory,"spine-framing",key+".json"));return new{key,entries=saved?["entries"]as JsonObject??new JsonObject()};

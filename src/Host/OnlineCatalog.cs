@@ -121,7 +121,7 @@ public sealed partial class OnlineService
     private static string[] Strings(JsonNode? n)=>n?.Deserialize<string[]>()??[];
     public async Task RefreshCatalogAsync()
     {
-        if(CatalogBusy)return;CatalogBusy=true;CatalogError=null;CatalogSummary="正在请求在线目录…";_changed();
+        if(CatalogBusy)return;CatalogBusy=true;CatalogError=null;CatalogueNotice=new("正在请求在线目录…");_changed();
         try
         {
             var current=await FetchJson("https://data.nagami.moe/current.json",refresh:true);
@@ -142,12 +142,15 @@ public sealed partial class OnlineService
             try { SaveCatalog(nextItems,versions,fetchedAt,firstSeen); }
             catch { CatalogHistory.Remove(record); throw; }
             Items=nextItems;_versions=versions;CatalogFetchedAt=fetchedAt;_catalogFirstSeen=firstSeen;
-            CatalogSummary=record.Baseline?$"已建立目录基线，共 {Items.Count} 项":$"刷新完成，新增 {record.Added.Count} 项，资料变化 {record.Changed.Count} 项，移除 {record.Removed.Count} 项";
+            CatalogueNotice=record.Baseline
+                ? new("已建立首次目录基线，共 {total} 项", new Dictionary<string,object>{{"total",Items.Count}})
+                : new("刷新完成，新增 {added} 项，资料变化 {changed} 项，移除 {removed} 项",
+                    new Dictionary<string,object>{{"added",record.Added.Count},{"changed",record.Changed.Count},{"removed",record.Removed.Count}});
             AttachWiki();
         }
         catch(Exception e)
         {
-            CatalogError=e.Message;CatalogSummary="目录刷新失败："+e.Message;
+            CatalogError=e.Message;CatalogueNotice=new("目录刷新失败：{error}",new Dictionary<string,object>{{"error",e.Message}});
             CatalogHistory.Add(new(){Status="failed",Error=e.Message,Total=Items.Count,BeforeFetchedAt=CatalogFetchedAt});
             try{SaveCatalog(Items,_versions,CatalogFetchedAt);}catch(IOException){}
         }
@@ -163,6 +166,7 @@ public sealed partial class OnlineService
     {
         if(Items.Count==0)await RefreshCatalogAsync();
         var local=_library.Snapshot().Items.FirstOrDefault(i=>i.Id==id)??throw new InvalidOperationException("本地对象已不存在");
+        if((local.ClearedDownloadKey??ManagedDownloadKey(local.ResourceDirectory)) is {} key)return(Find(key),local);
         var metadata=local.Metadata;
         var sid=metadata is {} m&&m.TryGetProperty("identityStatus",out var identity)&&identity.GetString()=="confirmed"&&m.TryGetProperty("skinId",out var skin)?skin.GetString():null;
         var candidates=Items.Where(r=>r.Kind==local.Kind&&r.SkinId==sid).ToArray();
@@ -183,14 +187,26 @@ public sealed partial class OnlineService
             var m=local.Metadata;
             var confirmed=m is {} metadata&&metadata.TryGetProperty("identityStatus",out var status)&&status.GetString()=="confirmed";
             var knownId=m is {} n&&n.TryGetProperty("skinId",out var sid)?sid.GetString():null;
-            var exact=confirmed&&knownId==item.SkinId;
+            var exact=local.ClearedDownloadKey==item.Key||confirmed&&knownId==item.SkinId;
             if(exact&&Items.Count(i=>i.Kind==item.Kind&&i.SkinId==item.SkinId)>1&&!local.Name.Equals(item.Asset,StringComparison.OrdinalIgnoreCase))exact=false;
             var name=local.Name.Equals(item.Asset,StringComparison.OrdinalIgnoreCase);
             if(!exact&&!name)continue;
+            if(!exact&&name)exact=IsManagedDownload(item.Key,local.ResourceDirectory);
             var origin=m is {} node&&node.TryGetProperty("sourceClient",out var sc)&&sc.TryGetProperty("client",out var c)?c.GetString():null;
             var variant=m is {} mn&&mn.TryGetProperty("variant",out var v)?v.GetString():null;
             var conflict=confirmed&&knownId is not null&&knownId!=item.SkinId;
-            result.Add(new(){Id=local.Id,Path=local.ResourceDirectory,Valid=!conflict&&WallpaperLibrary.IsResourceComplete(item.Kind,local.ResourceDirectory,local.EntryFile),Server=origin,Match=conflict?"identity_conflict":exact?"identity":"exact_resource_name",SameServer=exact&&origin==server,Variant=variant??"unknown",Confirmed=exact});
+            result.Add(new(){Id=local.Id,Path=local.ResourceDirectory,Valid=local.ClearedDownloadKey is null&&!conflict&&WallpaperLibrary.IsResourceComplete(item.Kind,local.ResourceDirectory,local.EntryFile),Server=origin,Match=conflict?"identity_conflict":exact?"identity":"exact_resource_name",SameServer=exact&&origin==server,Variant=variant??"unknown",Confirmed=exact});
+        }
+        // A previous download may have committed its files without registering
+        // the library entry, or the user may have removed its source from view.
+        foreach(var folder in new[]{"Shared","International","CN","JP","EN"})
+        {
+            var path=Path.Combine(_root,"data","downloads",folder,item.Kind,item.Asset);
+            if(result.Any(match=>SamePath(match.Path,path))||!IsManagedDownload(item.Key,path))continue;
+            var receipt=ReadObject(Path.Combine(path,"download-manifest.json"));
+            var origin=(string?)receipt?["server"];
+            var entry=Path.Combine(path,item.Kind=="live2d"?"model3.json":"data.json");
+            result.Add(new(){Path=path,Valid=WallpaperLibrary.IsResourceComplete(item.Kind,path,entry),Server=origin,Match="identity",SameServer=origin==server,Variant="base",Confirmed=true});
         }
         // Enriched image sets/extra packages may exist outside the user's
         // player catalog. Offer an explicit link, never silently add sources.
@@ -217,7 +233,7 @@ public sealed partial class OnlineService
         LibraryRevision++;
         return installed.Id;
     }
-    public object State(bool includeCatalog=false,bool includePlan=true)=>new{busy=CatalogBusy,error=CatalogError,fetchedAt=CatalogFetchedAt,summary=CatalogSummary,metadataKey=MetadataKey,batchBusy=BatchBusy,batchSummary=BatchSummary,batch=Batch is {} batch?new{batch.Id,batch.Status,batch.Cursor,batch.Added,batch.Skipped,total=batch.Keys.Length,errors=batch.Errors.TakeLast(5)}:null,wikiBusy=WikiBusy,wikiSummary=WikiSummary,items=includeCatalog?Items:null,
-        jobs=Jobs.Select(j=>new{j.Id,j.Title,j.Status,j.Error,j.CompletedFiles,j.DownloadedBytes,j.ReusedBytes,j.CurrentFile,j.LibraryId,j.CreatedAt,forceDownload=j.Plan.ForceDownload,replaceItemId=j.Plan.ReplaceItemId,warning=j.Plan.Warning,requestedServer=j.Plan.RequestedServer,sourceAttempts=j.Plan.SourceAttempts,key=j.Plan.Key,server=j.Plan.Server,totalFiles=j.TotalFiles,destination=j.Plan.Destination}),
-        plan=includePlan&&CurrentPlan is {} p?new{p.Id,p.Mode,p.ForceDownload,p.ReplaceItemId,p.TargetPath,p.EstimateComplete,p.Key,p.Server,p.RequestedServer,p.AutoFallback,p.VoiceFollowsServer,p.SourceAttempts,p.Voice,p.VoiceServer,p.VoiceVariant,p.VoiceOptions,p.Languages,p.Destination,p.Warning,p.LocalMatches,files=p.Files.Select(f=>new{f.Relative,f.Bytes}),generatedFiles=p.Generated.Keys,relatedPlans=p.RelatedPlans.Select(r=>new{r.Server,r.Destination,r.Warning,files=r.Files.Select(f=>new{f.Relative,f.Bytes}),generatedFiles=r.Generated.Keys})}:null};
+    public object State(bool includeCatalog=false,bool includePlan=true)=>new{busy=CatalogBusy,error=CatalogError,fetchedAt=CatalogFetchedAt,summary=CatalogSummary,catalogueNotice=CatalogueNotice,metadataKey=MetadataKey,batchBusy=BatchBusy,batchSummary=BatchSummary,batch=Batch is {} batch?new{batch.Id,batch.Status,batch.Cursor,batch.Added,batch.Skipped,total=batch.Keys.Length,errors=batch.Errors.TakeLast(5).ToArray()}:null,wikiBusy=WikiBusy,wikiNotices=WikiNotices,wikiResourceKey=WikiResourceKey,items=includeCatalog?Items:null,
+        jobs=Jobs.Select(j=>new{j.Id,j.Title,j.Status,j.Error,j.CompletedFiles,j.DownloadedBytes,j.ReusedBytes,j.CurrentFile,j.LibraryId,j.CreatedAt,forceDownload=j.Plan.ForceDownload,replaceItemId=j.Plan.ReplaceItemId,warning=j.Plan.Warning,requestedServer=j.Plan.RequestedServer,sourceAttempts=j.Plan.SourceAttempts,key=j.Plan.Key,server=j.Plan.Server,totalFiles=j.TotalFiles,destination=j.Plan.Destination}).ToArray(),
+        plan=includePlan&&CurrentPlan is {} p?new{p.Id,p.Mode,p.ForceDownload,p.ReplaceItemId,p.TargetPath,p.EstimateComplete,p.Key,p.Server,p.RequestedServer,p.AutoFallback,p.VoiceFollowsServer,p.SourceAttempts,p.Voice,p.VoiceServer,p.VoiceVariant,p.VoiceOptions,p.Languages,p.Destination,p.Warning,p.LocalMatches,files=p.Files.Select(f=>new{f.Relative,f.Bytes}),generatedFiles=p.Generated.Keys,p.InstalledPath}:null};
 }

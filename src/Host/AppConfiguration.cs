@@ -12,6 +12,8 @@ public sealed class ViewDefaults
     public bool WheelZoom{get;set;}
     public bool DragPan{get;set;}
     public bool MagnificationInterpolation{get;set;}=true;
+    public bool SpineEffects {get;set;}=true;
+    public bool HideBlackMasks {get;set;}
     public int Fps {get;set;}=60;
     public bool Subtitles {get;set;}=false;
     public string SubtitleLanguage {get;set;}="CN";
@@ -34,6 +36,7 @@ public sealed class AppDefaults
     public double ZoomMaximum{get;set;}=100;
     public DownloadDefaults Downloads{get;set;}=new();
     public int UiFontPercent{get;set;}=100;
+    public string? UiFontFamily{get;set;}
     public string PreviewSource {get;set;}="network";
     public string LibrarySort {get;set;}="name";
     public string SortDirection {get;set;}="asc";
@@ -71,6 +74,7 @@ public sealed class AppDefaults
     public bool WallpaperUseIndicator {get;set;}=true;
     public string TaskNotificationMode {get;set;}="active";
     public string AudioStorageFormat {get;set;}="ogg";
+    public string BackgroundMusic {get;set;}="";
     public HashSet<string> QuickViewDefaults {get;set;}=[];
     public Dictionary<string,ViewDefaults> Views {get;set;}=new(){["live2d"]=new(){Fit="game"},["spine"]=new(),["picture"]=new(){Fps=30}};
     public Dictionary<string,string[]> TabOrders {get;set;}=new();
@@ -115,9 +119,10 @@ public sealed partial class AppRuntime
     public JsonObject DefaultPreferences(string kind){
         var v=Defaults.Views.GetValueOrDefault(kind)??new();
         var result=new JsonObject{["fit"]=v.Fit,["cameraVersion"]=2,["scale"]=v.Scale,["wheelZoom"]=v.WheelZoom,["dragPan"]=v.DragPan,["fps"]=v.Fps,["voiceEnabled"]=v.VoiceEnabled,["voiceVolume"]=v.VoiceVolume,["subtitles"]=new JsonObject{["enabled"]=v.Subtitles,["language"]=v.SubtitleLanguage,["size"]=v.SubtitleSize,["font"]=v.SubtitleFont}};
+        result["hideBlackMasks"]=v.HideBlackMasks;
         result["playbackSpeed"]=v.PlaybackSpeed;result["magnificationInterpolation"]=v.MagnificationInterpolation;result["background"]=v.Background.DeepClone();
         if(kind=="live2d"){result["guide"]=v.Guide;result["mouseFollow"]=v.MouseFollow;result["click"]=v.Click;result["idleChatter"]=v.IdleChatter;result["optimizeGuide"]=v.OptimizeGuide;result["idleInterval"]=v.IdleInterval;}
-        if(kind=="spine")result["spineBoundsMode"]=Defaults.SpineBoundsMode;
+        if(kind=="spine"){result["spineBoundsMode"]=Defaults.SpineBoundsMode;result["guide"]=v.Guide;result["click"]=v.Click;result["spineEffects"]=v.SpineEffects;}
         if(kind=="picture"&&Defaults.PictureExpression=="original")result["pictureFace"]="";
         result["scale"]=Math.Clamp(v.Scale,Defaults.ZoomMinimum,Defaults.ZoomMaximum);return result;
     }

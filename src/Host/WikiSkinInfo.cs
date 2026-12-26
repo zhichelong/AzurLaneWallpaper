@@ -12,9 +12,22 @@ public sealed class WikiSkinRecord
     public string Date {get;set;}="";public string Status {get;set;}="reported_by_wiki";public string ServerScope {get;set;}="unspecified";
     public string SourceUrl {get;set;}="";public string SourceRevision {get;set;}="";public string RetrievedAt {get;set;}="";
 }
+public sealed record MetadataNotice(string Template, IReadOnlyDictionary<string, object>? Values = null)
+{
+    public override string ToString()
+    {
+        var text = Template;
+        if (Values is not null)
+            foreach (var (key, value) in Values) text = text.Replace("{" + key + "}", value.ToString());
+        return text;
+    }
+}
 public sealed partial class OnlineService
 {
-    public bool WikiBusy {get;private set;}public string? WikiSummary {get;private set;}
+    public bool WikiBusy {get;private set;}
+    public IReadOnlyList<MetadataNotice> WikiNotices {get;private set;}=[];
+    public string? WikiResourceKey {get;private set;}
+    public string? WikiSummary => WikiNotices.Count==0?null:string.Join("；",WikiNotices);
     private void AttachWiki()
     {
         var saved = ReadObject(Path.Combine(_root,"metadata","skin-wiki.json"));
@@ -31,14 +44,14 @@ public sealed partial class OnlineService
     {
         if(WikiBusy)throw new InvalidOperationException("已有资料补充任务正在进行");
         if(Items.Count==0)throw new InvalidOperationException("请先获取在线目录，以核对皮肤身份");
-        WikiBusy=true;WikiSummary="正在读取Wiki资料…";_changed();
+        WikiBusy=true;WikiResourceKey=MetadataKey;WikiNotices=[new("正在读取Wiki资料…")];_changed();
         try
         {
             var path=Path.Combine(_root,"metadata","skin-wiki.json");
             var saved=ReadObject(path)??new JsonObject();
             var skins=saved["skins"]?.Deserialize<Dictionary<string,WikiSkinRecord>>(Json)??new();
             var characters=saved["characters"]?.Deserialize<Dictionary<string,WikiCharacterRecord>>(Json)??new();
-            var errors=new List<string>();
+            var errors=new List<MetadataNotice>();
             var skinCount=0;var characterCount=0;
             JsonObject? clothResponse=null;
             try
@@ -54,14 +67,18 @@ public sealed partial class OnlineService
                 foreach(var pair in matched.Where(p=>skinId is null||p.Key==skinId)){skins[pair.Key]=pair.Value;skinCount++;}
                 clothResponse=response;
             }
-            catch(Exception error){errors.Add("换装资料获取失败："+error.Message);}
+            catch(Exception error){errors.Add(new("换装资料获取失败：{error}",new Dictionary<string,object>{{"error",error.Message}}));}
             try
             {
                 var matched=await FetchWikiCharactersAsync(skinId);
                 foreach(var pair in matched){characters[pair.Key]=pair.Value;characterCount++;}
             }
-            catch(Exception error){errors.Add("角色资料获取失败："+error.Message);}
-            if(clothResponse is null&&characterCount==0)throw new IOException(string.Join("；",errors));
+            catch(Exception error){errors.Add(new("角色资料获取失败：{error}",new Dictionary<string,object>{{"error",error.Message}}));}
+            if(clothResponse is null&&characterCount==0)
+            {
+                WikiNotices=[new("资料更新失败，保留已有记录"),..errors];
+                return;
+            }
             // Merge exact matches so a temporarily incomplete Wiki export does
             // not erase previously sourced dates or unrelated single-item data.
             saved["schemaVersion"]=2;
@@ -75,11 +92,14 @@ public sealed partial class OnlineService
                 saved["sourceRevision"]=page["revisions"]![0]!["revid"]!.ToString();
             }
             Write(path,saved);AttachWiki();LibraryRevision++;
-            WikiSummary=$"已补充 {characterCount} 个角色资料、{skinCount} 条换装日期";
-            if(skinId is not null&&!skins.ContainsKey(skinId))WikiSummary+="；此换装日期待确认，角色实装日期已单独显示";
-            if(errors.Count>0)WikiSummary+="；"+string.Join("；",errors);
+            var notices=new List<MetadataNotice>
+            {
+                new("已补充 {characters} 个角色资料、{outfits} 条换装日期",new Dictionary<string,object>{{"characters",characterCount},{"outfits",skinCount}})
+            };
+            if(skinId is not null&&!skins.ContainsKey(skinId))notices.Add(new("此换装日期待确认，角色实装日期已单独显示"));
+            WikiNotices=[..notices,..errors];
         }
-        catch(Exception error){WikiSummary="资料更新失败，保留已有记录："+error.Message;}
+        catch(Exception error){WikiNotices=[new("资料更新失败，保留已有记录：{error}",new Dictionary<string,object>{{"error",error.Message}})];}
         finally{WikiBusy=false;_changed();}
     }
 

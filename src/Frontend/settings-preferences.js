@@ -26,12 +26,12 @@ window.createPreferencesPanel=function({state,send,esc,row,group,select,range,to
    section('zoom','画面缩放范围',[field('zoomMinimum','最小缩放倍率','number',[.01,1,.01]),field('zoomMaximum','最大缩放倍率','number',[1,1000,1])],'默认0.1–100倍；三种壁纸共用，保存后立即生效')+
    [viewKind].map(kind=>section('wallpaper','壁纸默认参数',[row('壁纸类型','切换类型分别设置，未保存的更改会保留',select('defaultViewKind',[['live2d','Live2D'],['spine','动态壁纸'],['picture','图片集']],viewKind)),
     field(`views.${kind}.fit`,'适配方式','select',[...(kind==='live2d'?[['game','游戏视角']]:[]),['contain','完整显示'],['cover','填满'],['width','适配宽度'],['height','适配高度']]),
-    field(`views.${kind}.scale`,'缩放倍率','number',[draft.zoomMinimum??.1,draft.zoomMaximum??100,.01]),field(`views.${kind}.magnificationInterpolation`,'放大插值','bool'),field(`views.${kind}.wheelZoom`,'开启滚轮缩放','bool'),field(`views.${kind}.dragPan`,'开启鼠标拖动画面','bool'),...(kind!=='picture'?[field(`views.${kind}.fps`,'帧率上限','number',[10,144])]:[]),
+    field(`views.${kind}.scale`,'缩放倍率','number',[draft.zoomMinimum??.1,draft.zoomMaximum??100,.01]),field(`views.${kind}.magnificationInterpolation`,'放大插值','bool'),field(`views.${kind}.hideBlackMasks`,'隐藏黑幕','bool'),field(`views.${kind}.wheelZoom`,'开启滚轮缩放','bool'),field(`views.${kind}.dragPan`,'开启鼠标拖动画面','bool'),...(kind!=='picture'?[field(`views.${kind}.fps`,'帧率上限','number',[10,144])]:[]),
     ...(kind!=='picture'?[field(`views.${kind}.playbackSpeed`,'播放速度','number',[.1,3,.1])]:[]),field(`views.${kind}.voiceEnabled`,'开启动作配音','bool'),field(`views.${kind}.voiceVolume`,'配音音量','number',[0,1,.05]),
     field(`views.${kind}.subtitles`,'开启字幕','bool'),field(`views.${kind}.subtitleLanguage`,'字幕语言','select',[['CN','简体中文'],['JP','日语'],['EN','英语']]),
     field(`views.${kind}.subtitleSize`,'字幕字号','number',[10,72]),field(`views.${kind}.subtitleFont`,'字幕字体','text'),
     ...(kind==='live2d'?[field('views.live2d.guide','交互指导','bool'),field('views.live2d.mouseFollow','鼠标跟随','bool'),field('views.live2d.click','点击交互','bool'),field('views.live2d.idleChatter','待机语音','bool'),field('views.live2d.optimizeGuide','优化显示框','bool'),field('views.live2d.idleInterval','待机台词间隔','number',[5,600])]:[]),
-    ...(kind==='spine'?[field('spineBoundsMode','画面范围','select',[['content','自动有效画面（去除外围留白与黑框）'],['transparent','仅去除透明留白'],['visible','有效画面（忽略外围纯黑）'],['raw','原始骨骼范围']])]:[]),
+    ...(kind==='spine'?[field('spineBoundsMode','画面范围','select',[['content','自动有效画面（去除外围留白与黑框）'],['transparent','仅去除透明留白'],['visible','有效画面（忽略外围纯黑）'],['raw','原始骨骼范围']]),field('views.spine.spineEffects','显示特效','bool')]:[]),
     ...(kind==='picture'?[field('pictureExpression','默认表情','select',[['source','资源默认表情'],['original','原始表情']])]:[])
    ])).join('')+
    section('image','图片输出',[
@@ -44,7 +44,7 @@ window.createPreferencesPanel=function({state,send,esc,row,group,select,range,to
     field('downloads.server','优先下载服务器','select',[['JP','日本 JP'],['EN','国际 EN'],['CN','中国 CN']]),
     field('downloads.autoFallback','失败后尝试其他服务器','bool',null,'403、404、网络失败或超时后按整套资源切换来源；显示最终服务器'),
     field('downloads.preferOriginalServer','重新下载优先原来源','bool',null,'关闭后使用上方优先服务器；弹窗中仍可临时选择'),
-    field('downloads.includeCn','同时保存中国服务器版本','bool',null,'默认下载海外版本时，额外生成独立CN版本清单'),
+
     field('downloads.voiceServer','配音资源来源','select',[['auto','跟随实际资源服务器'],['JP','日本 JP'],['EN','国际 EN'],['CN','中国 CN']]),
     field('downloads.voiceVariant','默认配音序号','number',[1,100], '1为来源默认配音；没有该序号时需在下载弹窗选择实际提供的配音'),
     row('内容类型','分别保存语音和台词文字选项',select('defaultDownloadKind',[['live2d','Live2D'],['spine','动态壁纸'],['picture','图片集']],downloadKind)),

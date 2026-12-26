@@ -1,8 +1,500 @@
 {
   "entries": [
     {
+      "version": "1.3.0",
+      "date": "2026-12-26",
+      "changes": {
+        "zh-CN": [
+          {
+            "type": "added",
+            "text": "更新日志支持关键词搜索。选择单个版本时搜索该版本的条目，选择全部版本时搜索全部条目。"
+          },
+          {
+            "type": "improved",
+            "text": "将 Live2D 动画 / 流程与探索地图标记为实验性功能。"
+          },
+          {
+            "type": "fixed",
+            "text": "补全个性化预览、壁纸色系说明、任务标题、补充资料、刷新历史和收藏时间的英文与日文。已有壁纸在刷新目录后可显示同一换装新补齐的多语言名称。"
+          },
+          {
+            "type": "improved",
+            "text": "已有程序下载的背景音乐时，音频 / 基本隐藏「下载背景音乐」入口。"
+          },
+          {
+            "type": "added",
+            "text": "壁纸右键菜单新增「清除...」，可分别移除程序管理的音频、字幕、实际画面缩略图、角色资料、使用记录、壁纸本体及色系。删除本体后保留卡片，支持重新下载。"
+          },
+          {
+            "type": "added",
+            "text": "壁纸收藏记录新增收藏时间，收藏页可按时间排序。原有未记录时间的收藏显示为未知。"
+          },
+          {
+            "type": "added",
+            "text": "新增合并工具。工具 / 壁纸将 CN 独有壁纸迁到 International，遇到同名壁纸保留 International 并移除 CN 对象；工具 / 音频可合并同一角色的重复配音。"
+          },
+          {
+            "type": "improved",
+            "text": "壁纸下载统一使用 International，取消同时保存中国服务器副本的选项，并保留 JP / EN / CN 来源选择及失败回退。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复旧版本保存的壁纸音乐选择为空时，设置全局默认背景音乐后仍无声的问题；旧版空值改为跟随默认，壁纸显式选择“关闭”继续保留。"
+          },
+          {
+            "type": "added",
+            "text": "新增《港区》官方资源在线下载：按 JP / EN / CN 各服主清单定位 cue/bgm-main.b，从对应 CDN 下载并校验后使用 vgmstream 解码为可播放音乐。"
+          },
+          {
+            "type": "added",
+            "text": "下载成功后自动登记为全局默认背景音乐并播放；保留现有音量、各壁纸独立选曲与关闭背景音乐设置，并支持校验离线复用和损坏修复。"
+          },
+          {
+            "type": "added",
+            "text": "新增本地单轨 CRI 音频导入和解码，复用背景音乐设置与本地修复流程。"
+          },
+          {
+            "type": "improved",
+            "text": "移除音乐来源配置按钮。音频下载来源由发布方统一提供，清理已安装的音频后仍可重新获取。"
+          },
+          {
+            "type": "fixed",
+            "text": "统一背景音乐和角色语音的音量滑条长度。重新下载使用所选服务器，应用成功后清理未被引用的旧音乐副本。"
+          },
+          {
+            "type": "fixed",
+            "text": "工具 / 音频的《港区》入口可检查已登记的音频，缺少来源时提供按服务器配置的入口。可直接复用已校验的本地副本。"
+          },
+          {
+            "type": "added",
+            "text": "Live2D 动画 / 流程新增探索地图，记录实际浏览过的姿态和动作并缓存预览。点击贝塞尔路线可查看触发条件，支持拖动、缩放、定位、折叠和适配全图。"
+          },
+          {
+            "type": "added",
+            "text": "三类壁纸新增隐藏黑幕，按贴图 UV 内所有非透明像素是否纯黑检测，支持贴图右键手动标记及贴图 / 黑幕分类预览。"
+          },
+          {
+            "type": "added",
+            "text": "工具 / 壁纸新增缩略图忽略黑幕选项，重新生成实际缩略图时应用。"
+          },
+          {
+            "type": "improved",
+            "text": "Live2D 探索地图改用八方向放射布局，默认显示当前模型的全部已登记节点。可拖动卡片调整位置或恢复自动布局，资源中可确定的路线提前显示。移除迷雾和个性化中的迷雾设置。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复探索地图把只通过热区范围判断的旧记录画成路线的问题。旧记录保留，实际命中核验后再计入连线。详情显示去重后的入线、出线节点数，短分支向相邻节点收拢。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复姿态过渡卡片缺少入线的问题。有过渡动画的路线按来源姿态、过渡动画和目标姿态连接，并兼容已保存的探索记录。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复黑幕误识别为眉毛等不规则贴图。识别时验证矩形轮廓和近黑像素，支持中心镂空的黑幕。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复动态壁纸缩略图隐藏黑幕后仍沿用原画幅的问题。实际画面缩略图按剩余可见内容重新取景并保持长宽比。"
+          },
+          {
+            "type": "improved",
+            "text": "点击寻找贴图可切换简略模式，保留结果列表的滚动位置并高亮当前选择。"
+          },
+          {
+            "type": "added",
+            "text": "工具 / 音频可导入本地文件并设置默认背景音乐，音频 / 基本移除尚未接入的音效选项。设置 / 字体新增保存当前配置。"
+          }
+        ],
+        "en": [
+          {
+            "type": "added",
+            "text": "Update history supports keyword search. Search the selected version or choose All versions to search the entire history."
+          },
+          {
+            "type": "improved",
+            "text": "Marked Live2D Flow and the exploration map as experimental."
+          },
+          {
+            "type": "fixed",
+            "text": "Complete localization for personalization previews, wallpaper palettes, task titles, metadata updates, catalogue history and favorite dates. Existing wallpapers can display newly available outfit names after a catalogue refresh."
+          },
+          {
+            "type": "improved",
+            "text": "Audio / Basic hides the background music download shortcut when downloaded background music is already installed."
+          },
+          {
+            "type": "added",
+            "text": "The wallpaper context menu can clear app-managed voices, subtitles, rendered previews, metadata, usage history, resource files and palettes separately. Removing the resource files keeps the card and its download action."
+          },
+          {
+            "type": "added",
+            "text": "Wallpaper favorites record when an item was added and can be sorted by favorite time. Older favorites with no recorded time are shown as unknown."
+          },
+          {
+            "type": "added",
+            "text": "Wallpaper Tools moves CN-only wallpapers to International and removes CN copies when International already has the same wallpaper. Audio Tools merges identical downloaded voices for the same character."
+          },
+          {
+            "type": "improved",
+            "text": "Wallpapers download to International regardless of source. JP, EN and CN remain selectable, with fallback on failure."
+          },
+          {
+            "type": "fixed",
+            "text": "Fix wallpapers whose music selection was saved as empty by older builds staying silent after a global default track was set; legacy empty values now follow the default while explicit Off is preserved."
+          },
+          {
+            "type": "added",
+            "text": "Add online download for the official 港区 (bgm-main) resource: read each server's JP / EN / CN master manifest, fetch cue/bgm-main.b from its own CDN, verify it and decode with vgmstream into playable music."
+          },
+          {
+            "type": "added",
+            "text": "After download, register the track as the global default background music and start playback while preserving volume, per-wallpaper music choices and mute settings, with verified offline reuse and repair."
+          },
+          {
+            "type": "added",
+            "text": "Decode local single-stream CRI audio using the existing background music and local repair features."
+          },
+          {
+            "type": "improved",
+            "text": "Remove the music source setup button. A source supplied with the release remains available after the installed audio is cleared."
+          },
+          {
+            "type": "fixed",
+            "text": "Align background music and voice volume sliders. Redownload from the selected server and remove superseded copies that are no longer in use."
+          },
+          {
+            "type": "fixed",
+            "text": "The Port preset in Tools / Audio checks registered music and lets you configure a missing source for the selected server. Verified local copies can be reused."
+          },
+          {
+            "type": "added",
+            "text": "Live2D Flow tracks visited poses and actions and caches their previews. Select a Bézier route for its triggers. The map supports panning, zooming, locating the current scene, collapsing branches and fitting the view."
+          },
+          {
+            "type": "added",
+            "text": "All wallpaper types can hide black masks detected from every nontransparent pixel inside a texture UV region, with manual context-menu marking and a dedicated texture preview page."
+          },
+          {
+            "type": "added",
+            "text": "Tools / Wallpaper can ignore black masks when generating rendered thumbnails."
+          },
+          {
+            "type": "improved",
+            "text": "The Live2D map now spreads branches in eight directions and shows all registered nodes on opening. Drag cards to reposition them or reset the automatic layout. Routes defined by the resource appear up front. Fog and its personalization controls have been removed."
+          },
+          {
+            "type": "fixed",
+            "text": "Correct Live2D route detection by checking hit targets after poses settle. Old entries remain available for verification. The inspector counts distinct incoming and outgoing nodes, and short branches are placed closer to their neighbors."
+          },
+          {
+            "type": "fixed",
+            "text": "Restore incoming links to Live2D transition cards. Routes connect the source pose, transition animation and destination pose, including routes recovered from saved exploration history."
+          },
+          {
+            "type": "fixed",
+            "text": "Check rectangular outlines and near-black pixels when identifying black masks. Rectangular masks with a transparent center are supported, and irregular layers such as eyebrows are excluded."
+          },
+          {
+            "type": "fixed",
+            "text": "Reframe rendered Spine thumbnails using the visible content after black masks are hidden, while preserving the aspect ratio."
+          },
+          {
+            "type": "improved",
+            "text": "Layer picking now offers a compact mode, preserves the results scroll position and highlights the selected layer."
+          },
+          {
+            "type": "added",
+            "text": "Import local files and set default background music under Tools / Audio. Remove the inactive sound effects control and add a save button under Settings / Fonts."
+          }
+        ],
+        "ja": [
+          {
+            "type": "added",
+            "text": "更新履歴をキーワードで検索できます。選択したバージョンを検索するか、すべてのバージョンを選んで全履歴を検索できます。"
+          },
+          {
+            "type": "improved",
+            "text": "Live2Dのアニメーションフローと探索マップを実験的な機能として表示します。"
+          },
+          {
+            "type": "fixed",
+            "text": "個人設定のプレビュー、壁紙の配色、タスク名、情報補完、更新履歴、お気に入り登録日時の翻訳を補完しました。カタログ更新後、既存の壁紙にも追加された着せ替え名が表示されます。"
+          },
+          {
+            "type": "improved",
+            "text": "ダウンロード済みのBGMがある場合、音声 / 基本のダウンロードボタンを非表示にしました。"
+          },
+          {
+            "type": "added",
+            "text": "壁紙の右クリックメニューから、アプリが管理するボイス・字幕・実際の画面のサムネイル・資料・使用記録・壁紙本体・配色を個別に消去できます。壁紙本体を削除してもカードは残り、再ダウンロードできます。"
+          },
+          {
+            "type": "added",
+            "text": "壁紙のお気に入りに登録日時を記録し、日時による並べ替えに対応しました。過去の記録に日時がない場合は不明と表示します。"
+          },
+          {
+            "type": "added",
+            "text": "壁紙ツールでCNの壁紙をInternationalに移動します。同じ壁紙がある場合はInternationalを保持し、CNのコピーを削除します。音声ツールでは同じキャラクターの重複ボイスを統合できます。"
+          },
+          {
+            "type": "improved",
+            "text": "壁紙の保存先をInternationalに統一しました。JP・EN・CNの取得元選択と失敗時の切り替えは引き続き利用できます。"
+          },
+          {
+            "type": "fixed",
+            "text": "旧ビルドが保存した空の壁紙音楽設定が、グローバル既定 BGM 設定後も無音のままになる問題を修正しました。空の旧値は既定に従い、明示的なオフは保持します。"
+          },
+          {
+            "type": "added",
+            "text": "「母港」公式リソースのオンライン取得を追加しました。JP / EN / CN 各サーバーのマスターマニフェストから cue/bgm-main.b を特定し、各 CDN から取得・検証したうえで vgmstream で再生可能な音楽にデコードします。"
+          },
+          {
+            "type": "added",
+            "text": "取得後はグローバル既定の BGM として自動登録・再生し、既存の音量、壁紙ごとの選曲・BGM オフ設定を保持します。検証済みファイルのオフライン再利用と破損修復にも対応します。"
+          },
+          {
+            "type": "added",
+            "text": "単一トラックのローカル CRI 音声を読み込み、既存のBGM設定とローカル修復に対応しました。"
+          },
+          {
+            "type": "improved",
+            "text": "BGMの配信元を設定するボタンを削除しました。配布版の配信元はインストールされた音声を削除しても利用できます。"
+          },
+          {
+            "type": "fixed",
+            "text": "BGMとキャラクターボイスの音量スライダーの長さを統一しました。選択したサーバーから再取得し、適用後に未使用の旧ファイルを削除します。"
+          },
+          {
+            "type": "fixed",
+            "text": "ツール / オーディオの「母港」は登録済みのBGMを確認し、配信元がなければ選択中のサーバーに設定できます。検証済みのローカルコピーを再利用できます。"
+          },
+          {
+            "type": "added",
+            "text": "Live2D のアニメーション / フローに探索マップを追加しました。探索済みのポーズやアクションとプレビューを記録します。ベジェ曲線で表示されたルートから操作条件を確認でき、移動、ズーム、現在位置への移動、分岐の折りたたみ、全体表示に対応します。"
+          },
+          {
+            "type": "added",
+            "text": "全種類の壁紙で、UV 内の透明でない全ピクセルが純黒のマスクを検出して非表示にできます。右クリックからの手動指定と専用プレビューにも対応します。"
+          },
+          {
+            "type": "added",
+            "text": "ツール / 壁紙の実際のサムネイル生成で黒いマスクを除外できるようになりました。"
+          },
+          {
+            "type": "improved",
+            "text": "Live2D 探索マップは分岐を八方向に配置し、登録済みのノードを初期表示します。カードをドラッグして位置を変えたり、自動配置に戻したりできます。リソースで定義済みのルートは最初から表示されます。霧の演出と設定を削除しました。"
+          },
+          {
+            "type": "fixed",
+            "text": "Live2D のルートをポーズ安定後の実際の当たり判定で確認します。以前の記録は確認待ちとして保持します。詳細に接続元と接続先のノード数を表示し、短い分岐を接続先の近くに配置します。"
+          },
+          {
+            "type": "fixed",
+            "text": "ポーズ遷移カードへの接続を復元しました。元のポーズ、遷移アニメーション、移動先のポーズをつなぎ、保存済みの探索記録にも対応します。"
+          },
+          {
+            "type": "fixed",
+            "text": "黒いマスクの検出で長方形の輪郭と暗い画素を確認します。中央が透過したマスクに対応し、眉などの不規則なレイヤーを除外します。"
+          },
+          {
+            "type": "fixed",
+            "text": "黒いマスクを非表示にした後の表示内容に合わせて、Spine 壁紙のサムネイルの画角を調整します。縦横比は維持されます。"
+          },
+          {
+            "type": "improved",
+            "text": "テクスチャ検索に簡易表示を追加し、結果のスクロール位置を保持して選択項目を強調表示します。"
+          },
+          {
+            "type": "added",
+            "text": "ツール / 音声でローカルファイルを取り込み、既定のBGMを設定できます。未実装の効果音設定を外し、設定 / フォントに保存ボタンを追加しました。"
+          }
+        ]
+      }
+    },
+    {
+      "version": "1.2.4",
+      "date": "2026-12-20",
+      "changes": {
+        "zh-CN": [
+          {
+            "type": "fixed",
+            "text": "修复动态壁纸图集透明边缘的杂色。Spine 播放、贴图预览和导出使用相同的透明度处理。"
+          },
+          {
+            "type": "added",
+            "text": "动态壁纸支持按资源定义点击或拖动交互区域、播放动作与表情，以及显示交互指导框。"
+          },
+          {
+            "type": "improved",
+            "text": "下载语音可按角色与实际音频来源共用一份文件，保留各换装自己的台词、动作映射与语言。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复关闭点击互动时交互指导也被隐藏的问题。已下载的同角色对象可按实际语音条目引用本地配音，并读取对应换装的字幕。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复动态壁纸动作页的触摸动画一直循环、热区失效和对应语音未播放。动作列表与画面热区统一播放，按骨骼动作事件触发配音与字幕，并在动作结束后返回待机。"
+          },
+          {
+            "type": "fixed",
+            "text": "动态壁纸按当前换装清单补齐缺失的单条交互配音。设置同步显示当前表情，防止连点重启动作，并为身份已确认的旧资源补充官方热区和拖动配置。"
+          },
+          {
+            "type": "added",
+            "text": "动态壁纸支持来源提供的独立粒子与光效层。屏幕中的「显示特效」默认开启，图片和视频导出沿用该设置。"
+          },
+          {
+            "type": "added",
+            "text": "动态壁纸导出新增「应用动态特效」，视频、预览和图片可单独选择是否包含粒子与光效。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复打开壁纸列表和贴图调整页时拖动画面引发的重复重绘。"
+          },
+          {
+            "type": "improved",
+            "text": "优化启动、壁纸索引读写和图层预览，限制图片集缓存中未使用贴图的占用。"
+          },
+          {
+            "type": "added",
+            "text": "工具 / 终端新增系统 CPU、内存、专用显存与程序进程监测。"
+          },
+          {
+            "type": "improved",
+            "text": "动态壁纸只在特效视频有新画面时更新贴图，入场特效播完后释放解码器，关闭特效后释放视频和 GPU 贴图。"
+          },
+          {
+            "type": "added",
+            "text": "设置 / 性能新增「优先使用高性能 GPU」，重启后应用于壁纸播放、预览和导出的 WebView2 进程，并显示当前壁纸的实际 WebGL 显卡。"
+          },
+          {
+            "type": "fixed",
+            "text": "修复七省 · 秽翼天使等多骨骼动态壁纸因主骨骼文件名与皮肤资源名不同而缺少特效。播放和导出按来源清单匹配主骨骼。"
+          }
+        ],
+        "en": [
+          {
+            "type": "fixed",
+            "text": "Correct discolored atlas edges in Spine playback, layer previews and exports."
+          },
+          {
+            "type": "added",
+            "text": "Animated wallpapers support authored click and drag interactions, triggered actions and expressions, and hit-area guides."
+          },
+          {
+            "type": "improved",
+            "text": "Share downloaded voice files by character and source cue while retaining outfit-specific dialogue, action mapping and languages."
+          },
+          {
+            "type": "fixed",
+            "text": "Fix missing Spine guides when pointer interaction is off. Previously downloaded wallpapers can reuse matching local voice clips and load subtitles for the correct outfit."
+          },
+          {
+            "type": "fixed",
+            "text": "Fix Spine action buttons looping touch animations, blocking hotspots and omitting dialogue. The action list and hotspots now share playback, trigger voice and subtitles at authored animation events, and return to idle."
+          },
+          {
+            "type": "fixed",
+            "text": "Spine interactions fetch missing voice clips from the selected outfit, keep the expression control in sync, prevent rapid retriggers and recover authored hotspots for identified legacy imports."
+          },
+          {
+            "type": "added",
+            "text": "Spine wallpapers support separate particle and lighting layers from the source. Show effects is enabled by default under Display and applies to image and video exports."
+          },
+          {
+            "type": "added",
+            "text": "Spine exports can include or omit particle and lighting effects independently for video, preview and images."
+          },
+          {
+            "type": "fixed",
+            "text": "Avoid repeated settings page redraws while panning the wallpaper with the library or layer inspector open."
+          },
+          {
+            "type": "improved",
+            "text": "Streamline startup, library index I/O and layer previews, and bound inactive image textures in the cache."
+          },
+          {
+            "type": "added",
+            "text": "Tools / Terminal displays system CPU, RAM, dedicated GPU memory and application processes."
+          },
+          {
+            "type": "improved",
+            "text": "Upload Spine effect textures on new video frames, release the intro decoder after playback, and release effect videos and GPU textures when effects are disabled."
+          },
+          {
+            "type": "added",
+            "text": "Settings / Performance can prefer the high-performance GPU for WebView2 playback, previews, and exports after restart, and shows the GPU rendering the current wallpaper."
+          },
+          {
+            "type": "fixed",
+            "text": "Restore effects for layered Spine wallpapers such as Archangel of Wings Impure by matching the main skeleton declared by the source for playback and export."
+          }
+        ],
+        "ja": [
+          {
+            "type": "fixed",
+            "text": "Spine の再生、レイヤープレビュー、書き出しでテクスチャ境界の色にじみを修正しました。"
+          },
+          {
+            "type": "added",
+            "text": "動く壁紙で、素材に定義されたクリックやドラッグ、モーション・表情の再生、操作ガイドに対応しました。"
+          },
+          {
+            "type": "improved",
+            "text": "キャラクターと実際の音声ソースが一致するダウンロード音声を共有します。衣装ごとのセリフ、モーション対応、言語は個別に保持します。"
+          },
+          {
+            "type": "fixed",
+            "text": "クリック操作を無効にすると Spine の操作ガイドまで消える問題を修正しました。ダウンロード済みの壁紙で一致する音声を参照し、衣装ごとの字幕を読み込みます。"
+          },
+          {
+            "type": "fixed",
+            "text": "Spine のアクション一覧でタッチモーションがループし、操作範囲とボイスが機能しなくなる問題を修正しました。一覧と操作範囲で再生処理を共通化し、イベントで音声と字幕を再生して待機状態に戻ります。"
+          },
+          {
+            "type": "fixed",
+            "text": "Spine の操作に必要な音声を衣装ごとの一覧から補い、設定の表情を同期します。連打による再始動を抑え、照合済みの旧素材で操作範囲を補完します。"
+          },
+          {
+            "type": "added",
+            "text": "動く壁紙で提供元のパーティクルと光のエフェクトに対応しました。画面設定の「エフェクトを表示」は既定で有効で、画像と動画の書き出しにも反映します。"
+          },
+          {
+            "type": "added",
+            "text": "動く壁紙の動画、プレビュー、画像の書き出しでパーティクルと光のエフェクトの有無を選択できます。"
+          },
+          {
+            "type": "fixed",
+            "text": "壁紙一覧やレイヤー調整を開いたときに、壁紙のドラッグで繰り返し再描画される問題を修正しました。"
+          },
+          {
+            "type": "improved",
+            "text": "起動、壁紙インデックスの入出力、レイヤープレビューを最適化し、未使用テクスチャのキャッシュ容量を制限しました。"
+          },
+          {
+            "type": "added",
+            "text": "ツール / ターミナルにシステム CPU、メモリ、専用 GPU メモリとアプリのプロセスを表示します。"
+          },
+          {
+            "type": "improved",
+            "text": "動く壁紙のエフェクトは動画の新しいフレームに合わせて更新し、入場演出の終了後にデコーダーを解放します。エフェクトをオフにすると動画と GPU テクスチャも解放されます。"
+          },
+          {
+            "type": "added",
+            "text": "設定 / パフォーマンスで、再起動後の WebView2 再生、プレビュー、書き出しに高パフォーマンス GPU を優先できます。現在の壁紙の描画 GPU も表示します。"
+          },
+          {
+            "type": "fixed",
+            "text": "七省の着せ替え「秽翼天使」など、複数の骨格を持つ動く壁紙で、取得元が指定した主骨格に基づいてエフェクトを再生・書き出しできるよう修正しました。"
+          }
+        ]
+      }
+    },
+    {
       "version": "1.2.3",
-      "date": "2026-12-19",
+      "date": "2026-12-20",
       "changes": {
         "zh-CN": [
           {

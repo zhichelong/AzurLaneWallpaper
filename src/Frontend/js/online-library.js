@@ -3,8 +3,8 @@ window.OnlineLibrary=class {
  constructor({send,render,esc,getLibrary=()=>null,getDefaults=()=>({}),getTools=()=>({}),previewToolbar=()=>'',previewProgress=()=>'',renderLocal,setCharacterFavorite,useWallpaper}){Object.assign(this,{send,render,esc,getLibrary,getDefaults,getTools,previewToolbar,previewProgress,renderLocal,setCharacterFavorite,useWallpaper});this.data={items:[],jobs:[]};this.query='';this.kind='all';this.filters={kinds:['live2d','spine','picture'],identity:'all',availability:'all',preview:'all'};this.serverOverride=null;this.edition='all';this.ownership='all';this.group='ownership';this.dateUnit='month';this.dateCount=1;this.page=0;this.direction='asc';this.sort='name';this.ranks=new Map();this.groupRanks=new Map();this.randomScope={groups:true,items:true};try{Object.assign(this.randomScope,JSON.parse(localStorage.getItem('alw.online.sortScope')||'{}'));}catch{}try{const saved=JSON.parse(localStorage.getItem('alw.online.dateGrouping'));if(saved){const {unit,count}=ResourceCatalogIndex.dateGroupOptions(saved.unit,saved.count);this.dateUnit=unit;this.dateCount=count;}}catch{}this.historyFilter=null;this.characterFavoritesView=false;this.selectedSources=new Map();this.selected=new Set();this.pendingPlan=null;this.expectedOptions=null;this.error=null;}
  get server(){return this.serverOverride||this.getDefaults().downloads?.server||'JP';}
  set server(value){this.serverOverride=value;}
- downloadDefaults(kind){const d=this.getDefaults().downloads||{},c=d.contents?.[kind]||{};return {voice:c.voice??kind==='live2d',languages:c.languages??(kind==='live2d'?['CN','JP','EN']:[]),voiceServer:d.voiceServer&&d.voiceServer!=='auto'?d.voiceServer:null,voiceVariant:d.voiceVariant||1,autoFallback:d.autoFallback!==false,includeCn:Boolean(d.includeCn)};}
- receive(value){const items=value.items||this.data.items;this.data={...this.data,...value,items};const p=value.plan,o=this.expectedOptions;if(this.pendingPlan&&p?.id!==this.previousPlanId&&p?.key===this.pendingPlan&&(!o||((p.requestedServer||p.server)===o.server&&p.mode===(o.mode||'download')&&(p.replaceItemId??null)===(o.replaceItemId||null)&&p.voice===o.voice&&(!o.voiceServer||p.voiceServer===o.voiceServer)&&(!o.voiceVariant||p.voiceVariant===o.voiceVariant)&&Boolean(p.relatedPlans?.length)===Boolean(o.includeCn&&p.server!=='CN')&&JSON.stringify(p.languages)===JSON.stringify(o.languages))))this.paintPlan(p);}
+ downloadDefaults(kind){const d=this.getDefaults().downloads||{},c=d.contents?.[kind]||{};return {voice:c.voice??kind==='live2d',languages:c.languages??(kind==='live2d'?['CN','JP','EN']:[]),voiceServer:d.voiceServer&&d.voiceServer!=='auto'?d.voiceServer:null,voiceVariant:d.voiceVariant||1,autoFallback:d.autoFallback!==false};}
+ receive(value){const items=value.items||this.data.items;this.data={...this.data,...value,items};const p=value.plan,o=this.expectedOptions;if(this.pendingPlan&&p?.id!==this.previousPlanId&&p?.key===this.pendingPlan&&(!o||((p.requestedServer||p.server)===o.server&&p.mode===(o.mode||'download')&&(p.replaceItemId??null)===(o.replaceItemId||null)&&p.voice===o.voice&&(!o.voiceServer||p.voiceServer===o.voiceServer)&&(!o.voiceVariant||p.voiceVariant===o.voiceVariant)&&JSON.stringify(p.languages)===JSON.stringify(o.languages))))this.paintPlan(p);}
  type(kind){return ({live2d:'Live2D',spine:'动态壁纸',picture:'图片集'})[kind]||kind;}
  title(item){return WallpaperPolicy.title(item);}
 
@@ -21,7 +21,7 @@ window.OnlineLibrary=class {
  shuffle(){this.groupRanks=new Map([...new Set(this.rows().map(r=>this.groupOf(r).key))].map(k=>[k,Math.random()]));const keys=this.rows().map(r=>r.key);for(let n=keys.length-1;n>0;n--){const j=Math.floor(Math.random()*(n+1));[keys[n],keys[j]]=[keys[j],keys[n]];}this.ranks=new Map(keys.map((key,n)=>[key,n]));}
  card(row){
   const e=this.esc,i=row.remote;
-  if(row.local&&(!i||row.owned))return this.renderLocal(row.local,{onlineKey:i?.key,catalogKey:row.key,versionCount:row.locals.length,coverUrl:i?.coverUrl,catalogRow:row});
+  if(row.local&&(!i||row.owned||row.local.clearedDownloadKey))return this.renderLocal(row.local,{onlineKey:i?.key,catalogKey:row.key,versionCount:row.locals.length,coverUrl:i?.coverUrl,catalogRow:row});
   return `<article class="resource-card online-card" data-catalog-key="${e(row.key)}" data-online-key="${e(i.key)}" data-card-rarity="${e(WallpaperPolicy.cardRarity(i,row))}" tabindex="0" aria-label="${e(row.title)} · 查看详情"><div class="resource-cover"><img src="${e(i.coverUrl)}" alt="角色头像" loading="lazy" onerror="this.style.display='none'">${this.getTools().cardFields?.some(f=>f.key==='type')?`<span class="resource-kind" style="color:${e(this.getTools().cardFields.find(f=>f.key==='type').color)}">${this.type(i.kind)}</span>`:''}<label class="online-check"><input type="checkbox" data-online-check="${e(i.key)}" ${this.selected.has(i.key)?'checked':''} aria-label="选择 ${e(row.title)}"></label></div><div class="resource-card-body">${this.getTools().cardFields?.some(f=>f.key==='name')?`<h3 data-i18n-ignore style="color:${e(this.getTools().cardFields.find(f=>f.key==='name').color)}">${e(row.title)}</h3>`:''}${this.getTools().cardFields?.some(f=>f.key==='name')?`<p class="resource-original">${e(i.asset)}</p>`:''}<p class="resource-card-meta">${WallpaperPolicy.cardMeta(i,this.getTools(),e,row)}<span>${row.hasLocal?'另有本地版本':'未拥有'}</span></p></div><div class="resource-card-actions"><button class="primary-button" data-online-plan="${e(i.key)}">${row.hasLocal?'查看版本 / 下载':'下载'}</button><button class="resource-icon" data-character-favorite="${e(i.groupId||'')}" data-character-enabled="${!row.characterFavorite}" title="${row.characterFavorite?'取消收藏角色':'收藏角色'}" ${i.groupId?'':'disabled'}>${row.characterFavorite?'♥':'♡'}</button><button class="resource-icon" data-online-metadata="${e(i.key)}" title="补充此对象资料">ⓘ</button><button class="resource-icon" data-online-wiki="${e(i.key)}" title="查看Wiki">↗</button></div></article>`;
  }
  characterButton(groupId,label='收藏角色'){
@@ -29,11 +29,22 @@ window.OnlineLibrary=class {
   const saved=(this.getLibrary()?.characterFavorites||[]).some(c=>String(c.groupId)===String(groupId));
   return `<button class="subtle-button" data-character-favorite="${this.esc(groupId)}" data-character-enabled="${!saved}">${saved?'♥ 已收藏角色':label}</button>`;
  }
+ metadataStatus(){
+  const messages=(this.data.wikiNotices||[]).map(({template,values})=>AppI18n.format(template,values||{}));
+  if(!messages.length)return '';
+  const resource=this.catalogResource(this.data.wikiResourceKey);
+  return [resource&&this.title(resource),...messages].filter(Boolean).join(' · ');
+ }
+ catalogueStatus(){
+  const notice=this.data.catalogueNotice;
+  return notice?AppI18n.format(notice.template,notice.values||{}):AppI18n.translate(this.data.summary);
+ }
+ operationStatus(){return [this.catalogueStatus(),this.metadataStatus()].filter(Boolean).join(' · ');}
  updateStatus(){
   const refresh=document.querySelector('#onlineRefresh'),metadata=document.querySelector('#onlineMetadata'),status=document.querySelector('#onlineOperationStatus');
   if(refresh){refresh.disabled=Boolean(this.data.busy);refresh.textContent=this.data.busy?'正在刷新…':'刷新在线目录';}
   if(metadata){metadata.disabled=Boolean(this.data.wikiBusy||this.data.metadataKey);metadata.textContent=metadata.disabled?'正在补充资料…':'补充皮肤资料';}
-  if(status)status.textContent=[this.data.summary,this.data.wikiSummary].filter(Boolean).join(' · ');
+  if(status)status.textContent=this.operationStatus();
  }
  showHistory(){
   document.querySelector('.catalog-history-dialog')?.close();
@@ -49,7 +60,7 @@ window.OnlineLibrary=class {
   clear.onclick=()=>{
    if(!window.confirm('清理所有新增为 0 的成功刷新记录，包括仅有资料变化或移除的记录？'))return;
    clear.disabled=true;
-   dialog.querySelector('[data-history-status]').textContent='正在清理刷新记录…';
+   dialog.querySelector('[data-history-status]').textContent=AppI18n.translate('正在清理刷新记录…');
    this.send('online.history.clearEmpty');
   };
   dialog.showModal();
@@ -61,13 +72,17 @@ window.OnlineLibrary=class {
    this.historyFilter=null;this.page=0;this.render();
   }
   if(!dialog)return;
-  dialog.querySelector('[data-history-status]').textContent=error||(removed==null?'':'已清理 '+removed+' 条刷新记录');
+  const status=dialog.querySelector('[data-history-status]');
+  status.dataset.i18nIgnore='';
+  status.textContent=error?AppI18n.translate(error):removed==null?'':AppI18n.format('已清理 {count} 条刷新记录',{count:removed});
   const clear=dialog.querySelector('[data-history-clear-empty]');
   if(error){clear.disabled=false;return;}
   const latest=[...records].reverse();
   const count=records.filter(record=>record.status==='completed'&&!record.baseline&&!record.added.length).length;
   clear.disabled=!count||this.data.busy;
-  dialog.querySelector('[data-history-count]').textContent='共 '+records.length+' 条记录';
+  const total=dialog.querySelector('[data-history-count]');
+  total.dataset.i18nIgnore='';
+  total.textContent=AppI18n.format('共 {count} 条记录',{count:records.length});
   const list=dialog.querySelector('[data-history-list]');
   const scroll=list.scrollTop;
   list.innerHTML=latest.length?latest.map(record=>this.historyRecordHtml(record)).join(''):'<p>暂无刷新记录</p>';
@@ -83,15 +98,16 @@ window.OnlineLibrary=class {
  historyRecordHtml(record){
   const e=this.esc;
   let summary,actions='';
-  if(record.status==='failed')summary=e('刷新失败 · '+record.error);
-  else if(record.baseline)summary='已建立首次目录基线，共 '+record.total+' 项';
+  if(record.status==='failed')summary=AppI18n.format('刷新失败 · {error}',{error:record.error});
+  else if(record.baseline)summary=AppI18n.format('已建立首次目录基线，共 {total} 项',{total:record.total});
   else{
-   summary='新增 '+record.added.length+' 项 · 资料变化 '+record.changed.length+' 项 · 移除 '+record.removed.length+' 项';
+   summary=AppI18n.format('新增 {added} 项 · 资料变化 {changed} 项 · 移除 {removed} 项',
+    {added:record.added.length,changed:record.changed.length,removed:record.removed.length});
    actions=`<div class="resource-actions">${[['added','查看新增',record.added],['changed','查看资料变化',record.changed]].map(([kind,label,rows])=>
     `<button class="subtle-button" data-history-record="${e(record.id)}" data-history-kind="${kind}" ${rows.length?'':'disabled'}>${label}</button>`).join('')}</div>`;
-   if(record.removed.length)actions+=`<details><summary>查看已移除条目</summary><ul>${record.removed.map(i=>`<li data-i18n-ignore>${e(i.title||i.asset)} · ${e(i.key)}</li>`).join('')}</ul></details>`;
+   if(record.removed.length)actions+=`<details><summary>查看已移除条目</summary><ul>${record.removed.map(i=>`<li data-i18n-ignore>${e(this.title(i))} · ${e(i.key)}</li>`).join('')}</ul></details>`;
   }
-  return `<section class="catalog-record"><strong>${e(new Date(record.at).toLocaleString())}</strong><p>${summary}${record.recovered?' · 根据历史缓存恢复':''}</p>${actions}</section>`;
+  return `<section class="catalog-record"><strong>${e(new Date(record.at).toLocaleString(AppI18n.language))}</strong><p data-i18n-ignore>${e(summary)}${record.recovered?' · '+e(AppI18n.translate('根据历史缓存恢复')):''}</p>${actions}</section>`;
  }
 
  submitBatch(keys,server,sources={}){
@@ -115,9 +131,9 @@ window.OnlineLibrary=class {
   const activeOnPage=active&&active.first<this.page*pageSize+visible.length&&active.first+active.count>this.page*pageSize;
   this.groupNavigation={groups:[...groups.values()],pageSize,index:activeOnPage?active.index:rowGroups.get(visible[0])?.index||1,scrollTop:null};
   return `<section class="online-library"><header class="resource-heading"><div><h1>${this.characterFavoritesView?'收藏角色':'全部壁纸'}</h1><p><span data-i18n-ignore>${e(AppI18n.format('共 {total} 项',{total:all.length}))}${grouped?' · '+e(AppI18n.format('{count} 组',{count:groupCount})):''} · ${e(AppI18n.format('{total} 项已拥有',{total:all.filter(r=>r.owned).length}))}</span>${this.data.fetchedAt?' · 目录更新 '+new Date(this.data.fetchedAt).toLocaleString(AppI18n.language):''}</p></div><div class="online-header-actions"><button id="onlineHistory" class="subtle-button">刷新记录</button><button id="onlineMetadata" class="subtle-button" ${this.data.wikiBusy?'disabled':''}>${this.data.wikiBusy?'正在补充资料…':'补充皮肤资料'}</button><button id="onlineRefresh" class="subtle-button" ${this.data.busy?'disabled':''}>${this.data.busy?'正在刷新…':'刷新在线目录'}</button></div></header>
-   <p id="onlineOperationStatus" class="online-offline" role="status" aria-live="polite">${e([this.data.summary,this.data.wikiSummary].filter(Boolean).join(' · '))}</p>
-   ${this.historyFilter?`<div class="resource-actions"><span>正在查看本次${this.historyFilter.kind==='added'?'新增':'资料变化'} · ${this.historyFilter.keys.length} 项</span><button id="onlineHistoryClear" class="subtle-button">返回全部</button></div>`:''}
-   ${this.previewToolbar()}${this.previewProgress()}${this.getLibrary()?.thumbnailProgress?`<div class="resource-progress"><span>${this.esc(this.getLibrary().thumbnailProgress)}</span><button id="cancelThumbnails" class="subtle-button" ${this.getLibrary().thumbnailBusy?'':'hidden'}>停止生成</button></div>`:''}${this.data.wikiSummary?`<p class="online-offline">${e(this.data.wikiSummary)}</p>`:''}${this.error||this.data.error?`<p class="online-error">${e(this.error||this.data.error)} · 已有本地资源仍可使用。</p>`:''}${this.data.batchSummary?`<p class="online-error">${e(this.data.batchSummary)}。已有对象可在下载详情中直接使用或补充组件。</p>`:''}
+   <p id="onlineOperationStatus" class="online-offline" role="status" aria-live="polite" data-i18n-ignore>${e(this.operationStatus())}</p>
+   ${this.historyFilter?`<div class="resource-actions"><span data-i18n-ignore>${e(AppI18n.format(this.historyFilter.kind==='added'?'正在查看本次新增 · {count} 项':'正在查看本次资料变化 · {count} 项',{count:this.historyFilter.keys.length}))}</span><button id="onlineHistoryClear" class="subtle-button">返回全部</button></div>`:''}
+   ${this.previewToolbar()}${this.previewProgress()}${this.getLibrary()?.thumbnailProgress?`<div class="resource-progress"><span>${this.esc(this.getLibrary().thumbnailProgress)}</span><button id="cancelThumbnails" class="subtle-button" ${this.getLibrary().thumbnailBusy?'':'hidden'}>停止生成</button></div>`:''}${this.error||this.data.error?`<p class="online-error">${e(this.error||this.data.error)} · 已有本地资源仍可使用。</p>`:''}${this.data.batchSummary?`<p class="online-error">${e(this.data.batchSummary)}。已有对象可在下载详情中直接使用或补充组件。</p>`:''}
    <div class="resource-toolbar online-toolbar"><label class="resource-search"><span class="sr-only">搜索全部壁纸</span><input id="onlineQuery" class="text-control" placeholder="搜索角色、皮肤、备注、资源名或 ID" value="${e(this.query)}"></label>
    ${LibraryUi.filterHtml('online',this.filters,e,[...this.data.items,...(this.getLibrary()?.catalog?.items||[])])}
    ${WallpaperPolicy.sortHtml('online',this.sort,e,this.randomScope,this.group!=='none',this.filters.palette)}
@@ -198,10 +214,10 @@ window.OnlineLibrary=class {
    groupNavigation.onsubmit=event=>{event.preventDefault();this.jumpToGroup(Number($('#onlineGroupJump').value),go.id);};
   }
   document.querySelectorAll('[data-online-ownership]').forEach(e=>e.onchange=()=>{this.ownership=e.dataset.onlineOwnership;this.page=0;this.render();});
-  $('#onlineMetadata')?.addEventListener('click',()=>{this.data.wikiBusy=true;this.data.wikiSummary='正在补充皮肤资料…';this.updateStatus();this.send('online.metadata.refresh')});
+  $('#onlineMetadata')?.addEventListener('click',()=>{this.data.wikiBusy=true;this.data.wikiResourceKey=null;this.data.wikiNotices=[{template:'正在补充皮肤资料…'}];this.updateStatus();this.send('online.metadata.refresh')});
   $('#onlineHistory')?.addEventListener('click',()=>this.showHistory());
   $('#onlineHistoryClear')?.addEventListener('click',()=>{this.historyFilter=null;this.page=0;this.render()});
-  $('#onlineRefresh')?.addEventListener('click',()=>{this.error=null;this.data.busy=true;this.data.summary='正在请求在线目录…';this.updateStatus();this.send('online.refresh')});
+  $('#onlineRefresh')?.addEventListener('click',()=>{this.error=null;this.data.busy=true;this.data.catalogueNotice=null;this.data.summary='正在请求在线目录…';this.updateStatus();this.send('online.refresh')});
   $('#onlineQuery')?.addEventListener('change',ev=>{this.query=ev.target.value;this.page=0;this.render()});
   for(const [id,key]of [['onlineEdition','edition'],['onlineGroup','group'],['onlineSort','sort']])$('#'+id)?.addEventListener('change',ev=>{
    this[key]=ev.target.value;
@@ -228,7 +244,7 @@ window.OnlineLibrary=class {
   $('#onlineQueue')?.addEventListener('click',()=>{window.__SETTINGS__.state.tabId='downloads';this.render()});
   document.querySelectorAll('[data-online-plan]').forEach(b=>b.onclick=()=>this.plan(b.dataset.onlinePlan));
   document.querySelectorAll('[data-character-favorite]').forEach(b=>b.onclick=()=>this.setCharacterFavorite(b.dataset.characterFavorite,b.dataset.characterEnabled==='true'));
-  document.querySelectorAll('[data-online-metadata]').forEach(b=>b.onclick=()=>{this.data.wikiSummary='正在补充此对象资料…';this.updateStatus();this.send('online.metadata.item',{key:b.dataset.onlineMetadata})});
+  document.querySelectorAll('[data-online-metadata]').forEach(b=>b.onclick=()=>{this.data.wikiResourceKey=b.dataset.onlineMetadata;this.data.wikiNotices=[{template:'正在补充此对象资料…'}];this.updateStatus();this.send('online.metadata.item',{key:b.dataset.onlineMetadata})});
   for(const card of document.querySelectorAll('.online-card[data-online-key]')){
    const show=()=>{const item=this.data.items.find(entry=>entry.key===card.dataset.onlineKey);if(item)this.showResourceInfo(item);};
    card.onclick=event=>{if(!event.target.closest('button,input,label,a'))show();};
@@ -284,32 +300,36 @@ window.OnlineLibrary=class {
  plan(key,options={}){
   document.querySelector('.download-dialog')?.close();this.previousPlanId=this.data.plan?.id;this.pendingPlan=key;this.error=null;
   const item=this.data.items.find(i=>i.key===key),servers=item?.servers||['JP'],wanted=this.edition==='CN'?'CN':this.edition==='International'&&this.server==='CN'?'JP':this.server,server=servers.includes(wanted)?wanted:servers.find(s=>this.edition!=='International'||s!=='CN')||servers[0];
-  const kind=item?.kind||key.split(':')[0];this.expectedOptions={key,server,...this.downloadDefaults(kind),...options};if(this.expectedOptions.mode&&this.expectedOptions.mode!=='download'||server==='CN'||!servers.includes('CN'))this.expectedOptions.includeCn=false;
+  const kind=item?.kind||key.split(':')[0];this.expectedOptions={key,server,...this.downloadDefaults(kind),...options};
   const d=document.createElement('dialog');d.className='download-dialog';d.innerHTML='<header><h2>下载资源</h2><button data-close class="resource-icon" aria-label="关闭">×</button></header><div class="download-content">正在核对本地资源与文件依赖…</div>';document.body.append(d);d.querySelector('[data-close]').onclick=()=>d.close();d.addEventListener('close',()=>{d.remove();if(this.pendingPlan===key){this.pendingPlan=null;this.expectedOptions=null;}});d.showModal();this.requestPlan();
  }
- paintPlan(plan){const d=document.querySelector('.download-dialog');if(!d||d.dataset.plan===JSON.stringify(plan))return;d.dataset.plan=JSON.stringify(plan);const e=this.esc,item=this.data.items.find(i=>i.key===plan.key);const body=d.querySelector('.download-content');body.innerHTML=`<h3>${e(item?this.title(item):plan.key)}</h3><p>${this.type(item?.kind)} · 皮肤 ${e(item?.skinId)}</p>${item?.wikiInfo?.date?`<p>Wiki 收录实装时间：${e(item.wikiInfo.date)}（未区分服务器） · <a href="${e(item.wikiInfo.sourceUrl)}" target="_blank" rel="noopener">来源</a></p>`:''}<label class="download-server">下载来源 <select id="downloadServer" class="select-control">${(item?.servers||[plan.server]).map(server=>`<option value="${server}" ${server===plan.server?'selected':''}>${{JP:'日本 JP',EN:'国际 EN',CN:'中国 CN'}[server]||server}</option>`).join('')}</select></label>${plan.mode!=='supplement'?`<label class="download-fallback"><input id="downloadAutoFallback" type="checkbox" ${plan.autoFallback?'checked':''}> 失败后尝试其他服务器</label>`:''}${plan.server==='CN'?'<p>中国服务器版本可能存在内容差异，已有海外副本会保留。</p>':plan.mode==='download'&&item?.servers.includes('CN')?`<label class="download-also-cn"><input id="downloadAlsoCn" type="checkbox" ${plan.relatedPlans?.length?'checked':''}> 同时保存中国服务器版本</label>`:''}<p>海外版本只选择一个来源；JP / EN 的资源更新进度可能不同。中国与海外版本分别保存在 CN / International。</p>
-   ${plan.localMatches.length?`<section class="download-owned"><strong>${plan.mode==='supplement'?'为现有本地对象补充组件':'本地已有相关资源'}</strong>${plan.localMatches.map((m,index)=>`<p>${e(m.path)}<br><small>${m.sameServer?'同一服务器':m.server?'已有 '+e(m.server)+' 版':'来源服务器未确认'} · ${m.match==='identity_conflict'?'身份冲突，未自动关联':!m.confirmed?'同名候选，身份待核对':m.valid?'引用完整':'引用缺失'}${m.variant==='hx'?' · HX 版本':''}</small><span class="download-match-actions"><button class="subtle-button" data-match="${index}" ${!m.valid?'disabled':''}>直接使用本地</button>${m.id&&m.confirmed?`<button class="subtle-button" data-repair="${e(m.id)}">重新下载／修复</button>`:''}${plan.mode!=='supplement'?`<button class="subtle-button" data-supplement="${index}" ${!m.valid?'disabled':''}>仅补充语音／资料</button>`:''}</span></p>`).join('')}<p>${plan.mode==='supplement'?'保留原模型、收藏和设置；仅下载所选组件并关联至这个对象。':'先核对已有对象；直接使用、补充组件或另外下载所选版本。'}</p></section>`:''}
+ paintPlan(plan){const d=document.querySelector('.download-dialog');if(!d||d.dataset.plan===JSON.stringify(plan))return;d.dataset.plan=JSON.stringify(plan);const e=this.esc,item=this.data.items.find(i=>i.key===plan.key);const body=d.querySelector('.download-content'),reuse=plan.mode==='download'&&plan.installedPath;body.innerHTML=`<h3>${e(item?this.title(item):plan.key)}</h3><p>${this.type(item?.kind)} · 皮肤 ${e(item?.skinId)}</p>${item?.wikiInfo?.date?`<p>Wiki 收录实装时间：${e(item.wikiInfo.date)}（未区分服务器） · <a href="${e(item.wikiInfo.sourceUrl)}" target="_blank" rel="noopener">来源</a></p>`:''}<label class="download-server">下载来源 <select id="downloadServer" class="select-control">${(item?.servers||[plan.server]).map(server=>`<option value="${server}" ${server===plan.server?'selected':''}>${{JP:'日本 JP',EN:'国际 EN',CN:'中国 CN'}[server]||server}</option>`).join('')}</select></label>${plan.mode!=='supplement'?`<label class="download-fallback"><input id="downloadAutoFallback" type="checkbox" ${plan.autoFallback?'checked':''}> 失败后尝试其他服务器</label>`:''}<p>同一壁纸只下载一份，JP、EN 和 CN 可作为下载来源。</p>
+   ${plan.localMatches.length?`<section class="download-owned"><strong>${plan.mode==='supplement'?'为现有本地对象补充组件':'本地已有相关资源'}</strong>${plan.localMatches.map((m,index)=>`<p>${e(m.path)}<br><small>${m.sameServer?'同一服务器':m.server?'已有 '+e(m.server)+' 版':'来源服务器未确认'} · ${m.match==='identity_conflict'?'身份冲突，未自动关联':!m.confirmed?'同名候选，身份待核对':m.valid?'引用完整':'引用缺失'}${m.variant==='hx'?' · HX 版本':''}</small><span class="download-match-actions"><button class="subtle-button" data-match="${index}" ${!m.valid?'disabled':''}>直接使用本地</button>${m.id&&m.confirmed?`<button class="subtle-button" data-repair="${e(m.id)}">重新下载／修复</button>`:''}${plan.mode!=='supplement'?`<button class="subtle-button" data-supplement="${index}" ${!m.valid?'disabled':''}>仅补充语音／资料</button>`:''}</span></p>`).join('')}<p>${plan.mode==='supplement'?'保留原模型、收藏和设置；仅下载所选组件并关联至这个对象。':'可直接使用已有对象，或单独补充语音和资料。'}</p></section>`:''}
    ${plan.warning?`<p class="online-error">${e(plan.warning)}</p>`:''}
-   <div class="download-options"><div class="download-voice-options"><label>配音资源来源 <select id="downloadVoiceServer" class="select-control">${['auto','JP','CN','EN'].map(server=>`<option value="${server}" ${server===(plan.voiceFollowsServer?'auto':plan.voiceServer||plan.server)?'selected':''}>${server==='auto'?'跟随实际资源服务器':server}</option>`).join('')}</select></label><label>配音 <select id="downloadVoiceVariant" class="select-control">${Object.entries(Object.keys(plan.voiceOptions||{}).length?plan.voiceOptions:{[plan.voiceVariant||1]:plan.voiceVariant>1?'配音 '+plan.voiceVariant+'（待核对）':'来源默认配音'}).map(([id,label])=>`<option value="${id}" ${Number(id)===plan.voiceVariant?'selected':''}>${e(label)}</option>`).join('')}</select></label></div><label><input id="downloadVoice" type="checkbox" ${plan.voice?'checked':''}> 包含来源提供的角色语音</label><div class="download-languages"><span>台词文字</span>${['CN','JP','EN'].map(lang=>`<label><input data-download-language="${lang}" type="checkbox" ${plan.languages.includes(lang)?'checked':''}>${{CN:'中文',JP:'日文',EN:'英文'}[lang]}</label>`).join('')}</div><p>资源服务器、配音语言和台词文字分别以来源实际提供的内容为准；缺失文字保持为空。</p></div>
+   ${reuse?'<p>已有程序下载的副本。可直接使用，或单独补充语音和台词。</p>':`<div class="download-options"><div class="download-voice-options"><label>配音资源来源 <select id="downloadVoiceServer" class="select-control">${['auto','JP','CN','EN'].map(server=>`<option value="${server}" ${server===(plan.voiceFollowsServer?'auto':plan.voiceServer||plan.server)?'selected':''}>${server==='auto'?'跟随实际资源服务器':server}</option>`).join('')}</select></label><label>配音 <select id="downloadVoiceVariant" class="select-control">${Object.entries(Object.keys(plan.voiceOptions||{}).length?plan.voiceOptions:{[plan.voiceVariant||1]:plan.voiceVariant>1?'配音 '+plan.voiceVariant+'（待核对）':'来源默认配音'}).map(([id,label])=>`<option value="${id}" ${Number(id)===plan.voiceVariant?'selected':''}>${e(label)}</option>`).join('')}</select></label></div><label><input id="downloadVoice" type="checkbox" ${plan.voice?'checked':''}> 包含来源提供的角色语音</label><div class="download-languages"><span>台词文字</span>${['CN','JP','EN'].map(lang=>`<label><input data-download-language="${lang}" type="checkbox" ${plan.languages.includes(lang)?'checked':''}>${{CN:'中文',JP:'日文',EN:'英文'}[lang]}</label>`).join('')}</div><p>资源服务器、配音语言和台词文字分别以来源实际提供的内容为准；缺失文字保持为空。</p></div>
    <p>${plan.files.length} 个远程文件 + ${plan.generatedFiles.length} 个配置文件 · ${plan.files.every(f=>f.bytes!=null)?(plan.files.reduce((sum,f)=>sum+f.bytes,0)/1048576).toFixed(1)+' MiB':plan.files.some(f=>f.bytes!=null)?'已知 '+(plan.files.reduce((sum,f)=>sum+(f.bytes||0),0)/1048576).toFixed(1)+' MiB，部分大小未知':plan.estimateComplete?'来源未提供文件大小':'大小待查询'} <button id="estimateDownload" class="subtle-button">查询大小</button></p><details><summary>查看文件清单</summary>${plan.files.map(f=>`<div class="download-file">${e(f.relative)}${f.bytes!=null?' · '+(f.bytes/1024).toFixed(0)+' KiB':''}</div>`).join('')}</details>
-   <p class="library-path">保存到：${e(plan.destination)}</p>${(plan.relatedPlans||[]).map(r=>`<section class="download-secondary-plan"><strong>同时下载 ${e(r.server)} 版本</strong><p>${r.files.length} 个远程文件 + ${r.generatedFiles.length} 个配置文件${r.files.every(f=>f.bytes!=null)?' · '+(r.files.reduce((sum,f)=>sum+f.bytes,0)/1048576).toFixed(1)+' MiB':''}</p><p class="library-path">${e(r.destination)}</p>${r.warning?`<p>${e(r.warning)}</p>`:''}</section>`).join('')}<p>${plan.forceDownload?'向当前来源核对全部文件；来源返回304且本地SHA256一致时复用，否则重新获取。校验成功后才更新资源引用。':'下载已转换资源；已有托管文件经 SHA256 核对后复用。'} 来源未提供全量校验码，原始外部文件保留。</p>${plan.replaceItemId?`<p id="redownloadTarget">修复对象：${e(plan.targetPath)}<br>保留收藏、备注和对象ID；成功后使用上方托管资源。</p>`:''}${plan.mode==='download'?'<label><input id="forceRedownload" type="checkbox"> 重新下载全部文件（跳过已有文件复用）</label>':''}
-   <button id="confirmDownload" class="primary-button">${plan.mode==='redownload'?plan.replaceItemId?'重新下载并修复此对象':'重新下载全部文件':plan.mode==='supplement'?'补充到现有对象':plan.localMatches.length?'另外下载所选版本':'加入下载队列'}</button>`;
+   <p class="library-path">保存到：${e(plan.destination)}</p><p>${plan.forceDownload?'向当前来源核对全部文件；来源返回304且本地SHA256一致时复用，否则重新获取。校验成功后才更新资源引用。':'下载已转换资源；已有托管文件经 SHA256 核对后复用。'} 来源未提供全量校验码，原始外部文件保留。</p>`}${plan.replaceItemId?`<p id="redownloadTarget">修复对象：${e(plan.targetPath)}<br>保留收藏、备注和对象ID；成功后使用上方托管资源。</p>`:''}${plan.mode==='download'?'<label><input id="forceRedownload" type="checkbox"> 重新下载全部文件（跳过已有文件复用）</label>':''}
+   <button id="confirmDownload" class="primary-button">${plan.mode==='redownload'?plan.replaceItemId?'重新下载并修复此对象':'重新下载全部文件':plan.mode==='supplement'?'补充到现有对象':reuse?'使用已下载壁纸':'加入下载队列'}</button>`;
   body.querySelectorAll('[data-repair]').forEach(b=>b.onclick=()=>this.plan(plan.key,{server:plan.server,mode:'redownload',replaceItemId:b.dataset.repair,voice:plan.voice,languages:plan.languages}));
   body.querySelectorAll('[data-match]').forEach((b,index)=>b.onclick=()=>{this.send('online.link',{key:plan.key,server:plan.server,path:plan.localMatches[index].path});d.close()});
-  const update=(path=plan.targetPath)=>{this.previousPlanId=plan.id;this.expectedOptions={key:plan.key,server:body.querySelector('#downloadServer').value,voice:body.querySelector('#downloadVoice').checked,voiceServer:body.querySelector('#downloadVoiceServer').value==='auto'?null:body.querySelector('#downloadVoiceServer').value,autoFallback:body.querySelector('#downloadAutoFallback')?.checked??false,voiceVariant:Number(body.querySelector('#downloadVoiceVariant').value)||plan.voiceVariant||1,languages:[...body.querySelectorAll('[data-download-language]:checked')].map(b=>b.dataset.downloadLanguage),mode:plan.mode==='redownload'?'redownload':path?'supplement':'download',replaceItemId:plan.replaceItemId,includeCn:!path&&body.querySelector('#downloadServer').value!=='CN'&&Boolean(body.querySelector('#downloadAlsoCn')?.checked),path};body.querySelector('#confirmDownload').disabled=true;body.querySelector('#confirmDownload').textContent='正在更新清单…';this.requestPlan();};
+  const update=(path=plan.targetPath)=>{this.previousPlanId=plan.id;this.expectedOptions={key:plan.key,server:body.querySelector('#downloadServer').value,voice:body.querySelector('#downloadVoice')?.checked??plan.voice,voiceServer:body.querySelector('#downloadVoiceServer')?.value==='auto'||!body.querySelector('#downloadVoiceServer')?null:body.querySelector('#downloadVoiceServer').value,autoFallback:body.querySelector('#downloadAutoFallback')?.checked??false,voiceVariant:Number(body.querySelector('#downloadVoiceVariant')?.value)||plan.voiceVariant||1,languages:reuse?plan.languages:[...body.querySelectorAll('[data-download-language]:checked')].map(b=>b.dataset.downloadLanguage),mode:plan.mode==='redownload'?'redownload':path?'supplement':'download',replaceItemId:plan.replaceItemId,path};body.querySelector('#confirmDownload').disabled=true;body.querySelector('#confirmDownload').textContent='正在更新清单…';this.requestPlan();};
   body.querySelectorAll('[data-supplement]').forEach(b=>b.onclick=()=>update(plan.localMatches[Number(b.dataset.supplement)].path));
-  body.querySelector('#downloadAutoFallback')?.addEventListener('change',()=>update());body.querySelector('#downloadVoiceServer').onchange=()=>{body.querySelector('#downloadVoiceVariant').value='1';update();};body.querySelector('#downloadVoiceVariant').onchange=()=>update();body.querySelector('#downloadServer').onchange=()=>update();body.querySelector('#downloadAlsoCn')?.addEventListener('change',()=>update());body.querySelector('#downloadVoice').onchange=()=>update();body.querySelectorAll('[data-download-language]').forEach(b=>b.onchange=()=>update());
-  body.querySelector('#estimateDownload').onclick=ev=>{ev.target.disabled=true;ev.target.textContent='查询中…';this.send('online.estimate');};
+  body.querySelector('#downloadAutoFallback')?.addEventListener('change',()=>update());body.querySelector('#downloadVoiceServer')?.addEventListener('change',()=>{body.querySelector('#downloadVoiceVariant').value='1';update();});body.querySelector('#downloadVoiceVariant')?.addEventListener('change',()=>update());body.querySelector('#downloadServer').onchange=()=>update();body.querySelector('#downloadVoice')?.addEventListener('change',()=>update());body.querySelectorAll('[data-download-language]').forEach(b=>b.onchange=()=>update());
+  body.querySelector('#estimateDownload')?.addEventListener('click',ev=>{ev.target.disabled=true;ev.target.textContent='查询中…';this.send('online.estimate');});
   body.querySelector('#forceRedownload')?.addEventListener('change',()=>this.plan(plan.key,{server:plan.server,voice:plan.voice,languages:plan.languages,autoFallback:plan.autoFallback,voiceServer:plan.voiceFollowsServer?null:plan.voiceServer,voiceVariant:plan.voiceVariant,mode:'redownload'}));
-  body.querySelector('#confirmDownload').onclick=()=>{this.send('online.enqueue',{id:plan.id});d.close()};
+  body.querySelector('#confirmDownload').onclick=()=>{if(reuse)this.send('online.link',{key:plan.key,server:plan.server,path:plan.installedPath});else this.send('online.enqueue',{id:plan.id});d.close()};
  }
- jobTitle(job){
+ catalogResource(key){
   const items=this.data.items;
   if(this.jobCatalog?.items!==items)this.jobCatalog={items,byKey:new Map(items.map(item=>[item.key,item]))};
-  const resource=this.jobCatalog.byKey.get(job.key);
+  return this.jobCatalog.byKey.get(key);
+ }
+ jobTitle(job){
+  const resource=this.catalogResource(job.key);
   const language=WallpaperPolicy.language();
-  const localized=entry=>[...new Set([entry?.shipNames?.[language],entry?.skinNames?.[language]].filter(Boolean))].join(' · ');
-  return localized(resource)||localized(this.getLibrary()?.catalog?.items?.find(item=>item.id===job.libraryId)?.metadata)||job.title;
+  const local=this.getLibrary()?.catalog?.items?.find(item=>item.id===job.libraryId)?.metadata;
+  const combined=[...new Set(['shipNames','skinNames'].map(field=>resource?.[field]?.[language]||local?.[field]?.[language]).filter(Boolean))].join(' · ');
+  return combined||job.title;
  }
  jobProgress(job){
   return AppI18n.format('{done}/{total} 个文件 · 已下载 {downloaded} MiB · 已复用 {reused} MiB',{

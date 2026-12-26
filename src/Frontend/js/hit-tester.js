@@ -1,4 +1,5 @@
 function pointInTriangle(px, py, ax, ay, bx, by, cx, cy) {
+  if (Math.abs((bx - ax) * (cy - ay) - (by - ay) * (cx - ax)) <= 1e-8) return false;
   const d1 = (px - bx) * (ay - by) - (ax - bx) * (py - by);
   const d2 = (px - cx) * (by - cy) - (bx - cx) * (py - cy);
   const d3 = (px - ax) * (cy - ay) - (cx - ax) * (py - ay);
@@ -168,8 +169,10 @@ export class HitTester {
   }
 
   hitTest(clientX, clientY, context) {
-    const point = this.toModelPoint(clientX, clientY);
-    const interactions = this.activeInteractions(context);
+    return this.hitAtModelPoint(this.toModelPoint(clientX, clientY), this.activeInteractions(context));
+  }
+
+  hitAtModelPoint(point, interactions) {
     for (const interaction of interactions) {
       if (this.canReceivePointer?.(interaction) === false) continue;
       if (interaction.dynamic) {
@@ -247,27 +250,24 @@ export class HitTester {
     };
   }
 
-  safePointFor(interaction, context) {
+  safePointFor(interaction, context, active = this.activeInteractions(context)) {
     const bounds = this.boundsFor(interaction);
     if (!bounds) return null;
     const rect = this.canvas.getBoundingClientRect();
+    const drawable = this.drawableIndex(interaction);
     const cols = 17;
     const rows = 17;
     for (let row = 1; row < rows; row++) {
       for (let col = 1; col < cols; col++) {
         const mx = bounds.x + (bounds.width * col) / cols;
         const my = bounds.y + (bounds.height * row) / rows;
-        if (interaction.shape) {
-          if (!this.pointInShape(interaction.shape, mx, my)) continue;
-        } else {
-          const index = this.drawableIndex(interaction);
-          if (!this.pointInDrawable(index, mx, my)) continue;
-        }
+        if (!interaction.dynamic && !(interaction.shape
+          ? this.pointInShape(interaction.shape, mx, my) : this.pointInDrawable(drawable, mx, my))) continue;
         const screen = this.modelToScreen(mx, my);
         const clientX = rect.left + screen.x;
         const clientY = rect.top + screen.y;
         if (clientX < rect.left || clientX >= rect.right || clientY < rect.top || clientY >= rect.bottom) continue;
-        const hit = this.hitTest(clientX, clientY, context);
+        const hit = this.hitAtModelPoint({x:mx,y:my}, active);
         if (hit?.hitArea === interaction.hitArea) {
           return { clientX, clientY, modelX: mx, modelY: my };
         }

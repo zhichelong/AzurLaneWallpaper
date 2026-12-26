@@ -16,7 +16,7 @@ public sealed class VideoExportWorker:IDisposable
     private string? _request;
     public Action<JsonElement>? Progress {get;set;}
     private VideoExportWorker(){_window=new Window{Width=640,Height=360,Left=-32000,Top=-32000,WindowStyle=WindowStyle.None,ShowInTaskbar=false,ShowActivated=false,Content=_view};}
-    public static async Task<VideoExportWorker> CreateAsync(AppRuntime runtime,LibraryItem item,CancellationToken token,bool applyLayerEffects=true)
+    public static async Task<VideoExportWorker> CreateAsync(AppRuntime runtime,LibraryItem item,CancellationToken token,bool applyLayerEffects=true,bool? applySpineEffects=null,bool? hideBlackMasks=null)
     {
         var worker=new VideoExportWorker();worker._srLease=runtime.ReserveSrVersion(item.SrVersionId);
         try {
@@ -35,8 +35,24 @@ public sealed class VideoExportWorker:IDisposable
                 if(File.Exists(Path.Combine(item.SupplementDirectory,"audio.json")))audioUrl=$"https://{supplementHost}/audio.json";
             }
             var preferences=runtime.EffectivePreferences(item);
-            if(!applyLayerEffects&&preferences is JsonObject prefs){prefs.Remove("rawParts");prefs.Remove("rawMeshes");prefs.Remove("spineLayers");}
-            var resource=new {zoomRange=runtime.ZoomRange,superResolution=runtime.SuperResolutionDescriptor(item),customFonts=runtime.FontFaces(),id=item.Id,name=item.Name,type=item.Kind,rootUrl=$"https://{resourceHost}/",modelFile=Path.GetRelativePath(item.ResourceDirectory,item.EntryFile).Replace('\\','/'),audioUrl,dialogueUrl,framingCache=runtime.FramingCache(item),preferences,defaultPreferences=runtime.DefaultPreferences(item.Kind),variants=item.Variants,defaultVariant=item.DefaultVariant,hasThumbnail=true};
+            if(hideBlackMasks is bool hide)preferences["hideBlackMasks"]=hide;
+            if(!applyLayerEffects&&preferences is JsonObject prefs){prefs.Remove("rawParts");prefs.Remove("rawMeshes");prefs.Remove("spineLayers");prefs["hideBlackMasks"]=false;}
+            if(item.Kind=="spine"&&applySpineEffects is bool includeEffects)
+                preferences["spineEffects"]=includeEffects;
+            SpineEffectSource? spineEffectsSource=null;
+            if(item.Kind=="spine"&&(bool?)preferences["spineEffects"]!=false)
+            {
+                using var effectsTimeout=CancellationTokenSource.CreateLinkedTokenSource(token);
+                effectsTimeout.CancelAfter(TimeSpan.FromSeconds(30));
+                try{
+                    var variant=(string?)preferences["variant"]??item.DefaultVariant??item.Variants.FirstOrDefault()?.Id;
+                    spineEffectsSource=await Task.Run(async()=>await runtime.Online.ReadSpineEffectsAsync(item,variant,effectsTimeout.Token),effectsTimeout.Token);
+                }
+                catch(Exception error)when(!token.IsCancellationRequested&&(error is IOException or System.Net.Http.HttpRequestException or JsonException or OperationCanceledException or InvalidOperationException)){
+                    System.Diagnostics.Debug.WriteLine(error.Message);
+                }
+            }
+            var resource=new {zoomRange=runtime.ZoomRange,superResolution=runtime.SuperResolutionDescriptor(item),customFonts=runtime.FontFaces(),id=item.Id,name=item.Name,type=item.Kind,rootUrl=$"https://{resourceHost}/",modelFile=Path.GetRelativePath(item.ResourceDirectory,item.EntryFile).Replace('\\','/'),audioUrl,dialogueUrl,framingCache=runtime.FramingCache(item),preferences,defaultPreferences=runtime.DefaultPreferences(item.Kind),variants=item.Variants,defaultVariant=item.DefaultVariant,hasThumbnail=true,spineEffectsSource};
             var host=JsonSerializer.Serialize(new {mode="standalone",wallpaperId=item.Name,test=true,preview=true,applyLayerEffects,resource},WallpaperLibrary.Json);
             await core.AddScriptToExecuteOnDocumentCreatedAsync("window.__HOST__="+host+";");
             core.WebMessageReceived+=(_,args)=>{
@@ -52,7 +68,7 @@ public sealed class VideoExportWorker:IDisposable
             for(var attempt=0;attempt<300;attempt++) {
                 token.ThrowIfCancellationRequested();
                 if(await core.ExecuteScriptAsync(item.Kind=="picture"?"!!window.__ALW__?.composePicture":"!!window.__ALW__?.prepareExport")=="true") {
-                    await worker.CallAsync("__ALW__.ready.then(()=>{window.__ALW__.music?.dispose();return true;})",token);return worker;
+                    await worker.CallAsync("__ALW__.ready.then(async()=>{window.__ALW__.music?.dispose();if(__HOST__.resource.preferences.hideBlackMasks)await __ALW__.analyzeBlackMasks?.();return true;})",token);return worker;
                 }
                 await Task.Delay(100,token);
             }

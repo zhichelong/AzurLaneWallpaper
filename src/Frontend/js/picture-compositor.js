@@ -98,6 +98,7 @@ export class PictureCompositor{
  paint(ctx,layers,options={}){
   const lineWidth=1/(ctx.getTransform().a||1);
   for(const {layer,opacity,position,image} of layers){
+   if(!options.only&&this.blackMasks?.hidden(layer.id,layer.id+'|'+layer.file))continue;
    ctx.save();ctx.globalAlpha=opacity;
    if(layer.tiles?.length)drawTiles(ctx,image,layer.tiles,position,Boolean(options.wireframe));
    else {

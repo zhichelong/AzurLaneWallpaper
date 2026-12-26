@@ -18,6 +18,7 @@ foreach ($name in @('FFmpeg/bin/ffmpeg.exe','FFmpeg/bin/ffprobe.exe','Vips/bin/v
 }
 if (!(Test-Path -LiteralPath (Join-Path $WebView2 'msedgewebview2.exe'))) { throw 'WebView2 must point to an extracted x64 Fixed Version Runtime.' }
 $information = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'HardCodedInformation.json') -Raw | ConvertFrom-Json
+if ($information.version -notmatch '^\d+\.\d+\.\d+$') { throw 'The product version must use major.minor.patch.' }
 $hostOutput = Join-Path $projectRoot ('.build/host-' + [Guid]::NewGuid().ToString('N'))
 & $Dotnet publish (Join-Path $projectRoot 'src/Host/AzurLaneWallpaper.csproj') -c Release -r win-x64 --self-contained true -p:DebugType=None "-p:Version=$($information.version)" "-p:AssemblyVersion=$($information.version).0" "-p:FileVersion=$($information.version).0" -o $hostOutput
 if ($LASTEXITCODE) { throw 'Host build failed.' }
@@ -28,12 +29,17 @@ foreach ($entry in Get-ChildItem -LiteralPath $hostOutput -Force) {
     if ($entry.Name -in @('Frontend','Runtime')) { continue }
     Copy-Item -LiteralPath $entry.FullName -Destination $app -Recurse -Force
 }
-Copy-Item -LiteralPath (Join-Path $hostOutput 'Frontend') -Destination (Join-Path $dependencies 'frontend') -Recurse
+$frontend = Join-Path $dependencies 'frontend'
+New-Item -ItemType Directory -Path $frontend | Out-Null
+& robocopy (Join-Path $hostOutput 'Frontend') $frontend /E /XD Wallpapers /NFL /NDL /NJH /NJS /NP | Out-Null
+if ($LASTEXITCODE -gt 7) { throw 'Frontend copy failed.' }
 Copy-Item -LiteralPath (Join-Path $hostOutput 'Runtime') -Destination (Join-Path $dependencies 'tools') -Recurse
 Copy-Item -LiteralPath $WebView2 -Destination (Join-Path $dependencies 'WebView2') -Recurse
 Copy-Item -LiteralPath (Join-Path $projectRoot 'third-party/licenses') -Destination (Join-Path $dependencies 'licenses') -Recurse
 $icon = (Join-Path $projectRoot 'src/Host/Assets/app.ico').Replace('\','/')
 $number = $information.version.Replace('.',',')+',0'
+$product = $information.productName.Replace('\','\\').Replace('"','\"')
+$author = $information.author.Replace('\','\\').Replace('"','\"')
 $resource = Join-Path $projectRoot '.build/launcher.rc'
 @"
 1 ICON "$icon"
@@ -47,8 +53,10 @@ BEGIN
  BEGIN
   BLOCK "040904b0"
   BEGIN
-   VALUE "FileDescription", "AzurLane Wallpaper\0"
+   VALUE "CompanyName", "$author\0"
+   VALUE "FileDescription", "$product\0"
    VALUE "FileVersion", "$($information.version)\0"
+   VALUE "ProductName", "$product\0"
    VALUE "ProductVersion", "$($information.version)\0"
   END
  END

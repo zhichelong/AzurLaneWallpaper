@@ -116,7 +116,7 @@ public sealed partial class OnlineService
         var resources = skinId is null ? Items : Items.Where(i => i.SkinId == skinId).ToList();
         while (true)
         {
-            WikiSummary = $"正在读取Wiki角色资料，已获取 {results.Count} 项…";
+            WikiNotices = [new("正在读取Wiki角色资料，已获取 {count} 项…", new Dictionary<string,object>{{"count",results.Count}})];
             _changed();
             var query = "[[分类:舰娘||联动舰娘||META舰娘||方案舰娘]]" +
                 "|?编号|?类型|?稀有度|?阵营|?分组|?特殊分组|?和谐名|?实装日期|?改造后稀有度|?改造后类型|?改造日期" +

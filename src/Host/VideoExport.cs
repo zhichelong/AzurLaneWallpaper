@@ -17,6 +17,7 @@ public sealed partial class AppRuntime
         var token=job.Cancellation!.Token;
         void Progress(string text){job.Progress=text;VideoProgress=$"视频任务 {Jobs.Count(j=>j.Kind=="video"&&j.Status=="running")} 进行中 · {text}";ReportTask(job,text);SendVideoProgress();}
         var keepEntrance=!options.TryGetProperty("keepEntrance",out var entrance)||entrance.GetBoolean();
+        bool? applySpineEffects=options.TryGetProperty("applySpineEffects",out var spineEffects)?spineEffects.GetBoolean():null;
         var applyLayerEffects=!options.TryGetProperty("applyLayerEffects",out var layerEffects)||layerEffects.GetBoolean();
         var applyCurrentState=!options.TryGetProperty("applyCurrentState",out var currentState)||currentState.GetBoolean();
         if(item.Kind is not ("live2d" or "spine"))throw new InvalidOperationException("此类型不能导出");
@@ -40,7 +41,7 @@ public sealed partial class AppRuntime
         var rawFrames=(item.Kind is "spine" or "live2d")&&Environment.GetEnvironmentVariable(item.Kind=="spine"?"ALW_TEST_SPINE_PNG":"ALW_TEST_LIVE2D_PNG")!="1";
         try {
             Progress("正在后台准备模型…");SendExportState();
-            using var worker=await VideoExportWorker.CreateAsync(this,item,token,applyLayerEffects);
+            using var worker=await VideoExportWorker.CreateAsync(this,item,token,applyLayerEffects,applySpineEffects);
             worker.Progress=message=>Progress($"正在预热循环与物理摆动 · {message.GetProperty("done").GetInt32()}/{message.GetProperty("total").GetInt32()} 帧");
             if(item.Kind=="live2d"&&(string?)job.Parameters["target"]=="lively"){
                 var poses=await worker.CallAsync("__ALW__.exportPoses()",token);if(sequence.Length!=1||!poses.EnumerateArray().Any(p=>p.GetProperty("id").GetString()==sequence[0]))throw new InvalidDataException("请选择一个有效的 Live2D 姿态");
@@ -69,7 +70,9 @@ public sealed partial class AppRuntime
             var segments=new List<object>();var totalFrames=0;JsonElement? previewLoopPlan=null;
             var voiceSegments=new List<(string Path,double At,double Duration)>();
             var includeAudio=!options.TryGetProperty("audio",out var enabled)||enabled.GetBoolean();
-            var manifestPath=WallpaperLibrary.AudioManifestPath(item);
+            var manifestPath=includeAudio
+                ?await Task.Run(()=>Online.LinkInstalledVoiceAsync(item,token,false),token)??WallpaperLibrary.AudioManifestPath(item)
+                :WallpaperLibrary.AudioManifestPath(item);
             var manifestNode=OnlineService.ReadObject(manifestPath);
             var selectedVoice=item.Preferences is {} prefs&&prefs.TryGetProperty("voiceVariant",out var selectedVariant)?selectedVariant.GetString():null;
             selectedVoice??=(string?)manifestNode?["voiceVariant"];
@@ -92,11 +95,11 @@ public sealed partial class AppRuntime
                 segments.Add(new{group,startFrame=totalFrames,frames,duration,skippedEntrance,clip=info.TryGetProperty("clip",out var clip)?clip.GetString():group,loopPlan=info.TryGetProperty("loopPlan",out var lp)?lp:(JsonElement?)null,warmup=info.TryGetProperty("warmup",out var wu)?wu:(JsonElement?)null,state=info.TryGetProperty("state",out var applied)?applied:(JsonElement?)null,customDuration=options.TryGetProperty("duration",out _)});
                 var dialog=group.EndsWith("_hx")?group[..^3]:group;
                 if(includeAudio&&!skippedEntrance&&manifest is not null&&manifest.RootElement.TryGetProperty("actions",out var actions)&&actions.TryGetProperty(dialog,out var voice)&&voice.TryGetProperty("file",out var file)) {
-                    var basePath=Path.GetDirectoryName(manifestPath)!;
-                    var audioPath=Path.GetFullPath(Path.Combine(basePath,file.GetString()!));
-                    var delay=voice.TryGetProperty("delay",out var delayValue)?Math.Max(0,delayValue.GetDouble()):0;
-                    if(voice.TryGetProperty("onMotionEvent",out var evt)&&evt.GetBoolean()&&info.TryGetProperty("voiceEvent",out var eventTime))delay+=eventTime.GetDouble();
-                    if(audioPath.StartsWith(basePath+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)&&File.Exists(audioPath)&&delay<duration){
+                    var reference=file.GetString()!;
+                    var audioPath=SharedDownloadAudio.Resolve(Paths.DataDirectory,reference)??AudioMaintenance.Resolve(manifestPath,reference);
+                    var delay=item.Kind=="spine"?0:voice.TryGetProperty("delay",out var delayValue)?Math.Max(0,delayValue.GetDouble()):0;
+                    if((item.Kind=="spine"||voice.TryGetProperty("onMotionEvent",out var evt)&&evt.GetBoolean())&&info.TryGetProperty("voiceEvent",out var eventTime))delay+=eventTime.GetDouble();
+                    if(audioPath is not null&&File.Exists(audioPath)&&delay<duration){
                         // Managed supplements can be replaced while video frames render.
                         // Retain this export's selected audio independently until muxing ends.
                         Directory.CreateDirectory(audioSnapshot);
@@ -145,7 +148,7 @@ public sealed partial class AppRuntime
             }
             if(!options.TryGetProperty("previewRequest",out _)){var named=ResolveOutputName(item,options,(width+1)/2*2,(height+1)/2*2,(double)totalFrames/fps);var finalDirectory=NameDirectory(directory,named);ReleaseExport(output);output=ReserveExport(finalDirectory,named.Name,".mp4");}
             File.Move(partial,output);
-            await File.WriteAllTextAsync(Path.ChangeExtension(output,"json"),JsonSerializer.Serialize(new{version=1,resource=item.Name,item.Id,superResolution=SuperResolutionDescriptor(item),fps,resolution,codec,encoding,encodingArguments,totalFrames,segments,sceneState,framing,outputSize=new{width=(width+1)/2*2,height=(height+1)/2*2},preview=options.TryGetProperty("previewRequest",out _),alphaComposite=exportBackground.Enabled?exportBackground.Mode:"black",background=exportBackground,applyLayerEffects,applyCurrentState,layerOverrides,keepEntrance,audio=voiceSegments.Count>0,voiceSegments=voiceSegments.Count,frameTransport=rawFrames?"rgba-shared-buffer":"png-bridge",elapsedSeconds=stopwatch.Elapsed.TotalSeconds,createdAt=DateTimeOffset.Now},WallpaperLibrary.Json),CancellationToken.None);
+            await File.WriteAllTextAsync(Path.ChangeExtension(output,"json"),JsonSerializer.Serialize(new{version=1,resource=item.Name,item.Id,superResolution=SuperResolutionDescriptor(item),fps,resolution,codec,encoding,encodingArguments,totalFrames,segments,sceneState,framing,outputSize=new{width=(width+1)/2*2,height=(height+1)/2*2},preview=options.TryGetProperty("previewRequest",out _),alphaComposite=exportBackground.Enabled?exportBackground.Mode:"black",background=exportBackground,applyLayerEffects,applySpineEffects,applyCurrentState,layerOverrides,keepEntrance,audio=voiceSegments.Count>0,voiceSegments=voiceSegments.Count,frameTransport=rawFrames?"rgba-shared-buffer":"png-bridge",elapsedSeconds=stopwatch.Elapsed.TotalSeconds,createdAt=DateTimeOffset.Now},WallpaperLibrary.Json),CancellationToken.None);
             success=true;job.Output=output;job.Result=JsonSerializer.SerializeToNode(new{framing,loopPlan=previewLoopPlan,customDuration=options.TryGetProperty("duration",out _),width=rawFrames?width:0,height=rawFrames?height:0,finalWidth=(finalSize.GetProperty("width").GetInt32()+1)/2*2,finalHeight=(finalSize.GetProperty("height").GetInt32()+1)/2*2});job.Files.Add(output);Progress($"已完成 · {totalFrames} 帧");
         } finally {
             if(encoder is not null){if(!encoder.HasExited)encoder.Kill(true);encoder.Dispose();}

@@ -24,7 +24,7 @@ export async function overlapScores(rows,progress=()=>{}){
 }
 // Count atlas texel centres covered by the UV triangles. Merge scanline spans
 // to count shared triangle edges/overlapping UVs only once per drawable.
-export async function countAlphaPixels(row,image){
+export async function visitUvPixels(row,image,visit){
  const {width,height,bytes}=image,spans=new Map();
  for(let n=0;n<row.indices.length;n+=3){const p=[];for(let k=0;k<3;k++){const at=row.indices[n+k]*2;p.push([row.uv[at]*width,row.uv[at+1]*height]);}
   const top=Math.max(0,Math.ceil(Math.min(...p.map(p=>p[1]))-.5)),bottom=Math.min(height-1,Math.floor(Math.max(...p.map(p=>p[1]))-.5));
@@ -32,8 +32,22 @@ export async function countAlphaPixels(row,image){
    if(hits.length<2)continue;const l=Math.max(0,Math.ceil(Math.min(...hits)-.5)),r=Math.min(width-1,Math.floor(Math.max(...hits)-.5));if(r<l)continue;if(!spans.has(y))spans.set(y,[]);spans.get(y).push([l,r]);
   }
  }
- let count=0,done=0;
- for(const [y,list]of spans){list.sort((a,b)=>a[0]-b[0]);let left=list[0][0],right=list[0][1];const sum=()=>{for(let x=left;x<=right;x++)if(bytes[(y*width+x)*4+3]>0)count++;};for(const [l,r]of list.slice(1)){if(l<=right+1)right=Math.max(right,r);else{sum();left=l;right=r;}}sum();if(++done%128===0)await pause();}
+ let done=0;
+ for(const [y,list]of spans){
+  list.sort((a,b)=>a[0]-b[0]);let left=list[0][0],right=list[0][1];
+  const scan=()=>{for(let x=left;x<=right;x++)if(!visit(bytes,(y*width+x)*4))return false;return true;};
+  for(const [l,r]of list.slice(1)){
+   if(l<=right+1)right=Math.max(r,right);
+   else{if(!scan())return false;left=l;right=r;}
+  }
+  if(!scan())return false;
+  if(++done%128===0)await pause();
+ }
+ return true;
+}
+export async function countAlphaPixels(row,image){
+ let count=0;
+ await visitUvPixels(row,image,(bytes,offset)=>{if(bytes[offset+3])count++;return true;});
  return count;
 }
 export function pointIntersection(rows,points){return rows.filter(row=>points.every(p=>triangleContains(p.x,p.y,row.vertices,row.indices))).map(({id,index,name})=>({id,index,name})).sort((a,b)=>a.index-b.index);}

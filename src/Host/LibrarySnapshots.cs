@@ -10,7 +10,11 @@ public sealed partial class WallpaperLibrary
  private LibraryCatalog ReadCatalog(){
   var signature=Signature(_catalogPath);
   if(_cachedCatalog is null||signature!=_catalogSignature){
-   _cachedCatalog=signature==(0,0)?new():JsonSerializer.Deserialize<LibraryCatalog>(File.ReadAllText(_catalogPath),Json)??new();
+   if(signature==(0,0))_cachedCatalog=new();
+   else{
+    using var file=File.OpenRead(_catalogPath);
+    _cachedCatalog=JsonSerializer.Deserialize<LibraryCatalog>(file,Json)??new();
+   }
    _catalogSignature=signature;CatalogDiskReads++;
   }
   return _cachedCatalog;
@@ -21,7 +25,24 @@ public sealed partial class WallpaperLibrary
   FavoriteFolders=source.FavoriteFolders.Select(f=>new FavoriteFolder{Id=f.Id,Name=f.Name}).ToList()};
  private void EnterLibrary(){try{_mutex.WaitOne();}catch(AbandonedMutexException){}}
  public int SourceCount{get{try{EnterLibrary();return ReadCatalog().Sources.Count;}finally{_mutex.ReleaseMutex();}}}
+ public (bool Empty,string? Id) StartupSelection(string? id,bool useSelected,string fallback){
+  try{
+   EnterLibrary();var catalog=ReadCatalog();
+   return (catalog.Items.Count==0,id??(useSelected?catalog.SelectedId:null)
+       ??catalog.Items.Find(item=>item.ResourceDirectory.Equals(fallback,StringComparison.OrdinalIgnoreCase))?.Id);
+  }finally{_mutex.ReleaseMutex();}
+ }
  public LibraryCatalog IndexSnapshot(){try{EnterLibrary();var catalog=CopyCatalog(ReadCatalog());AttachPalettes(catalog.Items);return catalog;}finally{_mutex.ReleaseMutex();}}
+ internal bool ReferencesBackgroundMusic(string url){
+  static bool Matches(JsonElement? value,string url)=>value is {ValueKind:JsonValueKind.Object} prefs&&
+   prefs.TryGetProperty("music",out var music)&&music.ValueKind==JsonValueKind.Object&&
+   music.TryGetProperty("file",out var file)&&file.ValueKind==JsonValueKind.String&&file.ValueEquals(url);
+  try{
+   EnterLibrary();
+   return ReadCatalog().Items.Any(item=>Matches(item.Preferences,url)||item.ResourcePreferenceHistory?.Any(entry=>
+    entry.ValueKind==JsonValueKind.Object&&entry.TryGetProperty("preferences",out var saved)&&Matches(saved,url))==true);
+  }finally{_mutex.ReleaseMutex();}
+ }
  public LibraryItem? Find(string? id){
   if(string.IsNullOrEmpty(id))return null;
   try{

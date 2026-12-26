@@ -384,6 +384,7 @@ export class InteractionEngine {
   }
 
   async executeResourceRule(spec, { targetIdle = undefined, bypassGate = false, stepIndex = undefined } = {}) {
+    const origin = !bypassGate && this.onFlowRoute ? this.context() : null;
     const trigger = spec.trigger || {};
     if(!bypassGate && !this.matchesRuleCondition(spec))return {result:'CONDITION_UNMET'};
     if (!bypassGate && spec.ignoreAction && this.pending && !trigger.focus) {
@@ -433,6 +434,10 @@ export class InteractionEngine {
       this.behavior?.setTarget(spec, trigger.target);
       this.behavior?.activate(spec);
       if (spec.part && ![4,6,10,13,16].includes(trigger.type)) this.behavior?.notify(2, spec.part);
+      if (origin && spec.part) this.onFlowRoute(origin, {
+        trigger: spec.part.replace(/^Touch/, ''), ruleId: spec.id, targetIdle: idle,
+        gesture: [3,8].includes(trigger.type) ? 'hold' : [1,4].includes(trigger.type) ? 'drag' : 'click', action
+      });
     }
     return result;
   }
@@ -480,6 +485,7 @@ export class InteractionEngine {
       return { result: "NO_ACTION" };
     }
     const effect = interaction.effect || {};
+    const origin = this.onFlowRoute ? this.context() : null;
     // Native assistant touch events follow the site's speaking/waiting gate.
     // Authored skin rules and explicit animation previews have their own gates.
     if (['Head','Body','Special'].includes(interaction.hitArea) && effect.type === 'transientMotion' && this.isSpeechBusy?.()) {
@@ -531,6 +537,7 @@ export class InteractionEngine {
     if (effect.type !== "resourceRule" && ["SUCCESS", "STATE_CHANGED", "SCENE_CHANGED"].includes(result.result)) {
       this.behavior?.activate(rule);
       this.behavior?.notify(2, `Touch${interaction.hitArea}`);
+      if (origin) this.onFlowRoute(origin, {trigger:interaction.hitArea, gesture:'click',action:result.motion??effect.transition});
     }
     this.logger.ok(`RESULT ${result.result}`, {
       hitArea: interaction.hitArea,

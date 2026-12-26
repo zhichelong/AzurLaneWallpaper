@@ -5,6 +5,9 @@ export function viewScaleLimits(range=globalThis.window?.__HOST__?.resource?.zoo
 }
 export const clampViewScale=value=>{const {min,max}=viewScaleLimits();return Math.max(min,Math.min(max,Number.isFinite(Number(value))?Number(value):1));};
 export function setViewScaleRange(range){const value=viewScaleLimits(range);if(globalThis.window?.__HOST__?.resource)window.__HOST__.resource.zoomRange=value;return value;}
+export function cameraState(view){
+ return {scale:view.scale??1,offsetPercentX:view.offsetPercentX??0,offsetPercentY:view.offsetPercentY??0};
+}
 export function installViewControls({canvas,get,set,enabled,canPan=()=>true,changed=()=>{}}){
  let drag=null,saveTimer=null,disposed=false,lastUpdate=0;
  const notify=commit=>{const now=performance.now();if(commit||now-lastUpdate>=80){lastUpdate=now;changed(commit);}};

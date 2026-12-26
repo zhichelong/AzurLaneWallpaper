@@ -45,7 +45,7 @@ public sealed partial class AppRuntime
   OnlineService.Write(Path.Combine(Paths.DataDirectory,"tasks","history.json"),Jobs);
  }
  private object JobSummary(BackgroundJob j)=>new{j.Id,j.Kind,j.Title,j.ItemId,j.Status,j.Progress,j.Fraction,j.Error,j.Output,j.CreatedAt,j.StartedAt,j.FinishedAt,fileCount=j.Files.Count,cancellable=(j.Kind is "video" or "image")&&j.Item is not null||j.Kind is "audio" or "analysis" or "palette" or "super-resolution"||j==_thumbnailRecord||j==_networkPreviewRecord,retryable=(j.Kind is "video" or "image")&&j.Item is not null};
- private IEnumerable<object> TaskSummaries()=>Jobs.Select(JobSummary).Concat(Online.Jobs.Select(j=>(object)new{id="download:"+j.Id,kind="download",title=j.Title,itemId=j.LibraryId,status=j.Status,progress=$"{j.CompletedFiles}/{j.TotalFiles} · {j.DownloadedBytes/1048576d:F1} MiB",error=j.Error,output=j.Status=="completed"?j.Plan.Destination:null,createdAt=j.CreatedAt,startedAt=(DateTimeOffset?)null,finishedAt=(DateTimeOffset?)null,fileCount=j.CompletedFiles}));
+ private IEnumerable<object> TaskSummaries()=>Jobs.Select(JobSummary).Concat(Online.Jobs.Select(j=>(object)new{id="download:"+j.Id,kind="download",title=j.Title,key=j.Plan.Key,libraryId=j.LibraryId,itemId=j.LibraryId,status=j.Status,progress=$"{j.CompletedFiles}/{j.TotalFiles} · {j.DownloadedBytes/1048576d:F1} MiB",error=j.Error,output=j.Status=="completed"?j.Plan.Destination:null,createdAt=j.CreatedAt,startedAt=(DateTimeOffset?)null,finishedAt=(DateTimeOffset?)null,fileCount=j.CompletedFiles}));
  private void SendTasks(bool force=false){var now=Environment.TickCount64;var lifecycle=string.Join('|',Jobs.Select(j=>j.Id+":"+j.Status).Concat(Online.Jobs.Select(j=>"download:"+j.Id+":"+j.Status)));if(!force&&lifecycle==_lastTaskLifecycle&&now-_lastTaskPush<300)return;_lastTaskLifecycle=lifecycle;_lastTaskPush=now;Settings?.PostMessage(new{type="tasks.state",items=TaskSummaries(),performance=Performance});}
  private BackgroundJob BeginRecordedTask(string kind,string title,JsonObject? parameters=null){var j=new BackgroundJob{Kind=kind,Title=title,Status="running",StartedAt=DateTimeOffset.Now,Parameters=parameters??new()};Jobs.Add(j);PersistTasks();SendTasks(true);return j;}
  private void ReportTask(BackgroundJob job,string text){job.Progress=text;SendTasks();}
@@ -60,12 +60,18 @@ public sealed partial class AppRuntime
   if((string?)parameters["target"]=="lively"){RequireLively();if(video!=(source.Kind!="picture"))throw new InvalidDataException("Lively 图片对象须生成图片，动态对象须生成视频");parameters["allFaces"]=false;if(source.Kind=="live2d")parameters["keepEntrance"]??=false;}
   if(video?source.Kind is not ("live2d" or "spine"):source.Kind is not ("picture" or "spine" or "live2d"))throw new InvalidDataException("当前对象不支持此导出类型");
   if(video&&source.Kind=="live2d")parameters["applyCurrentState"]??=Defaults.VideoCurrentState;
-  var item=JsonSerializer.Deserialize<LibraryItem>(JsonSerializer.Serialize(source,WallpaperLibrary.Json),WallpaperLibrary.Json)!;
+  var item=source.Copy();
   if((bool?)parameters["outputUpscale"]==true){if(video)throw new InvalidDataException("成图放大仅适用于图片导出");if((bool?)parameters["superResolution"]==true)throw new InvalidDataException("请选择贴图超分或成图放大中的一种方式");var o=SuperResolutionEngine.Copy(SrEngine.Options);SrEngine.Validate(o);parameters["srOptions"]=JsonSerializer.SerializeToNode(o,WallpaperLibrary.Json);item.SrVersionId=null;}
   if((bool?)parameters["superResolution"]==true){SrEngine.Validate(SrEngine.Options);parameters["srOptions"]=JsonSerializer.SerializeToNode(SuperResolutionEngine.Copy(SrEngine.Options),WallpaperLibrary.Json);parameters["srRegenerate"]=!string.IsNullOrEmpty(item.SrVersionId);}
   if(item.SrVersionId is{} srVersion)parameters["srVersion"]=srVersion;
   using var srReservation=ReserveSrVersion(item.SrVersionId);
-  item.Preferences=JsonSerializer.SerializeToElement(EffectivePreferences(item),WallpaperLibrary.Json);
+  var preferences=EffectivePreferences(item);
+  if(source.Kind=="spine"){
+   var effects=(bool?)parameters["applySpineEffects"]??(bool?)preferences["spineEffects"]??true;
+   parameters["applySpineEffects"]=effects;
+   preferences["spineEffects"]=effects;
+  }
+  item.Preferences=JsonSerializer.SerializeToElement(preferences,WallpaperLibrary.Json);
   var background=parameters["background"]?.Deserialize<ExportBackgroundOptions>(WallpaperLibrary.Json)??new();background.Validate();if(background.Colors.Length==0&&Library.CachedPalette(id)?["colors"]is JsonArray colors)background.Colors=colors.Select(c=>c!.ToString()).ToArray();parameters["background"]=JsonSerializer.SerializeToNode(background,WallpaperLibrary.Json);
   // Capture only the matching foreground object. Other objects use their saved preferences.
   JsonElement? scene=CurrentItem?.Id==id&&Live2D is not null?await Live2D.ExportStateAsync(id):null;
@@ -120,7 +126,7 @@ public sealed partial class AppRuntime
    if(command=="tasks.state"){SendTasks(true);return true;}
    if(command=="tasks.clear"){Jobs.RemoveAll(j=>!j.IsActive);PersistTasks();SendTasks(true);return true;}
    var id=value.GetProperty("id").GetString()??"";
-   if(id.StartsWith("download:")){var download=Online.Jobs.First(j=>j.Id==id[9..]);if(command=="tasks.detail")Settings?.PostMessage(new{type="tasks.detail",job=new{id,kind="download",title=download.Title,status=download.Status,progress=download.CurrentFile,error=download.Error,output=download.Plan.Destination,createdAt=download.CreatedAt,parameters=download.Plan,files=download.Plan.Files.Select(f=>f.Relative)}});else if(command=="tasks.cancel")Online.Control(download.Id,"cancel");else if(command=="tasks.retry")Online.Control(download.Id,"retry");SendTasks(true);return true;}
+   if(id.StartsWith("download:")){var download=Online.Jobs.First(j=>j.Id==id[9..]);if(command=="tasks.detail")Settings?.PostMessage(new{type="tasks.detail",job=new{id,kind="download",title=download.Title,key=download.Plan.Key,libraryId=download.LibraryId,status=download.Status,progress=download.CurrentFile,error=download.Error,output=download.Plan.Destination,createdAt=download.CreatedAt,parameters=download.Plan,files=download.Plan.Files.Select(f=>f.Relative)}});else if(command=="tasks.cancel")Online.Control(download.Id,"cancel");else if(command=="tasks.retry")Online.Control(download.Id,"retry");SendTasks(true);return true;}
    var job=Jobs.First(j=>j.Id==id);
    if(command=="tasks.detail")Settings?.PostMessage(new{type="tasks.detail",job=new{job.Id,job.Kind,job.Title,job.ItemId,job.Status,job.Progress,job.Error,job.Output,job.Files,job.CreatedAt,job.StartedAt,job.FinishedAt,parameters=job.Parameters,resource=job.Item?.ResourceDirectory,result=job.Result}});
    else if(command=="tasks.cancel"){if(job.Kind=="thumbnail"){_thumbnailStopped=true;_thumbnailQueue.Clear();_thumbnailPriority.Clear();_thumbnailCancellation?.Cancel();}else if(job.Kind=="network-preview"){_networkPreviewPaused=true;_networkPreviews.Clear();_networkPreviewCancellation?.Cancel();}else CancelJob(job);}

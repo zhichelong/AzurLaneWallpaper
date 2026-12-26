@@ -8,6 +8,7 @@ public sealed class WallpaperToolOptions
 {
  public string ThumbnailFormat{get;set;}="png";
  public bool ShowPalette{get;set;}=true;
+ public bool ThumbnailIgnoreBlackMasks{get;set;}
  public bool MixedReleaseDate{get;set;}
  public Dictionary<string,string> DateColors{get;set;}=new();
  public List<WallpaperRule> Blacklist{get;set;}=[];

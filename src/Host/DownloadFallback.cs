@@ -10,7 +10,9 @@ public sealed partial class OnlineService
 {
     public Func<DownloadDefaults> DownloadSettings{get;set;}=()=>new();
     private static bool SourceFailure(Exception e)=>e is HttpRequestException or TaskCanceledException;
-    private IEnumerable<string> SourceOrder(string key,string preferred,bool fallback)=>new[]{preferred}.Concat(fallback?new[]{"JP","EN","CN"}:[]).Distinct().Where(s=>Find(key).Servers.Contains(s));
+    private IEnumerable<string> SourceOrder(string key,string preferred,bool fallback)=>SourceOrder(preferred,fallback,Find(key).Servers);
+    private static IEnumerable<string> SourceOrder(string preferred,bool fallback,IEnumerable<string> available)=>
+        new[]{preferred}.Concat(fallback?DownloadDefaults.Servers:[]).Distinct().Where(available.Contains);
     private static string SourceError(Exception e)=>e is HttpRequestException {StatusCode:{} status}?$"HTTP {(int)status}":e is TaskCanceledException?"请求超时":e.Message;
     private static void DescribeFallback(DownloadPlan plan){
         if(plan.SourceAttempts.Count>0)plan.Warning=(plan.Warning+" 自动切换来源："+string.Join(" → ",plan.SourceAttempts.Select(a=>$"{a.Server}（{a.Error}）").Append(plan.Server))+"。整套资源使用 "+plan.Server+" 清单，版本内容可能与原来源不同。").Trim();
@@ -43,7 +45,7 @@ public sealed partial class OnlineService
                 }
                 if(replacement is null)throw new HttpRequestException("资源来源均不可用："+string.Join("；",attempts.Select(a=>a.Server+" "+a.Error)),e);
                 replacement.RequestedServer=old.RequestedServer??old.Server;replacement.AutoFallback=true;replacement.SourceAttempts=attempts;replacement.Mode=old.Mode;replacement.ForceDownload=old.ForceDownload;replacement.ReplaceItemId=old.ReplaceItemId;replacement.TargetPath=old.TargetPath;
-                if(old.ReplaceItemId is {} id)replacement.Destination=Path.Combine(_root,"data","repairs",id,replacement.Server,Find(old.Key).Kind,Find(old.Key).Asset);
+                if(old.ReplaceItemId is {} id)replacement.Destination=RepairDestination(old.Key,old.TargetPath,id,Find(old.Key));
                 if(replacement.Mode=="redownload")PreserveRepairComponents(replacement);
                 DescribeFallback(replacement);job.Plan=replacement;job.CompletedFiles=0;job.CurrentFile=null;job.Error=null;if(_persistDownloadQueue)PersistJobs();_changed();
             }

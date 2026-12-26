@@ -1,5 +1,89 @@
 # Changelog / 更新记录
 
+## 1.3.0 — 2026-12-26
+
+- 更新日志支持关键词搜索。选择单个版本时搜索该版本的条目，选择全部版本时搜索全部条目。
+  Update history supports keyword search. Search the selected version or choose All versions to search the entire history.
+- 将 Live2D 动画 / 流程与探索地图标记为实验性功能。
+  Marked Live2D Flow and the exploration map as experimental.
+- 补全个性化预览、壁纸色系说明、任务标题、补充资料、刷新历史和收藏时间的英文与日文。已有壁纸在刷新目录后可显示同一换装新补齐的多语言名称。
+  Complete localization for personalization previews, wallpaper palettes, task titles, metadata updates, catalogue history and favorite dates. Existing wallpapers can display newly available outfit names after a catalogue refresh.
+- 已有程序下载的背景音乐时，音频 / 基本隐藏「下载背景音乐」入口。
+  Audio / Basic hides the background music download shortcut when downloaded background music is already installed.
+- 壁纸右键菜单新增「清除...」，可分别移除程序管理的音频、字幕、实际画面缩略图、角色资料、使用记录、壁纸本体及色系。删除本体后保留卡片，支持重新下载。
+  The wallpaper context menu can clear app-managed voices, subtitles, rendered previews, metadata, usage history, resource files and palettes separately. Removing the resource files keeps the card and its download action.
+- 壁纸收藏记录新增收藏时间，收藏页可按时间排序。原有未记录时间的收藏显示为未知。
+  Wallpaper favorites record when an item was added and can be sorted by favorite time. Older favorites with no recorded time are shown as unknown.
+- 新增合并工具。工具 / 壁纸将 CN 独有壁纸迁到 International，遇到同名壁纸保留 International 并移除 CN 对象；工具 / 音频可合并同一角色的重复配音。
+  Wallpaper Tools moves CN-only wallpapers to International and removes CN copies when International already has the same wallpaper. Audio Tools merges identical downloaded voices for the same character.
+- 壁纸下载统一使用 International，取消同时保存中国服务器副本的选项，并保留 JP / EN / CN 来源选择及失败回退。
+  Wallpapers download to International regardless of source. JP, EN and CN remain selectable, with fallback on failure.
+- 修复旧版本保存的壁纸音乐选择为空时，设置全局默认背景音乐后仍无声的问题；旧版空值改为跟随默认，壁纸显式选择“关闭”继续保留。
+  Fix wallpapers whose music selection was saved as empty by older builds staying silent after a global default track was set; legacy empty values now follow the default while explicit Off is preserved.
+- 新增《港区》官方资源在线下载：按 JP / EN / CN 各服主清单定位 cue/bgm-main.b，从对应 CDN 下载并校验后使用 vgmstream 解码为可播放音乐。
+  Add online download for the official 港区 (bgm-main) resource: read each server's JP / EN / CN master manifest, fetch cue/bgm-main.b from its own CDN, verify it and decode with vgmstream into playable music.
+- 下载成功后自动登记为全局默认背景音乐并播放；保留现有音量、各壁纸独立选曲与关闭背景音乐设置，并支持校验离线复用和损坏修复。
+  After download, register the track as the global default background music and start playback while preserving volume, per-wallpaper music choices and mute settings, with verified offline reuse and repair.
+- 新增本地单轨 CRI 音频导入和解码，复用背景音乐设置与本地修复流程。
+  Decode local single-stream CRI audio using the existing background music and local repair features.
+- 移除音乐来源配置按钮。音频下载来源由发布方统一提供，清理已安装的音频后仍可重新获取。
+  Remove the music source setup button. A source supplied with the release remains available after the installed audio is cleared.
+- 统一背景音乐和角色语音的音量滑条长度。重新下载使用所选服务器，应用成功后清理未被引用的旧音乐副本。
+  Align background music and voice volume sliders. Redownload from the selected server and remove superseded copies that are no longer in use.
+- 工具 / 音频的《港区》入口可检查已登记的音频，缺少来源时提供按服务器配置的入口。可直接复用已校验的本地副本。
+  The Port preset in Tools / Audio checks registered music and lets you configure a missing source for the selected server. Verified local copies can be reused.
+- Live2D 动画 / 流程新增探索地图，记录实际浏览过的姿态和动作并缓存预览。点击贝塞尔路线可查看触发条件，支持拖动、缩放、定位、折叠和适配全图。
+  Live2D Flow tracks visited poses and actions and caches their previews. Select a Bézier route for its triggers. The map supports panning, zooming, locating the current scene, collapsing branches and fitting the view.
+- 三类壁纸新增隐藏黑幕，按贴图 UV 内所有非透明像素是否纯黑检测，支持贴图右键手动标记及贴图 / 黑幕分类预览。
+  All wallpaper types can hide black masks detected from every nontransparent pixel inside a texture UV region, with manual context-menu marking and a dedicated texture preview page.
+- 工具 / 壁纸新增缩略图忽略黑幕选项，重新生成实际缩略图时应用。
+  Tools / Wallpaper can ignore black masks when generating rendered thumbnails.
+- Live2D 探索地图改用八方向放射布局，默认显示当前模型的全部已登记节点。可拖动卡片调整位置或恢复自动布局，资源中可确定的路线提前显示。移除迷雾和个性化中的迷雾设置。
+  The Live2D map now spreads branches in eight directions and shows all registered nodes on opening. Drag cards to reposition them or reset the automatic layout. Routes defined by the resource appear up front. Fog and its personalization controls have been removed.
+- 修复探索地图把只通过热区范围判断的旧记录画成路线的问题。旧记录保留，实际命中核验后再计入连线。详情显示去重后的入线、出线节点数，短分支向相邻节点收拢。
+  Correct Live2D route detection by checking hit targets after poses settle. Old entries remain available for verification. The inspector counts distinct incoming and outgoing nodes, and short branches are placed closer to their neighbors.
+- 修复姿态过渡卡片缺少入线的问题。有过渡动画的路线按来源姿态、过渡动画和目标姿态连接，并兼容已保存的探索记录。
+  Restore incoming links to Live2D transition cards. Routes connect the source pose, transition animation and destination pose, including routes recovered from saved exploration history.
+- 修复黑幕误识别为眉毛等不规则贴图。识别时验证矩形轮廓和近黑像素，支持中心镂空的黑幕。
+  Check rectangular outlines and near-black pixels when identifying black masks. Rectangular masks with a transparent center are supported, and irregular layers such as eyebrows are excluded.
+- 修复动态壁纸缩略图隐藏黑幕后仍沿用原画幅的问题。实际画面缩略图按剩余可见内容重新取景并保持长宽比。
+  Reframe rendered Spine thumbnails using the visible content after black masks are hidden, while preserving the aspect ratio.
+- 点击寻找贴图可切换简略模式，保留结果列表的滚动位置并高亮当前选择。
+  Layer picking now offers a compact mode, preserves the results scroll position and highlights the selected layer.
+- 工具 / 音频可导入本地文件并设置默认背景音乐，音频 / 基本移除尚未接入的音效选项。设置 / 字体新增保存当前配置。
+  Import local files and set default background music under Tools / Audio. Remove the inactive sound effects control and add a save button under Settings / Fonts.
+
+## 1.2.4 — 2026-12-20
+
+- 修复动态壁纸图集透明边缘的杂色。Spine 播放、贴图预览和导出使用相同的透明度处理。
+  Correct discolored atlas edges in Spine playback, layer previews and exports.
+- 动态壁纸支持按资源定义点击或拖动交互区域、播放动作与表情，以及显示交互指导框。
+  Animated wallpapers support authored click and drag interactions, triggered actions and expressions, and hit-area guides.
+- 下载语音可按角色与实际音频来源共用一份文件，保留各换装自己的台词、动作映射与语言。
+  Share downloaded voice files by character and source cue while retaining outfit-specific dialogue, action mapping and languages.
+- 修复关闭点击互动时交互指导也被隐藏的问题。已下载的同角色对象可按实际语音条目引用本地配音，并读取对应换装的字幕。
+  Fix missing Spine guides when pointer interaction is off. Previously downloaded wallpapers can reuse matching local voice clips and load subtitles for the correct outfit.
+- 修复动态壁纸动作页的触摸动画一直循环、热区失效和对应语音未播放。动作列表与画面热区统一播放，按骨骼动作事件触发配音与字幕，并在动作结束后返回待机。
+  Fix Spine action buttons looping touch animations, blocking hotspots and omitting dialogue. The action list and hotspots now share playback, trigger voice and subtitles at authored animation events, and return to idle.
+- 动态壁纸按当前换装清单补齐缺失的单条交互配音。设置同步显示当前表情，防止连点重启动作，并为身份已确认的旧资源补充官方热区和拖动配置。
+  Spine interactions fetch missing voice clips from the selected outfit, keep the expression control in sync, prevent rapid retriggers and recover authored hotspots for identified legacy imports.
+- 动态壁纸支持来源提供的独立粒子与光效层。屏幕中的「显示特效」默认开启，图片和视频导出沿用该设置。
+  Spine wallpapers support separate particle and lighting layers from the source. Show effects is enabled by default under Display and applies to image and video exports.
+- 动态壁纸导出新增「应用动态特效」，视频、预览和图片可单独选择是否包含粒子与光效。
+  Spine exports can include or omit particle and lighting effects independently for video, preview and images.
+- 修复打开壁纸列表和贴图调整页时拖动画面引发的重复重绘。
+  Avoid repeated settings page redraws while panning the wallpaper with the library or layer inspector open.
+- 优化启动、壁纸索引读写和图层预览，限制图片集缓存中未使用贴图的占用。
+  Streamline startup, library index I/O and layer previews, and bound inactive image textures in the cache.
+- 工具 / 终端新增系统 CPU、内存、专用显存与程序进程监测。
+  Tools / Terminal displays system CPU, RAM, dedicated GPU memory and application processes.
+- 动态壁纸只在特效视频有新画面时更新贴图，入场特效播完后释放解码器，关闭特效后释放视频和 GPU 贴图。
+  Upload Spine effect textures on new video frames, release the intro decoder after playback, and release effect videos and GPU textures when effects are disabled.
+- 设置 / 性能新增「优先使用高性能 GPU」，重启后应用于壁纸播放、预览和导出的 WebView2 进程，并显示当前壁纸的实际 WebGL 显卡。
+  Settings / Performance can prefer the high-performance GPU for WebView2 playback, previews, and exports after restart, and shows the GPU rendering the current wallpaper.
+- 修复七省 · 秽翼天使等多骨骼动态壁纸因主骨骼文件名与皮肤资源名不同而缺少特效。播放和导出按来源清单匹配主骨骼。
+  Restore effects for layered Spine wallpapers such as Archangel of Wings Impure by matching the main skeleton declared by the source for playback and export.
+
 ## 1.2.3 — 2026-12-19
 
 - 恢复早期版本的更新日志，设置/更新日志支持选择单个版本或查看全部版本。

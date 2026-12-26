@@ -23,26 +23,47 @@ public sealed class Live2DWindow : Window
     private WebView2? _webView;
     private string? _hostScript;
     private string _baseHostJson="{}";
+    private bool _wallpaperWindowReady;
     private string? _resourceHost;
     private string? _cvHost;
     private string? _supplementHost;
     private string? _audioReloadHost;
     private string? _currentAudioUrl;
     private CancellationTokenSource? _srSwitchCancellation;
-    public Task ReloadAudioAsync(LibraryItem item)
+    private CancellationTokenSource? _voiceLinkCancellation;
+    public async Task ReloadAudioAsync(LibraryItem item,bool linkInstalled=false)
     {
-        var core=_webView?.CoreWebView2;if(core is null)return Task.CompletedTask;
-        var manifest=WallpaperLibrary.AudioManifestPath(item);if(!File.Exists(manifest))return Task.CompletedTask;
+        var core=_webView?.CoreWebView2;if(core is null)return;
+        var manifest=WallpaperLibrary.AudioManifestPath(item);
+        _voiceLinkCancellation?.Cancel();
+        using var request=new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        _voiceLinkCancellation=request;
+        try{
+            manifest=await Task.Run(()=>_runtime.Online.LinkInstalledVoiceAsync(item,request.Token,linkInstalled),request.Token)??manifest;
+        }catch(OperationCanceledException)when(request.IsCancellationRequested){return;}
+        catch(Exception error)when(error is IOException or InvalidOperationException or System.Text.Json.JsonException or System.Net.Http.HttpRequestException){
+            System.Diagnostics.Debug.WriteLine(error.Message);
+        }finally{
+            if(_voiceLinkCancellation==request)_voiceLinkCancellation=null;
+        }
+        if(request.IsCancellationRequested||_runtime.CurrentItem?.Id!=item.Id||!File.Exists(manifest))return;
         var dataRoot=Path.GetFullPath(_runtime.Paths.DataDirectory)+Path.DirectorySeparatorChar;
         string IndexUrl(string file)=>"https://index.local/"+string.Join('/',Path.GetRelativePath(_runtime.Paths.DataDirectory,file).Split(Path.DirectorySeparatorChar).Select(Uri.EscapeDataString));
-        var audioUrl=Path.GetFullPath(manifest).StartsWith(dataRoot,StringComparison.OrdinalIgnoreCase)?IndexUrl(manifest):_currentAudioUrl;
-        if(audioUrl is null)return Task.CompletedTask;
+        var audioUrl=Path.GetFullPath(manifest).StartsWith(dataRoot,StringComparison.OrdinalIgnoreCase)?IndexUrl(manifest):
+            item.VoiceCleared&&item.CvDirectory is {} cv&&_cvHost is not null&&AudioMaintenance.Inside(manifest,cv)
+                ? ResourceFileUrl(manifest,cv,_cvHost)
+                : item.VoiceCleared&&_resourceHost is not null&&AudioMaintenance.Inside(manifest,item.ResourceDirectory)
+                    ? ResourceFileUrl(manifest,item.ResourceDirectory,_resourceHost)
+                    : _currentAudioUrl;
+        if(audioUrl is null||linkInstalled&&!audioUrl.Contains("/shared-audio/links/",StringComparison.Ordinal))return;
         string? dialogueUrl=null;
         if(item.SupplementDirectory is not null&&File.Exists(Path.Combine(item.SupplementDirectory,"dialogue.json"))){
             dialogueUrl=IndexUrl(Path.Combine(item.SupplementDirectory,"dialogue.json"))+"?v="+DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         }
-        PostMessage(new{type="runtime.command",command="audio.reload",value=new{audioUrl=audioUrl.Split('?')[0]+"?v="+DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),dialogueUrl}});return Task.CompletedTask;
+        PostMessage(new{type="runtime.command",command="audio.reload",value=new{audioUrl=audioUrl.Split('?')[0]+"?v="+DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),dialogueUrl,preservePlayback=linkInstalled}});
     }
+    private static string ResourceFileUrl(string file,string folder,string host) =>
+        "https://"+host+"/"+string.Join('/',Path.GetRelativePath(folder,file).Split(Path.DirectorySeparatorChar).Select(Uri.EscapeDataString));
     public void Reveal(){if(!IsVisible)Show();if(WindowState==System.Windows.WindowState.Minimized)WindowState=System.Windows.WindowState.Normal;Activate();var was=Topmost;Topmost=true;Topmost=was;Focus();}
     private string? _wallpaperUseRequest;
     private CancellationTokenSource? _wallpaperUseTimeout;
@@ -75,6 +96,7 @@ public sealed class Live2DWindow : Window
     {
         FinishWallpaperUse(_wallpaperUseRequest);
         _srSwitchCancellation?.Cancel();
+        _voiceLinkCancellation?.Cancel();
         var core=_webView!.CoreWebView2;
         try { await core.ExecuteScriptAsync("window.__ALW__?.dispose?.()"); } catch { }
         if(_resourceHost is not null)core.ClearVirtualHostNameToFolderMapping(_resourceHost);
@@ -82,6 +104,8 @@ public sealed class Live2DWindow : Window
         if(_supplementHost is not null){core.ClearVirtualHostNameToFolderMapping(_supplementHost);_supplementHost=null;}
         if(_audioReloadHost is not null){core.ClearVirtualHostNameToFolderMapping(_audioReloadHost);_audioReloadHost=null;}
         var info=JsonNode.Parse(_baseHostJson)!.AsObject();
+        if(item is null&&!preview)info["defaultMusic"]=_runtime.DefaultMusic();
+        info["settingsObserved"]=_runtime.Settings is not null||!_wallpaperWindowReady&&_runtime.ShouldOpenSettings;
         if(preview){info["test"]=true;info["preview"]=true;}
         if(useRequest is not null)info["useRequest"]=useRequest;
         if(item is not null)
@@ -105,9 +129,15 @@ public sealed class Live2DWindow : Window
                 dialogueUrl=$"https://{supplementHost}/dialogue.json";
                 if(File.Exists(Path.Combine(item.SupplementDirectory,"audio.json")))audioUrl=$"https://{supplementHost}/audio.json";
             }
+            if(item.VoiceCleared)
+            {
+                var manifest=WallpaperLibrary.AudioManifestPath(item);
+                if(AudioMaintenance.Inside(manifest,item.ResourceDirectory))audioUrl=ResourceFileUrl(manifest,item.ResourceDirectory,_resourceHost);
+                else if(item.CvDirectory is {} cv&&AudioMaintenance.Inside(manifest,cv))audioUrl=ResourceFileUrl(manifest,cv,_cvHost);
+            }
             _currentAudioUrl=audioUrl;info["wallpaperId"]=item.Name;
             info["animationIds"]=JsonSerializer.SerializeToNode(item.AnimationIds);
-            info["resource"]=JsonSerializer.SerializeToNode(new { zoomRange=_runtime.ZoomRange,superResolution=_runtime.SuperResolutionDescriptor(item),customFonts=_runtime.FontFaces(),id=item.Id,name=item.Name,type=item.Kind,rootUrl=resourceUrl,modelFile=Path.GetRelativePath(item.ResourceDirectory,item.EntryFile).Replace('\\','/'),audioUrl,dialogueUrl,variants=item.Variants,defaultVariant=item.DefaultVariant,framingCache=_runtime.FramingCache(item),preferences=_runtime.EffectivePreferences(item),defaultPreferences=_runtime.DefaultPreferences(item.Kind),hasThumbnail=item.HasThumbnail },WallpaperLibrary.Json);
+            info["resource"]=JsonSerializer.SerializeToNode(new { zoomRange=_runtime.ZoomRange,superResolution=_runtime.SuperResolutionDescriptor(item),customFonts=_runtime.FontFaces(),defaultMusic=_runtime.DefaultMusic(),id=item.Id,name=item.Name,type=item.Kind,rootUrl=resourceUrl,modelFile=Path.GetRelativePath(item.ResourceDirectory,item.EntryFile).Replace('\\','/'),audioUrl,dialogueUrl,variants=item.Variants,defaultVariant=item.DefaultVariant,framingCache=_runtime.FramingCache(item),preferences=_runtime.EffectivePreferences(item),flow=_runtime.FlowHistory(item),defaultPreferences=_runtime.DefaultPreferences(item.Kind),hasThumbnail=item.HasThumbnail },WallpaperLibrary.Json);
         }
         if(_hostScript is not null)core.RemoveScriptToExecuteOnDocumentCreated(_hostScript);
         _hostScript=await core.AddScriptToExecuteOnDocumentCreatedAsync("window.__HOST__ = "+info.ToJsonString()+";");
@@ -223,9 +253,9 @@ public sealed class Live2DWindow : Window
                 return;
             }
 
-            var probe = await _runtime.GetProbeAsync();
-            var item = await _runtime.InitializeLibraryAsync();
-            var environment = await _runtime.GetEnvironmentAsync();
+            var environmentTask = _runtime.GetEnvironmentAsync();
+            var itemTask = _runtime.InitializeLibraryAsync();
+            var environment = await environmentTask;
 
             var webView = new WebView2
             {
@@ -264,22 +294,7 @@ public sealed class Live2DWindow : Window
                 settingsUrl = "https://azurlane.local/settings.html",
                 debug = _runtime.Options.Debug,
                 cdp = _runtime.Options.Cdp,
-                test = _runtime.Options.TestMode,
-                settingsObserved = _runtime.Settings is not null || _runtime.ShouldOpenSettings,
-                ffmpeg = new
-                {
-                    path = probe.FfmpegPath,
-                    exists = probe.FfmpegExists,
-                    ok = probe.FfmpegOk,
-                    version = probe.FfmpegVersion
-                },
-                ffprobe = new
-                {
-                    path = probe.FfprobePath,
-                    exists = probe.FfprobeExists,
-                    ok = probe.FfprobeOk,
-                    version = probe.FfprobeVersion
-                }
+                test = _runtime.Options.TestMode
             };
             _baseHostJson=JsonSerializer.Serialize(hostInfo);
 
@@ -308,7 +323,8 @@ public sealed class Live2DWindow : Window
                 });
             };
 
-            await NavigateItemAsync(item);
+            await NavigateItemAsync(await itemTask);
+            _wallpaperWindowReady=true;
             if (_runtime.Options.Debug) core.OpenDevToolsWindow();
 
             if (_runtime.ShouldOpenSettings)
@@ -330,6 +346,7 @@ public sealed class Live2DWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        _voiceLinkCancellation?.Cancel();
         FinishWallpaperUse(_wallpaperUseRequest);
         _runtime.FlushUsage();
         try { _webView?.Dispose(); } catch { }

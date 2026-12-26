@@ -88,7 +88,7 @@ public sealed partial class AppRuntime
   if(result.Valid&&parameters.TryGetProperty("namingMode",out var namingMode)&&tokens.Overlaps(new[]{"wp_w","wp_h","duration"})){
    var values=JsonNode.Parse(parameters.GetRawText())!.AsObject();var video=namingMode.GetString()=="video";item.Preferences=JsonSerializer.SerializeToElement(EffectivePreferences(item),WallpaperLibrary.Json);
    JsonElement? scene=CurrentItem?.Id==id&&Live2D is not null?await Live2D.ExportStateAsync(id!):null;
-   var measureOptions=new JsonObject();foreach(var field in new[]{"sequence","resolution","frameMode","frameLayer","keepEntrance","loopRounding","posePeriod","effectPeriod","duration","fps","applyLayerEffects","applyCurrentState","spineImageAnimation"})if(values[field]is {} fieldValue)measureOptions[field]=fieldValue.DeepClone();measureOptions["video"]=video;
+   var measureOptions=new JsonObject();foreach(var field in new[]{"sequence","resolution","frameMode","frameLayer","keepEntrance","loopRounding","posePeriod","effectPeriod","duration","fps","applyLayerEffects","applyCurrentState","spineImageAnimation","applySpineEffects"})if(values[field]is {} fieldValue)measureOptions[field]=fieldValue.DeepClone();measureOptions["video"]=video;
    var signature=item.Id+":"+item.ResourceRevision+":"+JsonSerializer.Serialize(item.Preferences)+":"+measureOptions.ToJsonString();
    if(scene is{} snapshot&&snapshot.ValueKind==JsonValueKind.Object){var stable=JsonNode.Parse(snapshot.GetRawText())!.AsObject();stable.Remove("elapsed");stable.Remove("tracks");signature+=stable.ToJsonString();}
    var key=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(signature)));
@@ -100,7 +100,7 @@ public sealed partial class AppRuntime
  private async Task<(int Width,int Height,double? Duration)> MeasureName(LibraryItem item,JsonObject options,JsonElement? scene){
   using var timeout=new CancellationTokenSource(TimeSpan.FromMinutes(10));var token=timeout.Token;await _namingMeasureGate.WaitAsync(token);
   try{
-   var video=(bool?)options["video"]==true;var apply=(bool?)options["applyLayerEffects"]!=false;using var worker=await VideoExportWorker.CreateAsync(this,item,token,apply);
+   var video=(bool?)options["video"]==true;var apply=(bool?)options["applyLayerEffects"]!=false;using var worker=await VideoExportWorker.CreateAsync(this,item,token,apply,applySpineEffects:false);
    if(scene is{} snapshot&&snapshot.ValueKind==JsonValueKind.Object)await worker.CallAsync("__ALW__.restoreExportState?.("+snapshot.GetRawText()+","+(apply?"true":"false")+","+((bool?)options["applyCurrentState"]!=false?"true":"false")+")",token);
    var sequence=options["sequence"]as JsonArray;
    if(video){if(sequence is null||sequence.Count==0){var status=await worker.CallAsync("__ALW__.getStatus()",token);sequence=new JsonArray(item.Kind=="spine"&&status.TryGetProperty("animation",out var animation)?animation.GetString():"idle");}await worker.CallAsync("__ALW__.configureExportFraming("+sequence.ToJsonString()+","+options.ToJsonString()+")",token,600);}

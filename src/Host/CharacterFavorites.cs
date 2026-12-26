@@ -7,7 +7,7 @@ public sealed class CharacterFavorite
 {
     public string GroupId { get; set; } = "";
     public Dictionary<string,string> Names { get; set; } = new();
-    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? CreatedAt { get; set; }
 }
 public sealed partial class AppRuntime
 {
@@ -44,7 +44,8 @@ public sealed partial class AppRuntime
                             names=local?.Metadata is{} metadata&&metadata.TryGetProperty("shipNames",out var shipNames)
                                 ?shipNames.Deserialize<Dictionary<string,string>>():new();
                         }
-                        items.Add(new(){GroupId=id,Names=names??new()});
+                        var previous=CharacterFavorites.FirstOrDefault(entry=>entry.GroupId==id);
+                        items.Add(new(){GroupId=id,Names=names??new(),CreatedAt=previous is null?DateTimeOffset.UtcNow:previous.CreatedAt});
                     }
                     OnlineService.Write(Path.Combine(Paths.DataDirectory,"character-favorites.json"),new{items});
                 });
@@ -57,7 +58,7 @@ public sealed partial class AppRuntime
                 var enabled=value.GetProperty("text").GetString()=="true";
                 var saved=await Task.Run(()=>Library.SetFavorite(id,enabled));
                 Settings?.PostMessage(new{type="library.favorite",id,enabled,request,
-                    folders=saved.FavoriteFolderIds,revision=++LibraryRevision});
+                    folders=saved.FavoriteFolderIds,saved.FavoriteAt,revision=++LibraryRevision});
             }
         }
         catch(Exception error)

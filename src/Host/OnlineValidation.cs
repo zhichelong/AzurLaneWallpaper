@@ -8,11 +8,17 @@ public sealed partial class OnlineService
 {
     // Validate bytes before the managed directory is committed. A successful
     // HTTP response containing an HTML error page must never become a model.
-    private static async Task ValidateStageAsync(string stage,DownloadPlan plan,CancellationToken token)
+    private async Task ValidateStageAsync(string stage,DownloadPlan plan,JsonObject receipts,CancellationToken token)
     {
         foreach(var file in plan.Files)
         {
             token.ThrowIfCancellationRequested();var path=SafePath(stage,file.Relative);
+            if((string?)receipts[file.Relative]?["sharedFile"] is {} reference)
+            {
+                var shared=SharedDownloadAudio.Resolve(_root,reference);
+                if(shared is null||!File.Exists(shared))throw new InvalidDataException("共享音频缺失："+file.Relative);
+                continue;
+            }
             if(file.Optional&&!File.Exists(path))continue;
             await using var stream=File.OpenRead(path);var header=new byte[32];var count=await stream.ReadAsync(header,token);
             if(count==0)throw new InvalidDataException("资源为空："+file.Relative);

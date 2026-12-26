@@ -77,7 +77,7 @@ public sealed class SuperResolutionEngine {
    }
   }
  }
- static HttpClient Client(){var c=new HttpClient{Timeout=TimeSpan.FromMinutes(30)};c.DefaultRequestHeaders.UserAgent.ParseAdd("AzurLaneWallpaper/1.2.3");return c;}
+ static HttpClient Client(){var c=new HttpClient{Timeout=TimeSpan.FromMinutes(30)};c.DefaultRequestHeaders.UserAgent.ParseAdd("AzurLaneWallpaper/"+ProductInformation.CurrentVersion);return c;}
  async Task Download(string url,string target,Action<string> progress,CancellationToken ct){
   var uri=new Uri(url);if(uri.Scheme!="https"||uri.Host!="github.com")throw new InvalidDataException("扩展来源无效");
   Directory.CreateDirectory(Path.GetDirectoryName(target)!);var partial=target+".partial";

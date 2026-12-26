@@ -26,6 +26,11 @@ export function nowMs() {
   return performance.now();
 }
 
+export function webglRendererName(gl) {
+  const info = gl?.getExtension('WEBGL_debug_renderer_info');
+  return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : null;
+}
+
 export function deferred() {
   let resolve;
   let reject;

@@ -45,7 +45,7 @@ public sealed partial class AppRuntime
  }
  private async Task RunLayerAnalysis(LibraryItem item,BackgroundJob job,string signature,JsonElement? scene){
   try{
-   using var worker=await VideoExportWorker.CreateAsync(this,item,job.Cancellation!.Token);
+   using var worker=await VideoExportWorker.CreateAsync(this,item,job.Cancellation!.Token,applySpineEffects:false);
    if(scene is{} saved&&saved.ValueKind==JsonValueKind.Object)await worker.CallAsync("__ALW__.restoreExportState("+saved.GetRawText()+",true)",job.Cancellation.Token);
    await worker.CallAsync(item.Kind=="live2d"?"__ALW__.prepareExport(__ALW__.engine.state.idlePoseId,{keepEntrance:false}).then(()=>__ALW__.renderOnce())":"__ALW__.prepareExport(__ALW__.getStatus().animation)",job.Cancellation.Token);
    if(item.Kind=="live2d"&&scene is{} interactive&&interactive.ValueKind==JsonValueKind.Object){var values=JsonNode.Parse(interactive.GetRawText())!.AsObject();values.Remove("idle");await worker.CallAsync("__ALW__.restoreExportState("+values.ToJsonString()+",true).then(()=>__ALW__.renderOnce())",job.Cancellation.Token);}

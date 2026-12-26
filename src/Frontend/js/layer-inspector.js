@@ -1,17 +1,19 @@
-﻿// Raw renderer diagnostics requested by the user. Source assets stay unchanged.
+// Raw renderer diagnostics requested by the user. Source assets stay unchanged.
 export function installMeshOverrides(live2d){
   const proto=live2d.CubismRenderer_WebGL.prototype;
   if(proto.alwMeshOverrides)return;proto.alwMeshOverrides=true;
   const draw=proto.doDrawModel;
   proto.doDrawModel=function(){
     const model=this.getModel(),raw=model.getModel(),options=raw.alwLayerOptions;
-    if(!options||(!options.preview&&!options.solo&&Object.keys(options.meshes||{}).length===0))return draw.call(this);
+    if(!options||(!options.preview&&!options.solo&&Object.keys(options.meshes||{}).length===0&&!options.blackMasks?.active()))return draw.call(this);
     const opacity=model.getDrawableOpacity,visible=model.getDrawableDynamicFlagIsVisible;
     model.getDrawableOpacity=index=>{
       // A hidden painted mesh may still be a clipping mask for other meshes.
       if(this.getClippingContextBufferForMask()!=null)return opacity.call(model,index);
       if(options.preview?.has(index)&&options.reveal)return 1;
-      const value=options.meshes?.[model.getDrawableId(index)];
+      const id=model.getDrawableId(index);
+      if(!options.preview&&options.blackMasks?.hidden(id))return 0;
+      const value=options.meshes?.[id];
       return opacity.call(model,index)*(value===undefined?1:value);
     };
     model.getDrawableDynamicFlagIsVisible=index=>{
@@ -23,6 +25,15 @@ export function installMeshOverrides(live2d){
   };
 }
 
+export function live2dBlackMaskRows(core,textures){
+  return Array.from({length:core.getDrawableCount()},(_,index)=>{
+    const id=core.getDrawableId(index),texture=textures[core.getDrawableTextureIndices(index)];
+    return {id,kind:'drawables',name:window.__ALW_CDI3__?.[id]||id,
+      uv:Array.from(core.getDrawableVertexUvs(index),(value,i)=>i%2?1-value:value),
+      indices:core.getDrawableVertexIndices(index),vertices:core.getDrawableVertices(index),
+      image:texture?.baseTexture?.resource?.source};
+  });
+}
 export class LayerInspector {
   constructor({renderer,core,host,post,parts={},meshes={}}){
     Object.assign(this,{renderer,core,host,post,parts,meshes});this.solo=null;this.highlight=null;this.partBaselines=new Map();
@@ -31,6 +42,7 @@ export class LayerInspector {
     this.overlay=document.createElement('canvas');this.overlay.id='layer-highlight';
     Object.assign(this.overlay.style,{position:'fixed',inset:'0',pointerEvents:'none',width:'100%',height:'100%',zIndex:15});document.body.append(this.overlay);
   }
+  blackMaskRows(){return live2dBlackMaskRows(this.core,this.renderer.model.textures);}
   indices(kind,id){
     if(kind==='drawables'){const i=this.core.getDrawableIndex(id);return i<0?[]:[i];}
     const target=this.core.getPartIndex(id),parents=this.core._model.parts.parentIndices,drawables=this.core._model.drawables.parentPartIndices;

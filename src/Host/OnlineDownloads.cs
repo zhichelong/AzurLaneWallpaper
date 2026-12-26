@@ -19,7 +19,7 @@ public sealed class DownloadPlan
     public string Id {get;set;}=Guid.NewGuid().ToString("N");public string Mode {get;set;}="download";public string? TargetPath {get;set;}public bool EstimateComplete {get;set;}
     public bool ForceDownload {get;set;}public string? ReplaceItemId {get;set;}
     public string? SceneSupplementMain {get;set;}public string? SceneSupplementHash {get;set;}
-    public List<DownloadPlan> RelatedPlans {get;set;}=[];
+    public string? InstalledPath {get;set;}
     public string Key {get;set;}="";public string Server {get;set;}="JP";public bool Voice {get;set;}=true;public string[] Languages {get;set;}=["CN","JP","EN"];
     public string? VoiceServer {get;set;}public int VoiceVariant {get;set;}=1;public Dictionary<int,string> VoiceOptions {get;set;}=new();
     public List<DownloadFile> Files {get;set;}=[];public Dictionary<string,JsonNode> Generated {get;set;}=new();
@@ -76,9 +76,7 @@ public sealed partial class OnlineService
             while(batch.Cursor<batch.Keys.Length&&batch.Status=="planning"){
                 var key=batch.Keys[batch.Cursor];
                 try{
-                    // Batch operations never silently download a second copy
-                    // of a local candidate. Other versions remain an explicit
-                    // choice in the individual dependency inspector.
+                    // Batch operations never silently download a second copy.
                     var server=batch.Sources.GetValueOrDefault(key,batch.Server);
                     var matches=await Task.Run(()=>Matches(Find(key),server));
                     if(batch.Status!="planning")break;
@@ -88,9 +86,7 @@ public sealed partial class OnlineService
                         var content=DownloadSettings().Contents[Find(key).Kind];
                         var plan=await BuildPlanAsync(key,server,batch.Voice??content.Voice,content.Languages,DownloadSettings().VoiceServer=="auto"?null:DownloadSettings().VoiceServer,DownloadSettings().VoiceVariant);
                         if(batch.Status!="planning")break;
-                        if(DownloadSettings().IncludeCn&&plan.Server!="CN"&&Find(key).Servers.Contains("CN"))plan.RelatedPlans.Add(await BuildPlanAsync(key,"CN",plan.Voice,plan.Languages,DownloadSettings().VoiceServer=="auto"?null:DownloadSettings().VoiceServer,plan.VoiceVariant,autoFallback:false));
-                        if(batch.Status!="planning")break;
-                        EnqueuePlanSet(plan);batch.Added++;
+                        Enqueue(plan);batch.Added++;
                     }
                 }catch(Exception e){batch.Errors.Add(key+": "+e.Message);}
                 batch.Cursor++;SaveBatch();BatchSummary=$"已规划 {batch.Cursor}/{batch.Keys.Length} 项；加入 {batch.Added} 项，跳过本地已有 {batch.Skipped} 项";_changed();await Task.Yield();
@@ -108,14 +104,10 @@ public sealed partial class OnlineService
     }
     private void PersistJobs(){lock(_downloadGate)Write(Path.Combine(_root,"network","jobs.json"),new{jobs=Jobs});}
     private static string AssetBase(OnlineResource item,string server)=>$"https://azlassets.nagami.moe/{server}/{(item.Kind=="spine"?"spinepainting":item.Kind=="picture"?"paintingface":"live2d")}/{Uri.EscapeDataString(item.Asset)}/";
-    public async Task<DownloadPlan> PlanAsync(string key,string server,bool voice,string[] languages,bool includeCn=false,string? voiceServer=null,int voiceVariant=1,bool? autoFallback=null)
+    public async Task<DownloadPlan> PlanAsync(string key,string server,bool voice,string[] languages,string? voiceServer=null,int voiceVariant=1,bool? autoFallback=null)
     {
         var request=++_planRequest;
         var plan=await BuildPlanAsync(key,server,voice,languages,voiceServer,voiceVariant,autoFallback:autoFallback);
-        if(includeCn&&server!="CN"){
-            if(!Find(key).Servers.Contains("CN"))throw new InvalidOperationException("该资源没有中国服务器版本");
-            if(plan.Server!="CN")plan.RelatedPlans.Add(await BuildPlanAsync(key,"CN",voice,languages,voiceServer,voiceVariant,autoFallback:false));
-        }
         if(request==_planRequest){CurrentPlan=plan;_changed();}return plan;
     }
     public async Task<DownloadPlan> RedownloadPlanAsync(string key,string server,string? replaceId,bool voice,string[] languages,string? voiceServer=null,int voiceVariant=1,bool? autoFallback=null)
@@ -128,8 +120,7 @@ public sealed partial class OnlineService
         var plan=await BuildPlanAsync(key,server,voice,languages,voiceServer,voiceVariant,refresh:true,autoFallback:autoFallback);
         plan.Mode="redownload";plan.ForceDownload=true;plan.ReplaceItemId=replaceId;
         if(target is not null){
-            var managed=Path.GetFullPath(_root)+Path.DirectorySeparatorChar;
-            plan.Destination=target.ResourceDirectory.StartsWith(managed,StringComparison.OrdinalIgnoreCase)&&ReadObject(Path.Combine(target.ResourceDirectory,"download-manifest.json"))is {} installed&&(string?)installed["key"]==key&&(string?)installed["server"]==plan.Server?target.ResourceDirectory:Path.Combine(_root,"data","repairs",target.Id,plan.Server,resource.Kind,resource.Asset);
+            plan.Destination=RepairDestination(key,target.ResourceDirectory,target.Id,resource);
             plan.TargetPath=target.ResourceDirectory;
         }
         // Preserve acquired components while replacing model/picture geometry.
@@ -158,9 +149,11 @@ public sealed partial class OnlineService
         var item=Find(key);SafeName(item.Asset);
         if(!new[]{"JP","CN","EN"}.Contains(server)||!item.Servers.Contains(server))throw new InvalidDataException("该服务器尚无此资源");
         languages=languages.Where(x=>new[]{"CN","JP","EN"}.Contains(x)).Distinct().ToArray();
-        var legacy=Path.Combine(_root,"data","downloads",server,item.Kind,item.Asset);
-        var destination=Directory.Exists(legacy)?legacy:Path.Combine(_root,"data","downloads",server=="CN"?"CN":"International",item.Kind,item.Asset);
-        var plan=new DownloadPlan{Key=key,Server=server,Voice=voice,Languages=languages,Destination=destination,LocalMatches=await Task.Run(()=>Matches(item,server))};
+        var matches=await Task.Run(()=>Matches(item,server));
+        var managed=ManagedDownloadMatches(key,matches).ToArray();
+        var installed=managed.FirstOrDefault(match=>match.Valid);
+        var destination=installed?.Path??managed.FirstOrDefault()?.Path??DownloadDestination(item);
+        var plan=new DownloadPlan{Key=key,Server=server,Voice=voice,Languages=languages,Destination=destination,LocalMatches=matches,InstalledPath=installed?.Path};
         plan.VoiceServer=voiceServer??server;plan.VoiceVariant=voiceVariant;
         plan.VoiceFollowsServer=voiceServer is null;
         var baseUrl=AssetBase(item,server);
@@ -232,14 +225,13 @@ public sealed partial class OnlineService
     {
         var plan=CurrentPlan??throw new InvalidOperationException("请先生成下载清单");
         using var limit=new SemaphoreSlim(4);
-        var plans=plan.RelatedPlans.Prepend(plan).ToArray();
-        await Task.WhenAll(plans.SelectMany(p=>p.Files).Select(async file=>{
+        await Task.WhenAll(plan.Files.Select(async file=>{
             if(file.LocalSource is not null)return;
             await limit.WaitAsync();try{
                 using var request=new HttpRequestMessage(HttpMethod.Head,Allowed(file.Url));using var response=await _http.SendAsync(request);
                 if(response.IsSuccessStatusCode)file.Bytes=response.Content.Headers.ContentLength;
             }catch(HttpRequestException){}finally{limit.Release();}
-        }));foreach(var p in plans)p.EstimateComplete=true;_changed();
+        }));plan.EstimateComplete=true;_changed();
     }
     private async Task AddVoiceFiles(OnlineResource item,DownloadPlan plan,Action<string,string?> add)
     {
@@ -270,7 +262,9 @@ public sealed partial class OnlineService
             var file="audio/"+voiceServer+"/"+cue+".ogg";
             var localized=new JsonObject();foreach(var(lang,data)in texts)if(data[eventName]?["text"]is {} text)localized[lang]=text.DeepClone();
             var line=new JsonObject{["file"]=file,["cue"]=cue,["event"]=eventName,["texts"]=localized,["onMotionEvent"]=lineData["l2dOnEvent"]?.DeepClone()??JsonValue.Create(false),["delay"]=lineData["l2dDelay"]?.DeepClone()??JsonValue.Create(0)};
-            var action=aliases.GetValueOrDefault(eventName,eventName);if(item.Kind=="live2d"&&motionNames?.Contains(action)==true)actions[action]=line;
+            var action=aliases.GetValueOrDefault(eventName,eventName);
+            if(item.Kind=="live2d"&&motionNames?.Contains(action)==true||item.Kind=="spine"&&
+                (action is "touch_body" or "touch_head" or "touch_special" or "login"))actions[action]=line;
             if(seen.Add(cue)){streams.Add(line.DeepClone());if(plan.Voice){add(file,$"https://azlassets.nagami.moe/{voiceServer}/voicelines/{cue}.ogg?v="+_versions?["voices"]?["servers"]?[voiceServer]);plan.Files.First(f=>f.Relative==file).Optional=true;}}
         }
         plan.Generated["dialogue.json"]=JsonSerializer.SerializeToNode(texts)!;
@@ -283,7 +277,7 @@ public sealed partial class OnlineService
             foreach(var pack in variants.Where(p=>p.Key!=key))foreach(var stream in pack.Value?["streams"]?.AsArray()??[]){
                 var relative=(string?)stream?["file"];if(relative is not null&&oldFiles?[relative]?["url"]is {} oldUrl)add(relative,(string)oldUrl!);
             }
-            plan.Generated["audio.json"]=new JsonObject{["skinId"]=item.SkinId,["actions"]=actions,["streams"]=streams,["variants"]=variants,["voiceVariant"]=key,["mappingMode"]=item.Kind=="live2d"?"animation":"dialogue",["mappingSource"]=DataUrl("voices",voiceServer,item.SkinId+".json")};
+            plan.Generated["audio.json"]=new JsonObject{["skinId"]=item.SkinId,["actions"]=actions,["streams"]=streams,["variants"]=variants,["voiceVariant"]=key,["mappingMode"]=item.Kind=="picture"?"dialogue":"animation",["mappingSource"]=DataUrl("voices",voiceServer,item.SkinId+".json")};
         }
     }
     public DownloadJob Enqueue(DownloadPlan plan)
@@ -291,7 +285,7 @@ public sealed partial class OnlineService
         DownloadJob job;
         lock(_downloadGate)
         {
-            var duplicate=Jobs.FirstOrDefault(j=>SameDownloadTarget(j.Plan,plan)&&j.Status is "queued" or "downloading" or "validating");
+            var duplicate=Jobs.FirstOrDefault(j=>(SameDownloadTarget(j.Plan,plan)||plan.Mode=="download"&&j.Plan.Mode=="download"&&j.Plan.Key==plan.Key)&&j.Status is "queued" or "downloading" or "validating");
             if(duplicate is not null)
             {
                 if(plan.ForceDownload)throw new InvalidOperationException("该目录已有进行中的任务，请完成或取消后重新下载");
@@ -311,14 +305,6 @@ public sealed partial class OnlineService
     // Reserve the logical object too: a transfer may fall back to another
     // server and start using that server's staging path.
     private static bool Conflicts(DownloadPlan a,DownloadPlan b)=>a.Key==b.Key||SameDownloadTarget(a,b);
-    public void EnqueuePlanSet(DownloadPlan plan)
-    {
-        foreach(var related in plan.RelatedPlans.Prepend(plan)){
-            // Each queue entry owns only its own server plan. Persisting the
-            // same nested bundle in every entry would repeat it on retry.
-            var independent=JsonSerializer.Deserialize<DownloadPlan>(JsonSerializer.Serialize(related,Json),Json)!;independent.RelatedPlans=[];Enqueue(independent);
-        }
-    }
     public void Control(string id,string action)
     {
         lock(_downloadGate)
@@ -393,7 +379,7 @@ public sealed partial class OnlineService
     {
         lock(_downloadGate)
         {
-            if(_downloadsStopped)return;
+            if(_downloadsStopped||AudioMutationBlocked())return;
             var limit=Math.Clamp(DownloadParallelism(),1,8);
             while(_activeDownloads.Count<limit)
             {
@@ -468,13 +454,70 @@ public sealed partial class OnlineService
         while(AudioMutationBlocked())await Task.Delay(200,token);
         token.ThrowIfCancellationRequested();
         var plan=job.Plan;var item=Find(plan.Key);job.Status="downloading";job.CompletedFiles=0;job.DownloadedBytes=0;job.ReusedBytes=0;_changed();
-        var stage=Path.Combine(_root,"network","staging",plan.ForceDownload?Hash(plan.Destination)+"-"+job.Id:Hash(plan.Destination));Directory.CreateDirectory(stage);
+        if(plan.Mode=="download"&&!plan.ForceDownload)
+        {
+            var matches=ManagedDownloadMatches(plan.Key,Matches(item,plan.Server)).ToArray();
+            if(matches.FirstOrDefault(match=>match.Valid) is {} installed)
+            {
+                plan.Destination=installed.Path;
+                job.LibraryId=installed.Id??_library.RegisterSource(installed.Path,item.Kind).Id;
+                job.CompletedFiles=job.TotalFiles;job.Status="completed";LibraryRevision++;return;
+            }
+            // Old queued plans can still point at separate server folders.
+            plan.Destination=matches.FirstOrDefault()?.Path??DownloadDestination(item);
+            if(matches.FirstOrDefault()?.Id is {} existingId&&_library.Find(existingId)?.ClearedDownloadKey==plan.Key)
+            {
+                plan.ReplaceItemId=existingId;
+                plan.TargetPath=plan.Destination;
+                plan.Mode="redownload";
+                PreserveRepairComponents(plan);
+            }
+        }
+        else if(plan.Mode=="redownload")
+        {
+            var target=plan.ReplaceItemId is {} id
+                ? RepairDestination(plan.Key,_library.Find(id)?.ResourceDirectory??plan.TargetPath,id,item)
+                : ManagedDownloadMatches(plan.Key,Matches(item,plan.Server)).FirstOrDefault()?.Path??DownloadDestination(item);
+            if(!SamePath(plan.Destination,target))
+            {
+                plan.Destination=target;
+                PreserveRepairComponents(plan);
+            }
+        }
+        var stage=Path.Combine(_root,"network","staging",plan.ForceDownload?Hash(plan.Destination+"|"+plan.Server)+"-"+job.Id:Hash(plan.Destination+"|"+plan.Server));Directory.CreateDirectory(stage);
         var receipts=ReadObject(Path.Combine(stage,"receipts.json"))??new JsonObject();
         var installedReceipts=plan.ForceDownload?null:ReadObject(Path.Combine(plan.Destination,"download-manifest.json"))?["files"];
+        var sharedAudio=plan.Generated.GetValueOrDefault("audio.json") as JsonObject;
+        var group=item.GroupId;
+        var legacyVoices=new Lazy<Dictionary<string,(string Directory,string Relative,JsonNode Receipt)>>(
+            ()=>IndexLegacyVoiceFiles(group!,plan.Destination));
+        void RemoveMissingVoice(DownloadFile file)
+        {
+            plan.Warning=(plan.Warning+" 来源缺少音频："+file.Relative).Trim();
+            void RemoveMissing(JsonNode node){if(node is JsonObject obj){foreach(var key in obj.Select(pair=>pair.Key).ToArray()){if(obj[key]is JsonObject child&&(string?)child["file"]==file.Relative)obj.Remove(key);else if(obj[key]is {} value)RemoveMissing(value);}}else if(node is JsonArray array){for(var i=array.Count-1;i>=0;i--){if(array[i]is JsonObject line&&(string?)line["file"]==file.Relative)array.RemoveAt(i);else if(array[i]is {} value)RemoveMissing(value);}}}
+            if(sharedAudio is not null)RemoveMissing(sharedAudio);
+        }
         for(var fileIndex=0;fileIndex<plan.Files.Count;fileIndex++)
         {
             var file=plan.Files[fileIndex];
             token.ThrowIfCancellationRequested();job.CurrentFile=file.Relative;
+            if(sharedAudio is not null&&!string.IsNullOrEmpty(group)&&SharedDownloadAudio.IsVoiceSource(file,out var voiceServer))
+            {
+                try
+                {
+                    if(await InstallSharedVoiceAsync(group,voiceServer,file,job,sharedAudio,legacyVoices,token) is {} shared)
+                    {
+                        receipts[file.Relative]=shared;
+                        job.CompletedFiles++;_changed();continue;
+                    }
+                }
+                catch(HttpRequestException e)when(file.Optional&&e.StatusCode==HttpStatusCode.NotFound)
+                {
+                    receipts.Remove(file.Relative);
+                    RemoveMissingVoice(file);
+                    job.CompletedFiles++;_changed();continue;
+                }
+            }
             var target=SafePath(stage,file.Relative);Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             if(file.LocalSource is {} local){
                 var approved=Path.GetFullPath(Path.Combine(_root,"network","scene-supplements"))+Path.DirectorySeparatorChar;
@@ -492,9 +535,7 @@ public sealed partial class OnlineService
                 else{
                     try{receipts[file.Relative]=await TransferAsync(file,target,job,token,verified?installed:null,verified?old:null);}
                     catch(HttpRequestException e)when(file.Optional&&e.StatusCode==HttpStatusCode.NotFound){
-                        plan.Warning=(plan.Warning+" 来源缺少音频："+file.Relative).Trim();
-                        void RemoveMissing(JsonNode node){if(node is JsonObject obj){foreach(var key in obj.Select(pair=>pair.Key).ToArray()){if(obj[key]is JsonObject child&&(string?)child["file"]==file.Relative)obj.Remove(key);else if(obj[key]is {} value)RemoveMissing(value);}}else if(node is JsonArray array){for(var i=array.Count-1;i>=0;i--){if(array[i]is JsonObject line&&(string?)line["file"]==file.Relative)array.RemoveAt(i);else if(array[i]is {} value)RemoveMissing(value);}}}
-                        if(plan.Generated.TryGetValue("audio.json",out var manifest))RemoveMissing(manifest);
+                        RemoveMissingVoice(file);
                         job.CompletedFiles++;_changed();continue;
                     }
                 }
@@ -506,14 +547,14 @@ public sealed partial class OnlineService
         job.Status="validating";job.CurrentFile=null;_changed();
         // A paused plan may be replaced by one with fewer components. Commit
         // exactly the current plan; do not keep stale generated audio/configs.
-        var expectedFiles=plan.Files.Select(f=>f.Relative).Concat(plan.Generated.Keys).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var expectedFiles=plan.Files.Where(f=>receipts[f.Relative]?["sharedFile"] is null).Select(f=>f.Relative).Concat(plan.Generated.Keys).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach(var stagedFile in Directory.EnumerateFiles(stage,"*",SearchOption.AllDirectories)){
             var relative=Path.GetRelativePath(stage,stagedFile).Replace('\\','/');
             if(relative!="receipts.json"&&!expectedFiles.Contains(relative))File.Delete(SafePath(stage,relative));
         }
         foreach(var stale in receipts.Select(pair=>pair.Key).Where(key=>plan.Files.All(f=>!f.Relative.Equals(key,StringComparison.OrdinalIgnoreCase))).ToArray())receipts.Remove(stale);
         foreach(var(relative,node)in plan.Generated)Write(SafePath(stage,relative),node);
-        await ValidateStageAsync(stage,plan,token);
+        await ValidateStageAsync(stage,plan,receipts,token);
         if(plan.SceneSupplementMain is {} main&&await FileHash(SafePath(stage,main),token)!=plan.SceneSupplementHash)throw new InvalidDataException("本地场景补全与新模型版本不匹配，请更新完整组件");
         await ConvertDownloadedAudioAsync(stage,receipts,job,token);
         Write(Path.Combine(stage,"download-manifest.json"),new{schemaVersion=1,provider="nagami-exported",key=plan.Key,server=plan.Server,voice=plan.Voice,languages=plan.Languages,createdAt=DateTimeOffset.UtcNow,forceDownload=plan.ForceDownload,files=receipts,warning=plan.Warning,integrity="local SHA256 and HTTP length; source publishes no binary checksum manifest"});
@@ -525,7 +566,9 @@ public sealed partial class OnlineService
         if(Directory.Exists(plan.Destination)){backup=Path.Combine(_root,"network","revisions",Guid.NewGuid().ToString("N"));Directory.CreateDirectory(Path.GetDirectoryName(backup)!);Directory.Move(plan.Destination,backup);}
         try{Directory.Move(stage,plan.Destination);}catch{if(backup is not null)Directory.Move(backup,plan.Destination);throw;}
         if(plan.Mode=="supplement"){
-            var id=await LinkAsync(plan.Key,plan.Server,plan.TargetPath!);_library.Supplement(id,plan.Destination);job.LibraryId=id;job.Status="completed";LibraryRevision++;return;
+            var id=await LinkAsync(plan.Key,plan.Server,plan.TargetPath!);_library.Supplement(id,plan.Destination);
+            _library.RestoreDownloadedComponents(id,plan.Voice,plan.Languages.Length>0);
+            job.LibraryId=id;job.Status="completed";LibraryRevision++;return;
         }
         if(plan.ReplaceItemId is not null){
             try{_library.RebindDownloaded(plan.ReplaceItemId,plan.Destination,item.Kind);}
@@ -534,15 +577,59 @@ public sealed partial class OnlineService
                 Directory.CreateDirectory(Path.GetDirectoryName(rejected)!);Directory.Move(plan.Destination,rejected);
                 if(backup is not null)Directory.Move(backup,plan.Destination);throw;
             }
-            _library.AddSource(plan.Destination);job.LibraryId=plan.ReplaceItemId;job.Status="completed";LibraryRevision++;return;
+            _library.AddSource(plan.Destination);
+            _library.RestoreDownloadedComponents(plan.ReplaceItemId,plan.Voice,plan.Languages.Length>0);
+            job.LibraryId=plan.ReplaceItemId;job.Status="completed";LibraryRevision++;return;
         }
         var installedItem=_library.RegisterSource(plan.Destination,item.Kind);
         job.LibraryId=installedItem.Id;
         job.Status="completed";
         LibraryRevision++;
     }
+    private string DownloadDestination(OnlineResource item) => Path.Combine(_root,"data","downloads","International",item.Kind,item.Asset);
+
+    private IEnumerable<LocalResourceMatch> ManagedDownloadMatches(string key,IEnumerable<LocalResourceMatch> matches)
+    {
+        var international = Path.Combine(_root, "data", "downloads", "International");
+        return matches.Where(match => match.Confirmed && IsManagedDownload(key, match.Path))
+            .OrderByDescending(match => ManagedResourceMerge.IsInside(international, match.Path))
+            .ThenByDescending(match => match.SameServer);
+    }
+
+    internal void RelocateDownloadJobs((string Old, string New, bool Duplicate)[] paths, Dictionary<string, string> ids)
+    {
+        lock (_downloadGate)
+        {
+            var data = JsonSerializer.SerializeToNode(new { jobs = Jobs }, Json)!;
+            CnWallpaperMerge.Rewrite(data, paths, ids);
+            Jobs = data["jobs"]!.Deserialize<List<DownloadJob>>(Json)!;
+            CurrentPlan = null;
+            PersistJobs();
+        }
+        LibraryRevision++;
+    }
+
+    private bool IsManagedDownload(string key,string path) => ManagedDownloadKey(path)==key;
+
+    private string? ManagedDownloadKey(string path)
+    {
+        var data=Path.Combine(_root,"data");
+        if(!ManagedResourceMerge.IsInside(Path.Combine(data,"downloads"),path)&&
+            !ManagedResourceMerge.IsInside(Path.Combine(data,"repairs"),path))return null;
+        var receipt=Path.Combine(path,"download-manifest.json");
+        return File.Exists(receipt)&&ManagedResourceMerge.HasPlainPath(receipt)&&ReadObject(receipt) is {} manifest&&
+            ManagedResourceMerge.IsManagedReceipt(manifest)?(string?)manifest["key"]:null;
+    }
+
+    private string RepairDestination(string key,string? targetPath,string id,OnlineResource resource)
+    {
+        if(targetPath is not null&&IsManagedDownload(key,targetPath))return targetPath;
+        return Path.Combine(_root,"data","repairs",id,"Shared",resource.Kind,resource.Asset);
+    }
+
     private static async Task<string> FileHash(string path,CancellationToken token){await using var stream=File.OpenRead(path);return Convert.ToHexString(await SHA256.HashDataAsync(stream,token)).ToLowerInvariant();}
-    private async Task<JsonObject> TransferAsync(DownloadFile file,string target,DownloadJob job,CancellationToken token,string? previousFile=null,JsonNode? previousReceipt=null)
+    private async Task<JsonObject> TransferAsync(DownloadFile file,string target,DownloadJob job,CancellationToken token,string? previousFile=null,JsonNode? previousReceipt=null,
+        Uri? configuredSource=null,Action<long,long?>? progress=null,long maximumBytes=1_500_000_000)
     {
         var partial=target+".partial";
         for(var attempt=0;;attempt++)
@@ -550,7 +637,7 @@ public sealed partial class OnlineService
             try
             {
                 var offset=File.Exists(partial)?new FileInfo(partial).Length:0;
-                using var request=new HttpRequestMessage(HttpMethod.Get,Allowed(file.Url));
+                using var request=new HttpRequestMessage(HttpMethod.Get,configuredSource??Allowed(file.Url));
                 request.Headers.AcceptEncoding.ParseAdd("identity");
                 var previous=ReadObject(partial+".http.json");
                 if(offset>0&&previous is not null&&(string?)previous["url"]==file.Url&&(string?)previous["etag"]is {} etag&&!etag.StartsWith("W/")){request.Headers.Range=new System.Net.Http.Headers.RangeHeaderValue(offset,null);request.Headers.TryAddWithoutValidation("If-Range",etag);}
@@ -572,19 +659,39 @@ public sealed partial class OnlineService
                 if(response.StatusCode==HttpStatusCode.PartialContent&&!append)throw new IOException("服务器返回的续传起点不匹配");
                 if(!append)offset=0;
                 var expected=response.Content.Headers.ContentLength;long received=0;
+                var total=response.Content.Headers.ContentRange?.Length??expected??(progress is null?null:file.Bytes);
+                if(progress is not null&&append&&response.Content.Headers.ContentRange?.Length is null)
+                    throw new IOException("服务器未提供完整文件长度");
+                if(total>maximumBytes)throw new InvalidDataException("单文件过大");
+                progress?.Invoke(offset,total);
                 Write(partial+".http.json",new{url=file.Url,etag=response.Headers.ETag?.ToString()});
                 await using(var input=await response.Content.ReadAsStreamAsync(token))
                 await using(var output=new FileStream(partial,append?FileMode.Append:FileMode.Create,FileAccess.Write,FileShare.None,128*1024,true))
                 {
                     var buffer=new byte[128*1024];int length;long last=0;
-                    while((length=await input.ReadAsync(buffer,token))>0){await output.WriteAsync(buffer.AsMemory(0,length),token);received+=length;job.DownloadedBytes+=length;if(Environment.TickCount64-last>500){last=Environment.TickCount64;_changed();}if(received+offset>1_500_000_000)throw new InvalidDataException("单文件过大");}
+                    while((length=await input.ReadAsync(buffer,token))>0)
+                    {
+                        received+=length;
+                        if(received+offset>maximumBytes)throw new InvalidDataException("单文件过大");
+                        await output.WriteAsync(buffer.AsMemory(0,length),token);
+                        job.DownloadedBytes+=length;
+                        if(Environment.TickCount64-last<=500)continue;
+                        last=Environment.TickCount64;
+                        if(progress is null)_changed();else progress(received+offset,total);
+                    }
                 }
                 if(expected is not null&&received!=expected)throw new IOException("下载长度不一致："+file.Relative);
+                if(progress is not null&&total is not null&&received+offset!=total)throw new IOException("下载长度不一致："+file.Relative);
                 if(new FileInfo(partial).Length==0)throw new IOException("空资源文件");
                 File.Move(partial,target,true);File.Delete(partial+".http.json");
+                progress?.Invoke(received+offset,total);
                 return new JsonObject{["url"]=file.Url,["sha256"]=await FileHash(target,token),["bytes"]=new FileInfo(target).Length,["etag"]=response.Headers.ETag?.ToString(),["lastModified"]=response.Content.Headers.LastModified?.ToString("R"),["validation"]="download_and_local_sha256"};
             }
-            catch(Exception e)when((e is IOException or HttpRequestException)&&attempt<2&&!token.IsCancellationRequested){await Task.Delay(500*(attempt+1),token);}
+            catch(Exception e)when((e is IOException or HttpRequestException)&&attempt<2&&!token.IsCancellationRequested&&
+                (configuredSource is null||e is not HttpRequestException {StatusCode:HttpStatusCode.NotFound or HttpStatusCode.Gone or HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden}))
+            {
+                await Task.Delay(500*(attempt+1),token);
+            }
         }
     }
 }

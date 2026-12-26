@@ -1,6 +1,6 @@
 const params = new URLSearchParams(location.search);
 
-export const DEFAULT_WALLPAPER = "default";
+export const DEFAULT_WALLPAPER = "sebao_2";
 
 function cleanId(value) {
   const id = String(value || "").trim();
@@ -12,7 +12,7 @@ function cleanId(value) {
 export const host = window.__HOST__ || {
   mode: "standalone",
   wallpaperId: DEFAULT_WALLPAPER,
-  version: "1.2.3",
+  version: "1.3.0",
   cacheDirectory: "",
   frontendDirectory: "",
   debug: false

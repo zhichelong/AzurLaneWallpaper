@@ -58,7 +58,9 @@ public sealed class ThumbnailWorker : IDisposable
         _requestId=Guid.NewGuid().ToString("N");
         _pending=new(TaskCreationOptions.RunContinuationsAsynchronously);
         var relative=string.Join('/',Path.GetRelativePath(item.ResourceDirectory,item.EntryFile).Split(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar).Select(Uri.EscapeDataString));
-        var request=JsonSerializer.Serialize(new {id=_requestId,url=$"https://{_resourceHost}/{relative}",kind=item.Kind,preferences=_runtime.EffectivePreferences(item)});
+        var preferences=_runtime.EffectivePreferences(item);
+        preferences["hideBlackMasks"]=_runtime.WallpaperTools.ThumbnailIgnoreBlackMasks;
+        var request=JsonSerializer.Serialize(new {id=_requestId,url=$"https://{_resourceHost}/{relative}",kind=item.Kind,preferences});
         await core.ExecuteScriptAsync("void window.renderThumbnail("+request+")");
         return await _pending.Task.WaitAsync(TimeSpan.FromSeconds(45),token);
     }

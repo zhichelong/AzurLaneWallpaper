@@ -20,8 +20,8 @@ public sealed partial class AppRuntime
     private const int MaxLogEntries = 300;
     private readonly object _logGate = new();
     private readonly List<JsonElement> _logs = new();
-    private Task<RuntimeProbeResult>? _probeTask;
     private Task<CoreWebView2Environment>? _environmentTask;
+    private readonly bool _preferHighPerformanceGpuAtStartup;
     private JsonElement? _live2dStatus;
     private JsonElement? _inventory;
 
@@ -33,13 +33,23 @@ public sealed partial class AppRuntime
         LoadInterfaceLanguage();
         Library = new WallpaperLibrary(Paths.DataDirectory,()=>WallpaperTools.ThumbnailFormat,Path.Combine(Paths.RuntimeDirectory,"Vips","bin","vips.exe"));
         RelocatePortableData();
+        var cnMerge = new CnWallpaperMerge(Paths.DataDirectory);
+        var localData = ManagedResourceMerge.IsInside(Paths.BaseDirectory, Paths.DataDirectory);
+        try
+        {
+            if (localData) cnMerge.Recover(Library);
+        }
+        catch (Exception error) { LogHostError("cn-wallpaper-merge", error); }
         LoadDefaults();
+        _preferHighPerformanceGpuAtStartup=Performance.PreferHighPerformanceGpu;
         Online=new OnlineService(Paths.DataDirectory,Library,QueueOnlineUpdate);
+        Online.MusicSourceCatalogFile=Path.Combine(Paths.ApplicationDirectory,"MusicSources.json");
+        Online.AudioVgmstream=Paths.VgmstreamExe;
         Online.UseDownloadWorker=true;
         Online.DownloadSettings=()=>Defaults.Downloads;
         Online.DownloadParallelism=()=>Performance.DownloadConcurrency;
         Online.MixedDownloadServers=()=>Performance.MixedDownloadServers;
-        Online.AudioStorageFormat=()=>Defaults.AudioStorageFormat;Online.AudioConcurrency=()=>Performance.AudioConcurrency;Online.AudioFfmpeg=Paths.FfmpegExe;Online.AudioMutationBlocked=()=>_audioMutationActive;
+        Online.AudioStorageFormat=()=>Defaults.AudioStorageFormat;Online.AudioConcurrency=()=>Performance.AudioConcurrency;Online.AudioFfmpeg=Paths.FfmpegExe;Online.AudioMutationBlocked=()=>_audioMutationActive||localData&&cnMerge.HasPendingMigration;
         if(Library.SourceCount==0 && Directory.Exists(Paths.WallpapersDirectory)) Library.AddSource(Paths.WallpapersDirectory);
         _usageTimer=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromSeconds(30)};
         _usageTimer.Tick+=(_,_)=>FlushUsage();_usageTimer.Start();
@@ -63,6 +73,20 @@ public sealed partial class AppRuntime
             SendOnlineState(includePlan:false);
         }));
     }
+    private async Task SendInitialOnlineStateAsync()
+    {
+        if(Settings is not {} window)return;
+        // Build and serialize the multi-thousand-entry data on a worker.
+        // Background progress updates still use the small status response.
+        try
+        {
+            var message=new{type="online.state",state=Online.State(includeCatalog:true)};
+            var json=await Task.Run(()=>JsonSerializer.Serialize(message,SettingsWindow.BridgeJson));
+            if(Settings==window)window.PostSerialized(json);
+        }
+        catch(Exception error){LogHostError("online-state",error);}
+    }
+
     public void SendOnlineState(bool includeCatalog=false,bool includePlan=true)
     {
         Settings?.PostMessage(new{type="online.state",state=Online.State(includeCatalog,includePlan)});SendTasks();
@@ -104,18 +128,18 @@ public sealed partial class AppRuntime
     public long LibraryRevision { get; private set; }
     public async Task<LibraryItem?> InitializeLibraryAsync()
     {
-        var catalog=Library.IndexSnapshot();
-        if(catalog.Items.Count==0)catalog=await Library.ScanAsync();
-        var id=Options.LibraryItemId;
-        if(id is null && Options.WallpaperId=="default")id=catalog.SelectedId;
-        if(id is null)
+        var name=Options.WallpaperId=="default"?"sebao_2":Options.WallpaperId;
+        var fallback=Path.Combine(Paths.WallpapersDirectory,name);
+        var selection=await Task.Run(()=>Library.StartupSelection(Options.LibraryItemId,Options.WallpaperId=="default",fallback));
+        if(selection.Empty)
         {
-            var name=Options.WallpaperId=="default"?"sebao_2":Options.WallpaperId;
-            id=catalog.Items.Find(i=>i.ResourceDirectory.Equals(Path.Combine(Paths.WallpapersDirectory,name),StringComparison.OrdinalIgnoreCase))?.Id;
+            await Library.ScanAsync();
+            selection=await Task.Run(()=>Library.StartupSelection(Options.LibraryItemId,Options.WallpaperId=="default",fallback));
         }
+        var id=selection.Id;
         if(id is not null)
         {
-            try{CurrentItem=Library.Select(id);}
+            try{CurrentItem=await Task.Run(()=>Library.Select(id));}
             catch(Exception e) when(e is IOException or KeyNotFoundException){LibraryError=e.Message;}
         }
         return CurrentItem;
@@ -144,23 +168,21 @@ public sealed partial class AppRuntime
         _networkPreviewPaused=true;_networkPreviews.Clear();_networkPreviewCancellation?.Cancel();Online.Stop();
     }
 
-    public Task<RuntimeProbeResult> GetProbeAsync()
-    {
-        return _probeTask ??= FfmpegProbe.ProbeAsync(Paths);
-    }
-
     public Task<CoreWebView2Environment> GetEnvironmentAsync()
     {
         return _environmentTask ??= CreateEnvironmentAsync();
     }
     private Task<CoreWebView2Environment>? _exportEnvironment;
+    private string WebViewBrowserArguments => _preferHighPerformanceGpuAtStartup
+        ? "--autoplay-policy=no-user-gesture-required --force_high_performance_gpu"
+        : "--autoplay-policy=no-user-gesture-required";
     public Task<CoreWebView2Environment> GetExportEnvironmentAsync()=>_exportEnvironment??=CoreWebView2Environment.CreateAsync(Paths.BrowserDirectory,
         Path.Combine(Paths.CacheDirectory,"export-browser",Options.Cdp?"test-"+Options.CdpPort:"default"),
-        new CoreWebView2EnvironmentOptions{AdditionalBrowserArguments="--autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows"});
+        new CoreWebView2EnvironmentOptions{AdditionalBrowserArguments=WebViewBrowserArguments+" --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows"});
 
     private Task<CoreWebView2Environment> CreateEnvironmentAsync()
     {
-        var options = new CoreWebView2EnvironmentOptions { AdditionalBrowserArguments = "--autoplay-policy=no-user-gesture-required" };
+        var options = new CoreWebView2EnvironmentOptions { AdditionalBrowserArguments = WebViewBrowserArguments };
         if (Options.Cdp)
         {
             options.AdditionalBrowserArguments += $" --remote-debugging-port={Options.CdpPort}";
@@ -215,11 +237,30 @@ public sealed partial class AppRuntime
 
             switch (type)
             {
+                case "spine.effects.request":
+                    if(surface=="live2d")_ = ReplySpineEffectsAsync(root.Clone());
+                    break;
+                case "spine.interaction.source":
+                case "spine.interaction.voice":
+                    if(surface=="live2d")_ = ReplySpineInteractionAsync(type,root.Clone());
+                    break;
+                case "flow.visit":if(surface=="live2d")SaveFlowVisit(root);break;
+                case "flow.routes":if(surface=="live2d")SaveFlowEdges(root);break;
+                case "flow.state":
+                    if(surface=="live2d"&&CurrentItem?.Id==root.GetProperty("itemId").GetString())Settings?.PostSerialized(json);
+                    break;
+                case "blackMasks.state":
+                    if(surface=="live2d"&&CurrentItem?.Id==root.GetProperty("itemId").GetString())Settings?.PostSerialized(json);
+                    break;
                 case "spine.framing.cache":SaveFramingCache(root);break;
                 case "layer.pick.state":
                 case "layer.pick.result":
                 case "layer.preview":
                     if(surface=="live2d" && CurrentItem?.Id==root.GetProperty("wallpaperId").GetString()&&json.Length<8_000_000)Settings?.PostMessage(root.Clone());
+                    break;
+                case "wallpaper.camera":
+                    if(surface=="live2d"&&Settings is {} cameraPanel&&CurrentItem?.Id==root.GetProperty("itemId").GetString())
+                        cameraPanel.PostSerialized(json);
                     break;
                 case "live2d.loadError":
                     if(surface=="live2d"&&root.TryGetProperty("useRequest",out var failedUse))
@@ -232,7 +273,12 @@ public sealed partial class AppRuntime
                     StoreLive2DState(root);
                     if(type=="live2d.ready" && CurrentItem is not null && root.TryGetProperty("animations",out var actions))
                         Library.Inventory(CurrentItem.Id, actions.EnumerateArray().Select(x=>x.GetString()!).Where(x=>x is not null));
-                    SendSettingsState(includeLogs: type == "live2d.ready",includeInventory:root.TryGetProperty("inventory",out _));
+                    if(surface=="live2d"&&type=="live2d.ready")
+                    {
+                        if(CurrentItem is {} readyItem)_=Live2D?.ReloadAudioAsync(readyItem,linkInstalled:true);
+                        SendDefaultMusic(DefaultMusic());
+                    }
+                    SendSettingsState(includeInventory:root.TryGetProperty("inventory",out _),inventoryReady:type=="live2d.ready");
                     break;
                 case "live2d.log":
                     StoreLog(root);
@@ -240,12 +286,21 @@ public sealed partial class AppRuntime
                 case "picture.preview":
                 case "spine.preview":
                 case "spine.export.plan":Settings?.PostMessage(root);break;
+                case "spine.capture.background":
+                    if(surface=="live2d"&&CurrentItem is {Kind:"spine"} item&&root.GetProperty("itemId").GetString()==item.Id)
+                    {
+                        var export=System.Text.Json.Nodes.JsonNode.Parse(root.GetProperty("options").GetRawText())!.AsObject();
+                        export["itemId"]=item.Id;export["format"]="png";
+                        ForwardCommand(JsonSerializer.SerializeToElement(new{command="export.picture",value=export}));
+                    }
+                    break;
                 case "live2d.capture":
                     try{SaveCapture(root);}catch(Exception e){Settings?.PostMessage(new{type="export.error",error=e.Message});}
                     break;
                 case "settings.ready":
                 case "host.requestState":
                     SendLibraryState();SendTasks(true);
+                    SendMusicDownloadOptions();SendMusicDownloadProgress();
                     SendSettingsState(includeLogs:true,includeInventory:true);
                     if (type == "host.requestState")
                     {
@@ -260,8 +315,11 @@ public sealed partial class AppRuntime
                     ForwardCommand(root);
                     break;
                 case "library.thumbnail":
-                    if(CurrentItem is not null && root.GetProperty("itemId").GetString()==CurrentItem.Id)
-                    { Library.Thumbnail(CurrentItem.Id,root.GetProperty("dataUrl").GetString()!);SendLibraryState(); }
+                    if(CurrentItem is {ActualThumbnailCleared:false} && root.GetProperty("itemId").GetString()==CurrentItem.Id)
+                    {
+                        if(WallpaperTools.ThumbnailIgnoreBlackMasks)QueueThumbnails([CurrentItem.Id],force:true,automatic:true);
+                        else {Library.Thumbnail(CurrentItem.Id,root.GetProperty("dataUrl").GetString()!);SendLibraryState();}
+                    }
                     break;
                 case "library.preferences":
                     // A renderer's final save may arrive just after another
@@ -461,7 +519,7 @@ public sealed partial class AppRuntime
                 if(command=="online.refresh")await Online.RefreshCatalogAsync();
                 else if(command=="online.metadata.refresh")await Online.RefreshWikiAsync();
                 else if(command=="online.metadata.item")await Online.RefreshItemMetadataAsync(v.TryGetProperty("id",out var metadataId)?metadataId.GetString():null,v.TryGetProperty("key",out var metadataKey)?metadataKey.GetString():null);
-                else if(command=="online.state")SendOnlineState(true);
+                else if(command=="online.state"){await SendInitialOnlineStateAsync();return;}
                 else if(command=="online.audio.identify"){
                     var target=await Online.IdentifyAudioItemAsync(v.GetProperty("id").GetString()!);SendOnlineState(true);
                     Settings?.PostMessage(new{type="online.audio.target",key=target.Resource.Key,path=target.Local.ResourceDirectory,server=target.Resource.Servers.Contains("JP")?"JP":target.Resource.Servers[0],voice=v.GetProperty("voice").GetBoolean(),languages=v.GetProperty("languages").EnumerateArray().Select(x=>x.GetString()!).ToArray()});
@@ -474,13 +532,13 @@ public sealed partial class AppRuntime
                 }
                 else if(command=="online.redownload.plan")await Online.RedownloadPlanAsync(v.GetProperty("key").GetString()!,v.GetProperty("server").GetString()!,v.TryGetProperty("replaceItemId",out var rid)?rid.GetString():null,v.TryGetProperty("voice",out var rv)&&rv.GetBoolean(),v.GetProperty("languages").EnumerateArray().Select(x=>x.GetString()!).ToArray(),v.TryGetProperty("voiceServer",out var rvs)?rvs.GetString():null,v.TryGetProperty("voiceVariant",out var rvar)?rvar.GetInt32():1,v.TryGetProperty("autoFallback",out var rfb)?rfb.GetBoolean():null);
                 else if(command=="online.estimate")await Online.EstimateAsync();
-                else if(command=="online.plan")await Online.PlanAsync(v.GetProperty("key").GetString()!,v.GetProperty("server").GetString()!,v.TryGetProperty("voice",out var voice)?voice.GetBoolean():v.GetProperty("key").GetString()!.StartsWith("live2d:"),v.TryGetProperty("languages",out var langs)?langs.EnumerateArray().Select(x=>x.GetString()!).ToArray():v.GetProperty("key").GetString()!.StartsWith("live2d:")?["CN","JP","EN"]:[],v.TryGetProperty("includeCn",out var alsoCn)&&alsoCn.GetBoolean(),v.TryGetProperty("voiceServer",out var vs)?vs.GetString():null,v.TryGetProperty("voiceVariant",out var variant)?variant.GetInt32():1,v.TryGetProperty("autoFallback",out var fb)?fb.GetBoolean():null);
+                else if(command=="online.plan")await Online.PlanAsync(v.GetProperty("key").GetString()!,v.GetProperty("server").GetString()!,v.TryGetProperty("voice",out var voice)?voice.GetBoolean():v.GetProperty("key").GetString()!.StartsWith("live2d:"),v.TryGetProperty("languages",out var langs)?langs.EnumerateArray().Select(x=>x.GetString()!).ToArray():v.GetProperty("key").GetString()!.StartsWith("live2d:")?["CN","JP","EN"]:[],v.TryGetProperty("voiceServer",out var vs)?vs.GetString():null,v.TryGetProperty("voiceVariant",out var variant)?variant.GetInt32():1,v.TryGetProperty("autoFallback",out var fb)?fb.GetBoolean():null);
                 else if(command=="online.supplement.plan")await Online.SupplementPlanAsync(v.GetProperty("key").GetString()!,v.GetProperty("server").GetString()!,v.GetProperty("path").GetString()!,v.TryGetProperty("voice",out var sv)&&sv.GetBoolean(),v.GetProperty("languages").EnumerateArray().Select(x=>x.GetString()!).ToArray(),v.TryGetProperty("voiceServer",out var svs)?svs.GetString():null,v.TryGetProperty("voiceVariant",out var svar)?svar.GetInt32():1);
                 else if(command=="online.enqueue"){
                     var plan=Online.CurrentPlan??throw new InvalidOperationException("请先生成下载清单");
                     if(v.ValueKind==JsonValueKind.String&&v.GetString()!=plan.Key)throw new InvalidOperationException("下载清单已改变，请重新确认");
                     if(v.ValueKind==JsonValueKind.Object&&v.GetProperty("id").GetString()!=plan.Id)throw new InvalidOperationException("下载选项已改变，请重新确认清单");
-                    Online.EnqueuePlanSet(plan);
+                    Online.Enqueue(plan);
                 }
                 else if(command=="online.batch"){
                     var keys=v.GetProperty("keys").EnumerateArray().Select(x=>x.GetString()!).Distinct().ToArray();
@@ -508,10 +566,20 @@ public sealed partial class AppRuntime
         if(command=="host.openGithub"){Process.Start(new ProcessStartInfo(Product.GithubUrl){UseShellExecute=true});return;}
         if(command=="host.openGithubReleases"){Process.Start(new ProcessStartInfo(Product.GithubReleasesUrl){UseShellExecute=true});return;}
         if(command=="host.openExports"){var directory=ResolveExportDirectory(null,true);Directory.CreateDirectory(directory);Process.Start(new ProcessStartInfo(directory){UseShellExecute=true});return;}
-        if(command=="audio.importMusic"){
-            try{await ImportBackgroundAudioAsync(root.TryGetProperty("value",out var musicPath)?musicPath.GetString():null);}
-            catch(Exception e){LibraryError=e.Message;SendLibraryState();}return;
+        if(command=="audio.music.download"){
+            await DownloadBackgroundMusicAsync(root.TryGetProperty("value",out var musicDownload)?musicDownload:default);return;
         }
+        if(command=="audio.music.options"){SendMusicDownloadOptions();return;}
+        if(command is "audio.importMusic" or "audio.importDefaultMusic" or "audio.defaultMusic"){
+            var file=root.TryGetProperty("value",out var musicPath)&&musicPath.ValueKind==JsonValueKind.String?musicPath.GetString():null;
+            try{
+                if(command=="audio.defaultMusic"){SetDefaultMusic(file??"");SendLibraryState();}
+                else await ImportBackgroundAudioAsync(file,command=="audio.importDefaultMusic");
+            }
+            catch(Exception e){Settings?.PostMessage(new{type="audio.music.error",error=e.Message});}return;
+        }
+        if(command is "managed.merge.scan" or "managed.merge.apply" or "managed.merge.cancel"){await HandleManagedMerge(command,root.GetProperty("value"));return;}
+        if(command is "library.clear.review" or "library.clear.apply"){await HandleWallpaperClear(command,root.GetProperty("value"));return;}
         if(command.StartsWith("audio.tools.",StringComparison.Ordinal)){await HandleAudioTools(command,root.TryGetProperty("value",out var at)?at:default);return;}
         if(command=="host.shortcuts"){
             var shortcutValue=root.GetProperty("value");ShortcutsEnabled=shortcutValue.GetProperty("enabled").GetBoolean();
@@ -527,6 +595,7 @@ public sealed partial class AppRuntime
             try{await QueueExport(root.GetProperty("value"),command=="export.video");}
             catch(Exception e){Settings?.PostMessage(new{type="export.error",error=e.Message});}return;
         }
+        if(command=="terminal.snapshot"){await ReadTerminalAsync();return;}
         if(command=="export.dialog.info"){await ReadExportDialog(root.GetProperty("value"));return;}
         if(command=="export.preview"){await QueueVideoPreview(root.GetProperty("value"));return;}
         if(command.StartsWith("layer.analysis.",StringComparison.Ordinal)){await HandleLayerAnalysis(command,root.TryGetProperty("value",out var av)?av:default);return;}
@@ -666,13 +735,13 @@ public sealed partial class AppRuntime
         var currentId=CurrentItem?.Id;var busy=LibraryBusy;var error=LibraryError;var revision=LibraryRevision;var thumbnailProgress=ThumbnailProgress;var thumbnailBusy=ThumbnailBusy;var videoBusy=VideoBusy;var videoProgress=VideoProgress;var videoError=VideoError;var videoPath=VideoPath;var shortcuts=new{enabled=ShortcutsEnabled,commands=ShortcutCommands,errors=ShortcutErrors};
         var result=await Task.Run(()=>{
             var clock=Stopwatch.StartNew();var catalog=Library.Snapshot();DecorateSuperResolution(catalog.Items);Online.DecorateCatalogInfo(catalog.Items);var snapshotMs=clock.Elapsed.TotalMilliseconds;
-            var json=JsonSerializer.Serialize(new{type="library.state",catalog,characterFavorites,currentId,busy,error,revision,dataDirectory=Paths.DataDirectory,thumbnailProgress,thumbnailBusy,videoBusy,videoProgress,videoError,videoPath,music=LocalMusic(),shortcuts},SettingsWindow.BridgeJson);
+            var json=JsonSerializer.Serialize(new{type="library.state",catalog,characterFavorites,currentId,busy,error,revision,dataDirectory=Paths.DataDirectory,thumbnailProgress,thumbnailBusy,videoBusy,videoProgress,videoError,videoPath,music=LocalMusic(),defaultMusic=DefaultMusic(),shortcuts},SettingsWindow.BridgeJson);
             return(json,snapshotMs,totalMs:clock.Elapsed.TotalMilliseconds,items:catalog.Items.Count);
         });
         if(Settings!=window)return;window.PostSerialized(result.json);
         if(Options.TestMode||Options.Debug)window.PostMessage(new{type="library.delivery",result.snapshotMs,result.totalMs,result.items,bytes=System.Text.Encoding.UTF8.GetByteCount(result.json),offUiThread=true});
     }
-    private void SendSettingsState(bool includeLogs = false,bool includeInventory=false)
+    private void SendSettingsState(bool includeLogs = false,bool includeInventory=false,bool inventoryReady=false)
     {
         if (Settings is null) return;
         var state = new Dictionary<string, object?>
@@ -683,6 +752,8 @@ public sealed partial class AppRuntime
             ["version"] = typeof(AppRuntime).Assembly.GetName().Version?.ToString() ?? "0.2.3",
             ["live2dStatus"] = _live2dStatus,
             ["inventory"] = includeInventory?_inventory:null,
+            ["inventoryReady"] = inventoryReady,
+            ["currentId"] = CurrentItem?.Id,
             ["logFile"] = LogFilePath
         };
         if (includeLogs)
@@ -690,6 +761,7 @@ public sealed partial class AppRuntime
             state["logs"] = SnapshotLogs();
             state["defaults"]=Defaults;state["productInformation"]=Product;state["externalPrograms"]=ExternalProgramsState();
             state["updateHistory"]=UpdateHistory;state["wallpaperTools"]=WallpaperTools;state["performance"]=Performance;
+            state["preferHighPerformanceGpuAtStartup"]=_preferHighPerformanceGpuAtStartup;
         }
         Settings.PostMessage(state);
     }

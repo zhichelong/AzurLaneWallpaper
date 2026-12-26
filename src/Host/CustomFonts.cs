@@ -13,6 +13,16 @@ public sealed partial class AppRuntime
  }catch(JsonException){return [];}}
  public object[] FontFaces()=>CustomFonts().Select(f=>(object)new{family=f.Family,name=f.Name,url="https://index.local/"+f.Relative,compatibilityRepair=f.CompatibilityRepair}).ToArray();
  private async Task<bool> HandleFonts(string command,JsonElement value){if(!command.StartsWith("fonts."))return false;try{
+  if(command=="fonts.save"){
+   var family=value.GetProperty("family").GetString()??"";
+   var percent=value.GetProperty("percent").GetInt32();
+   if(family.Length>100||family.Any(char.IsControl)||percent is <100 or >500)throw new InvalidDataException("字体配置无效");
+   var next=JsonSerializer.Deserialize<AppDefaults>(JsonSerializer.Serialize(Defaults,WallpaperLibrary.Json),WallpaperLibrary.Json)!;
+   next.UiFontFamily=family;next.UiFontPercent=percent;
+   OnlineService.Write(DefaultsFile,next);Defaults=next;
+   Settings?.PostMessage(new{type="fonts.saved",family,percent});
+   return true;
+  }
   if(command=="fonts.import"){
    var path=value.ValueKind==JsonValueKind.String?value.GetString():null;
    if(string.IsNullOrWhiteSpace(path)){var dialog=new OpenFileDialog{Title="选择自定义字体",Filter="字体|*.ttf;*.otf;*.woff;*.woff2"};if(dialog.ShowDialog(Settings)!=true)return true;path=dialog.FileName;}

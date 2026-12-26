@@ -13,7 +13,7 @@ globalThis.ResourceCatalogIndex=class {
   for(const row of rows){
    const relevant=row.locals.filter(i=>edition==='all'||this.edition(i)===edition);
    const choose=list=>list.find(i=>i.id===currentId&&i.valid)||list.find(i=>i.valid)||list.find(i=>i.id===currentId)||list[0];
-   row.local=choose(relevant)||choose(row.locals);row.owned=relevant.some(i=>i.valid);row.hasLocal=row.locals.length>0;
+   row.local=choose(relevant)||choose(row.locals);row.owned=row.locals.some(i=>i.valid);row.hasLocal=row.locals.length>0;
    const local=row.local,m=local?.metadata||{},remote=row.remote;
    row.title=globalThis.WallpaperPolicy?WallpaperPolicy.title(local||remote):local?.notes?.title||(m.identityStatus==='confirmed'&&m.displayName)||remote?.title||local?.name||remote?.asset||row.key;
    row.groupId=(m.identityStatus==='confirmed'&&m.groupId)||remote?.groupId;
@@ -111,6 +111,7 @@ globalThis.ResourceCatalogIndex=class {
  static metric(row,sort,edition,ranks,palette=null){
   if(sort==='palette'){const distance=palette?.enabled?globalThis.AlwPaletteSimilarity.distance(palette.colors,row.local?.palette?.colors):Infinity;return Number.isFinite(distance)?distance:null;}
   const local=row.local;
+  if(sort==='favorite'){const at=Date.parse(row.favoriteAt||local?.favoriteAt||'');return Number.isFinite(at)?at:null;}
   if(sort==='random')return ranks.get(row.key)??0;
   if(sort==='release')return this.releaseDate(row,edition);
   if(sort==='characterNumber')return this.characterNumber(row)?.sort??null;

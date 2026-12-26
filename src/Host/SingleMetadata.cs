@@ -42,12 +42,11 @@ public sealed partial class OnlineService
                 throw new InvalidDataException("已有皮肤ID与在线目录冲突，请先核对对象");
         }
         else resource=Find(key??throw new InvalidDataException("请选择对象"));
-        MetadataKey=resource.Key;WikiSummary="正在补充 "+resource.Title;_changed();
+        MetadataKey=WikiResourceKey=resource.Key;WikiNotices=[new("正在补充此对象资料…")];_changed();
         try
         {
             if(local is not null){_library.EnrichFromOnline(local.Id,resource);LibraryRevision++;}
             await RefreshWikiAsync(resource.SkinId);
-            WikiSummary=resource.Title+" · "+WikiSummary;
         }
         finally{MetadataKey=null;_changed();}
     }

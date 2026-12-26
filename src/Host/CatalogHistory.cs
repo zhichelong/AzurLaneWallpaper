@@ -22,7 +22,8 @@ public sealed class CatalogRefreshRecord
 public sealed partial class OnlineService
 {
     public List<CatalogRefreshRecord> CatalogHistory { get; private set; } = [];
-    public string? CatalogSummary { get; private set; }
+    public MetadataNotice? CatalogueNotice { get; private set; }
+    public string? CatalogSummary => CatalogueNotice?.ToString();
 
     private static List<OnlineResource> ParseCatalog(JsonObject painting, JsonObject spine, JsonObject ships)
     {
@@ -116,7 +117,32 @@ public sealed partial class OnlineService
                 m.TryGetProperty("skinId", out var skin) && identities.TryGetValue(item.Kind + ":" + skin.ToString(), out var candidates) && candidates.Length == 1)
                 resource = candidates[0];
             item.CatalogFirstSeenAt = resource?.CatalogFirstSeenAt;
+            if (item.Metadata is not {} confirmed || resource is null ||
+                !confirmed.TryGetProperty("identityStatus", out var identityStatus) || !identityStatus.ValueEquals("confirmed") ||
+                !confirmed.TryGetProperty("skinId", out var localSkin) || localSkin.ToString() != resource.SkinId)
+                continue;
+            var updated = JsonNode.Parse(confirmed.GetRawText())!.AsObject();
+            if (FillMissingNames(updated,"shipNames",resource.ShipNames) |
+                FillMissingNames(updated,"skinNames",resource.SkinNames))
+                item.Metadata = JsonSerializer.SerializeToElement(updated,Json);
         }
+    }
+
+    private static bool FillMissingNames(JsonObject metadata,string field,Dictionary<string,string> available)
+    {
+        var stored=metadata[field] as JsonObject;
+        var changed=false;
+        foreach(var (language,name) in available)
+        {
+            if(string.IsNullOrWhiteSpace(name)||name.Contains("{namecode:",StringComparison.Ordinal)||
+                stored?[language] is JsonValue value&&value.TryGetValue<string>(out var existing)&&
+                !string.IsNullOrWhiteSpace(existing)&&!existing.Contains("{namecode:",StringComparison.Ordinal))continue;
+            stored??=new();
+            stored[language]=name;
+            changed=true;
+        }
+        if(changed&&metadata[field] is not JsonObject)metadata[field]=stored;
+        return changed;
     }
 
     private void LoadCatalogHistory(JsonObject? snapshot)

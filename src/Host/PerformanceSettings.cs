@@ -3,6 +3,7 @@ using System.Text.Json;
 namespace AzurLaneWallpaper;
 public sealed class PerformanceOptions
 {
+ public bool PreferHighPerformanceGpu{get;set;}
  public int DownloadConcurrency{get;set;}=1;
  public bool MixedDownloadServers{get;set;}
  public int VideoConcurrency{get;set;}=2;

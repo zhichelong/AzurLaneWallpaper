@@ -10,6 +10,7 @@ public sealed partial class AppRuntime
   try{
    if(command=="audio.tools.cancel"){_audioToolJob?.Cancellation?.Cancel();return;}
    if(command=="audio.tools.execute"){
+    if(_audioMutationActive)throw new InvalidOperationException("请等资源合并或音频操作完成");
     var plan=_audioToolPlan;if(plan is null||plan.Id!=value.GetProperty("id").GetString()||DateTimeOffset.Now-plan.CreatedAt>TimeSpan.FromMinutes(30))throw new InvalidOperationException("音频计划已过期，请重新统计");
     if(_audioToolJob?.IsActive==true)throw new InvalidOperationException("音频工具正在运行");
     if(VideoBusy||_pictureExportBusy||Online.Jobs.Any(j=>j.Status is "downloading" or "validating"))throw new InvalidOperationException("请等导出或下载任务完成后再修改音频");
@@ -64,6 +65,6 @@ public sealed partial class AppRuntime
   }catch(Exception e){
    if(!committed){foreach(var pair in manifests)try{File.Copy(pair.Backup,pair.Source,true);}catch{}foreach(var pair in originals)try{if(!File.Exists(pair.Source))File.Copy(pair.Backup,pair.Source);}catch{}foreach(var p in outputs)try{if(File.Exists(p))File.Delete(p);}catch{}}
    FinishRecordedTask(job,e is OperationCanceledException?"cancelled":"failed",e.Message);Settings?.PostMessage(new{type="audio.tools.error",error=e is OperationCanceledException?"音频操作已取消，已回滚未完成更改。":e.Message});
-  }finally{_audioMutationActive=false;job.Cancellation?.Dispose();job.Cancellation=null;}
+  }finally{_audioMutationActive=false;Online.ScheduleDownloads();job.Cancellation?.Dispose();job.Cancellation=null;}
  }
 }

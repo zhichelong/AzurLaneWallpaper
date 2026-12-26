@@ -6,9 +6,11 @@ import {
   applyBodyMode, forceGuide, host, isLively, isTest, wallpaperId, wallpaperUrl,
   model3Url, interactionsUrl, hitMapUrl
 } from "./host.js";
+import {installFlow} from './flow-runtime.js';
+import {createBlackMasks} from './black-masks.js';
 import {applySceneBackground} from './scene-background.js';
 import {capturePalette} from './palette.js';
-import {installViewControls,clampViewScale,setViewScaleRange,viewScaleLimits} from './view-controls.js';
+import {installViewControls,clampViewScale,setViewScaleRange,viewScaleLimits,cameraState} from './view-controls.js';
 import { Logger } from "./logger.js";
 import { fetchJson, deferred } from "./utils.js";
 import { analyzeModel } from "./model-analyzer.js";
@@ -59,7 +61,7 @@ function savePreferences() {
       censored: Boolean(alw.engine?.runner?.censored),
       voiceVolume: alw.audio?.voice.volume ?? .5,voiceEnabled:alw.audio?.enabled!==false,voiceVariant:alw.audio?.voiceVariant,music:alw.music?.options,
       idleChatter: alw.chatter?.enabled !== false,
-      idleInterval:alw.chatter?.interval||30,playbackSpeed:alw.renderer?.playbackSpeed||1,subtitles:alw.subtitles?.options,rawParts:alw.rawParts||{},rawMeshes:alw.rawMeshes||{},autoPoses:{enabled:alw.autoPoses?.enabled,interval:alw.autoPoses?.interval},
+      idleInterval:alw.chatter?.interval||30,playbackSpeed:alw.renderer?.playbackSpeed||1,subtitles:alw.subtitles?.options,rawParts:alw.rawParts||{},rawMeshes:alw.rawMeshes||{},hideBlackMasks:alw.blackMaskPrefs?.hideBlackMasks===true,blackMasks:alw.blackMaskPrefs?.blackMasks||{},autoPoses:{enabled:alw.autoPoses?.enabled,interval:alw.autoPoses?.interval},
       mouseFollow: alw.mouseFollow, click: alw.clickEnabled,
       guide:Boolean(alw.guide?.visible),optimizeGuide: alw.guide?.optimize !== false
     }));
@@ -110,7 +112,7 @@ function sendHostStatus(force = false) {
   if (!force && now - lastHostStatusAt < 500) return;
   lastHostStatusAt = now;
   const status = alw.engine.status();
-  const settings = {background:alw.background,
+  const settings = {hideBlackMasks:alw.blackMaskPrefs?.hideBlackMasks===true,blackMasks:alw.blackMaskPrefs?.blackMasks||{},background:alw.background,
     fit: alw.renderer?.wallpaper?.fit || "contain",
     renderEdge:alw.renderer?.wallpaper?.renderEdge||0,offsetPercentX:alw.renderer?.wallpaper?.offsetPercentX||0,offsetPercentY:alw.renderer?.wallpaper?.offsetPercentY||0,
     scale: Number(alw.renderer?.wallpaper?.scale) || 1,wheelZoom:Boolean(alw.renderer?.wallpaper?.wheelZoom),dragPan:Boolean(alw.renderer?.wallpaper?.dragPan),magnificationInterpolation:alw.renderer?.wallpaper?.magnificationInterpolation!==false,
@@ -189,6 +191,10 @@ async function handleHostCommand(message) {
   const value = message.value;
   const settings = alw.config?.config?.settings || {};
   try {
+    if(command==='flow.image'){alw.flow?.image(value);return;}
+    if(command==='flow.observe'){alw.flow?.observe(value);return;}
+    if(command==='flow.go'){await alw.flow?.go(value);return;}
+    if(await alw.blackMasks?.command(command,value))return;
     if(command==='layer.pick'){alw.layerPicking.command(value);return;
     }else if(command==='settings.observe'){alw.settingsObserved=Boolean(value);if(value)sendHostStatus(true);return;
     }else if (command === "request.status") {
@@ -244,6 +250,7 @@ async function handleHostCommand(message) {
       alw.clickEnabled = Boolean(value);
     } else if (command === "set.voiceVolume") {
       alw.audio?.setVolume(Number(value)/100);
+    } else if(command==='set.defaultMusic'){await alw.music.setDefault(value.file,value.reload);return;
     } else if(command==='set.music'){await alw.music.configure(value);
     } else if(command==='set.voiceEnabled'){alw.audio.enabled=Boolean(value);if(!value)alw.audio.stop();
     } else if(command==='set.playbackSpeed'){
@@ -571,7 +578,7 @@ function bindTestApi() {
   };
   alw.setGuide = (visible) => alw.guide?.setVisible(visible);
   alw.toggleGuide = () => alw.guide?.toggle();
-  alw.setPaused = (paused) => { alw.renderer?.setPaused(paused); alw.audio?.setPaused(paused);if(paused)alw.music?.audio.pause();else if(alw.music?.options.file)alw.music.configure({}); };
+  alw.setPaused = (paused) => { alw.renderer?.setPaused(paused); alw.audio?.setPaused(paused);alw.music?.setPaused(paused); };
   alw.exportPoses=()=>Object.keys(alw.config.config.idlePoses||{}).map(id=>({id,label:alw.animations?.find(a=>a.id===id)?.label||id}));
   alw.prepareExport=async(group,options={})=>{
     alw.renderer.app.ticker.stop();clearInterval(alw.uiTimer);alw.chatter.setEnabled(false);alw.autoPoses.enabled=false;alw.audio.stop();
@@ -690,6 +697,8 @@ function bindTestApi() {
     try { alw.drags?.dispose(); } catch (_) {}
     try { alw.focus?.dispose(); } catch (_) {}
     try { alw.physicsInputs?.dispose(); } catch (_) {}
+    alw.flow?.dispose();
+    alw.blackMasks?.dispose();
     try { alw.layerPicking?.dispose(); } catch (_) {}
     try { alw.layers?.dispose(); } catch (_) {}
     try { alw.music?.dispose(); } catch (_) {}
@@ -747,7 +756,12 @@ async function boot() {
 
     const renderer = new Live2DRenderer({ canvas, wallpaper, logger });
     alw.renderer = renderer;
-    alw.applySuperResolution=descriptor=>renderer.applySuperResolution(descriptor);
+    alw.applySuperResolution=async descriptor=>{
+      const result=await renderer.applySuperResolution(descriptor);
+      alw.blackMasks?.invalidate();
+      if(alw.blackMaskPrefs?.hideBlackMasks)await alw.blackMasks.detect();
+      return result;
+    };
     setLoadingText("加载 moc3 / 纹理与动作索引");
     const model = await renderer.load(model3Url);
     alw.model = model;
@@ -765,6 +779,11 @@ async function boot() {
     alw.rawParts={...preferences.rawParts};
     alw.rawMeshes={...preferences.rawMeshes};
     alw.layers=new LayerInspector({renderer,core:alw.core,host,post:postHost,parts:alw.rawParts,meshes:alw.rawMeshes});
+    alw.blackMaskPrefs={hideBlackMasks:preferences.hideBlackMasks,blackMasks:preferences.blackMasks};
+    alw.blackMasks=createBlackMasks({resource:host.resource,prefs:alw.blackMaskPrefs,getRows:()=>alw.layers.blackMaskRows(),
+      refresh:()=>{renderer.app.renderer.render(renderer.app.stage);sendHostStatus(true);},post:postHost,save:savePreferences});
+    alw.layers.options.blackMasks=alw.blackMasks;
+    alw.analyzeBlackMasks=()=>alw.blackMasks.detect();
     installLayerAnalysis(alw,()=>Array.from({length:alw.core.getDrawableCount()},(_,index)=>{const id=alw.core.getDrawableId(index),t=alw.model.textures[alw.core.getDrawableTextureIndices(index)],uv=Array.from(alw.core.getDrawableVertexUvs(index));for(let n=1;n<uv.length;n+=2)uv[n]=1-uv[n];return {id,index,name:window.__ALW_CDI3__?.[id]||id,visible:alw.core.getDrawableOpacity(index)>.01&&(alw.rawMeshes[id]??1)>0,vertices:Array.from(alw.model.internalModel.getDrawableVertices(index)),indices:Array.from(alw.core.getDrawableVertexIndices(index)),uv,image:t.baseTexture.resource.source};}),postHost,()=>({x:0,y:0,width:alw.model.internalModel.originalWidth,height:alw.model.internalModel.originalHeight}));
     model.internalModel.on('beforeModelUpdate',()=>{for(const [id,opacity] of Object.entries(alw.rawParts))if(alw.core.getPartIndex(id)>=0)alw.core.setPartOpacityById(id,opacity);});
     runner.censored = preferences.censored === true;
@@ -778,7 +797,7 @@ async function boot() {
       volume: Number.isFinite(preferences.voiceVolume) ? preferences.voiceVolume : .5,variant:preferences.voiceVariant });
 
     alw.audio.enabled=!host.preview&&preferences.voiceEnabled!==false;
-    alw.music=new BackgroundAudio(host.preview?{}:preferences.music);
+    alw.music=new BackgroundAudio(host.preview?{}:preferences.music,host.preview?'':host.resource.defaultMusic);
     setLoadingText("分析 Motion Group / 参数 / Part / Drawable / HitArea");
     const analysis = await analyzeModel({ model3, model3Url, core: alw.core, hits, interactions: null });
     alw.analysis = analysis;
@@ -903,6 +922,7 @@ async function boot() {
     hitTester.setResolver(resolver);
     hitTester.canReceivePointer = interaction => engine.canReceivePointer(interaction);
     alw.resolver = resolver;
+    installFlow(alw,host,postHost);
 
     const guide = new GuideOverlay({
       canvas: guideCanvas,
@@ -931,7 +951,7 @@ async function boot() {
 
     alw.layerPicking=installLayerPicking({canvas,resource:host.resource,post:postHost,pick:(x,y)=>{
       const p=alw.hitTester.toModelPoint(x,y),orders=alw.core._model.drawables.renderOrders,rows=[];
-      for(let i=0;i<alw.core.getDrawableCount();i++){const id=alw.core.getDrawableId(i);if(alw.core.getDrawableOpacity(i)<=.01||(alw.rawMeshes[id]??1)<=0||!triangleContains(p.x,p.y,alw.model.internalModel.getDrawableVertices(i),alw.core.getDrawableVertexIndices(i)))continue;
+      for(let i=0;i<alw.core.getDrawableCount();i++){const id=alw.core.getDrawableId(i);if(alw.blackMasks?.hidden(id)||alw.core.getDrawableOpacity(i)<=.01||(alw.rawMeshes[id]??1)<=0||!triangleContains(p.x,p.y,alw.model.internalModel.getDrawableVertices(i),alw.core.getDrawableVertexIndices(i)))continue;
         let parent=alw.core._model.drawables.parentPartIndices[i],hidden=false,parents=[];for(let n=0;parent>=0&&n<alw.core._partIds.length;n++){const name=alw.core._partIds[parent];parents.push(name);if(alw.core.getPartOpacityByIndex(parent)<=0)hidden=true;parent=alw.core._model.parts.parentIndices[parent];}if(hidden)continue;
         rows.push({kind:'drawables',id,name:id,parent:parents.join(' / '),order:orders[i]});}
       return rows.sort((a,b)=>b.order-a.order);
@@ -941,7 +961,10 @@ async function boot() {
     alw.viewControls=installViewControls({canvas,enabled:()=>wallpaper,get:()=>({scale:wallpaper.scale||1,offsetX:wallpaper.offsetX||0,offsetY:wallpaper.offsetY||0,centerX:renderer.model.x,centerY:renderer.model.y}),
       canPan:e=>!alw.clickEnabled||!alw.hitTester?.hitTest(e.clientX,e.clientY,alw.engine.context()),
       set:next=>{Object.assign(wallpaper,next);wallpaper.offsetPercentX=100*wallpaper.offsetX/innerWidth;wallpaper.offsetPercentY=100*wallpaper.offsetY/innerHeight;renderer.layout();renderer.app.renderer.render(renderer.app.stage);alw.guide?.draw();},
-      changed:commit=>{sendHostStatus(true);if(commit)savePreferences();}});
+      changed:commit=>{
+       if(!host.preview&&alw.settingsObserved)postHost({type:'wallpaper.camera',itemId:host.resource?.id,camera:cameraState(wallpaper)});
+       if(commit)savePreferences();
+      }});
     if (typeof preferences.mouseFollow === "boolean") alw.mouseFollow = preferences.mouseFollow;
     if (typeof preferences.click === "boolean") alw.clickEnabled = preferences.click;
     if (Number.isFinite(preferences.fps)) renderer.app.ticker.maxFPS = Math.max(10, Math.min(144, preferences.fps));
@@ -968,7 +991,7 @@ async function boot() {
     if(!host.preview)alw.uiTimer = setInterval(() => {
       alw.guide?.draw();
       const now = performance.now();
-      if (alw.settingsObserved && now - lastHostPush > 1000) {
+      if (alw.settingsObserved && !alw.viewControls?.dragging && now - lastHostPush > 1000) {
         lastHostPush = now;
         sendHostStatus(true);
       }
@@ -976,8 +999,9 @@ async function boot() {
 
     loading.hidden = true;
     logger.ok("READY", { wallpaperId, mode: host.mode, model: model3Url });
+    if(alw.blackMaskPrefs.hideBlackMasks&&!host.preview)void alw.blackMasks.detect();
     alw.thumbnailReady=true;
-    if(!host.preview)postHost({ type: "live2d.ready", useRequest:host.useRequest, inventory: alw.getInventory(), animations:alw.animations.map(a=>a.id) });
+    if(!host.preview)postHost({ type: "live2d.ready", useRequest:host.useRequest, animations:alw.animations.map(a=>a.id) });
     if(host.resource?.id && !host.resource.hasThumbnail && !host.preview)alw.thumbnailTimer=setTimeout(()=>{
       if(alw.disposed)return;
       try {

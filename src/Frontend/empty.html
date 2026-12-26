@@ -1,1 +1,14 @@
-<!doctype html><html lang="zh"><head><meta charset="utf-8"><title>AzurLane Wallpaper</title><style>body{margin:0;background:#1b222d;color:#dfe9f6;font:16px Segoe UI,Microsoft YaHei UI,sans-serif;display:grid;place-items:center;height:100vh}main{max-width:650px;padding:40px}button{padding:12px 22px;border:0;border-radius:8px;background:#60cdff;font-size:16px;cursor:pointer}p{color:#aebed0;line-height:1.7}</style></head><body><main><h1>AzurLane Wallpaper</h1><p>还没有添加壁纸。打开设置 → 壁纸 → 添加，选择本地资源，或浏览全部资源。<br>No wallpapers yet. Open Settings → Wallpapers → Add, or browse All.</p><button onclick="chrome.webview.postMessage({type:'host.openSettings'})">打开设置 / Open settings</button></main><script>window.__ALW__={dispose(){},getStatus:()=>({loaded:true})};chrome.webview.postMessage({type:'live2d.ready',status:{title:'AzurLane Wallpaper',engine:null,settings:{},model:null,config:{}},animations:[]});</script></body></html>
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><title>AzurLane Wallpaper</title><style>body{margin:0;background:#1b222d;color:#dfe9f6;font:16px Segoe UI,Microsoft YaHei UI,sans-serif;display:grid;place-items:center;height:100vh}main{max-width:650px;padding:40px}button{padding:12px 22px;border:0;border-radius:8px;background:#60cdff;font-size:16px;cursor:pointer}p{color:#aebed0;line-height:1.7}</style></head><body><main><h1>AzurLane Wallpaper</h1><p>还没有添加壁纸。打开设置 → 壁纸 → 添加，选择本地资源，或浏览全部资源。<br>No wallpapers yet. Open Settings → Wallpapers → Add, or browse All.</p><button onclick="chrome.webview.postMessage({type:'host.openSettings'})">打开设置 / Open settings</button></main>
+<script type="module">
+import {BackgroundAudio} from './js/background-audio.js';
+const bridge=window.chrome?.webview;
+const music=new BackgroundAudio({},window.__HOST__?.defaultMusic);
+let disposed=false;
+function dispose(){disposed=true;music.dispose();}
+window.__ALW__={music,dispose,getStatus:()=>({loaded:true})};
+window.addEventListener('beforeunload',dispose,{once:true});
+bridge?.addEventListener('message',({data})=>{
+ if(!disposed&&data?.type==='runtime.command'&&data.command==='set.defaultMusic')music.setDefault(data.value.file,data.value.reload);
+});
+bridge?.postMessage({type:'live2d.ready',status:{title:'AzurLane Wallpaper',engine:null,settings:{},model:null,config:{}},animations:[]});
+</script></body></html>

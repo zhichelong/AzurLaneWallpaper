@@ -12,7 +12,7 @@ public sealed partial class AppRuntime
    var item=JsonSerializer.Deserialize<LibraryItem>(JsonSerializer.Serialize(selected,WallpaperLibrary.Json),WallpaperLibrary.Json)!;item.Preferences=JsonSerializer.SerializeToElement(EffectivePreferences(item));
    using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(90));await _dialogReadGate.WaitAsync(timeout.Token);
    try{
-    using var worker=await VideoExportWorker.CreateAsync(this,item,timeout.Token);
+    using var worker=await VideoExportWorker.CreateAsync(this,item,timeout.Token,applySpineEffects:false);
     if(item.Kind=="live2d"&&CurrentItem?.Id==id&&Live2D is not null){var scene=await Live2D.ExportStateAsync(id!);if(scene is{} snapshot&&snapshot.ValueKind==JsonValueKind.Object)await worker.CallAsync("__ALW__.restoreExportState("+snapshot.GetRawText()+",true)",timeout.Token);}
     if(item.Kind=="spine"&&input.TryGetProperty("spineImageAnimation",out var motion)&&motion.ValueKind==JsonValueKind.String)
         await worker.CallAsync("__ALW__.prepareSpinePicture("+motion.GetRawText()+")",timeout.Token);

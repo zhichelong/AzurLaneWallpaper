@@ -1,10 +1,8 @@
 // Authored scene images become plain Spine region layers. They then share the
 // exact camera, alpha, inspection, picking and export paths with skeletons.
 export function createSceneImageTexture(context,image){
- // Atlas pages are already premultiplied by the asset provider. Standalone PNGs
- // are straight alpha, including RGB dilation in fully transparent texels.
- // Premultiply only these uploads to match drawSkeleton(..., true). Scope the
- // pixel-store flag so subsequent atlas loads retain their original encoding.
+ // Standalone PNGs and atlas pages marked straight alpha must be premultiplied
+ // on upload to match drawSkeleton(..., true).
  // Keep this behavior on update/restore too, not just the first upload.
  class SceneImageTexture extends spine.webgl.GLTexture{
   update(useMipMaps){

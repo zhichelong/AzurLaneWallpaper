@@ -1,4 +1,5 @@
 import {srImage,checkTextureLimit} from './super-resolution.js';
+import {webglRendererName} from './utils.js';
 import {installLive2DTextureSampling} from './live2d-texture-sampling.js';
 ﻿import { installCubismColors } from './cubism-colors.js';
 import { installMeshOverrides } from './layer-inspector.js';
@@ -39,6 +40,7 @@ export class Live2DRenderer {
       powerPreference: "high-performance"
     });
     this.app.stage.sortableChildren = true;
+    this.gpuRenderer = webglRendererName(this.app.renderer.gl);
     this.app.ticker.maxFPS = Number(this.wallpaper.fps) || 60;
     this.logger.info("PIXI application created", {
       renderer: this.app.renderer.type,
@@ -271,6 +273,7 @@ export class Live2DRenderer {
       viewport: { ...this.viewport },
       canvas: { width: rect.width, height: rect.height },
       renderer: this.app?.renderer?.type,
+      gpuRenderer: this.gpuRenderer,
       resolution: this.app?.renderer?.resolution || 1,
       textures: this.model.textures?.length || 0
     };

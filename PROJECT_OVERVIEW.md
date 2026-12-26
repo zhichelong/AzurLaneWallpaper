@@ -1,6 +1,6 @@
 # Project overview / 项目概览
 
-Current release: **1.2.2** (2026-12-19). This document describes the public source layout and implemented boundaries. It is not the private development log or a permission to redistribute game content.
+Current release: **1.3.0** (2026-12-26). This document describes the public source layout and implemented boundaries.
 
 ## Purpose
 

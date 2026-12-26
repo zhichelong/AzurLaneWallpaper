@@ -8,9 +8,9 @@
     <AssemblyName>AzurLaneWallpaper</AssemblyName>
     <RootNamespace>AzurLaneWallpaper</RootNamespace>
     <PlatformTarget>x64</PlatformTarget>
-    <Version>1.2.3</Version>
-    <AssemblyVersion>1.2.3.0</AssemblyVersion>
-    <FileVersion>1.2.3.0</FileVersion>
+    <Version>1.3.0</Version>
+    <AssemblyVersion>1.3.0.0</AssemblyVersion>
+    <FileVersion>1.3.0.0</FileVersion>
     <PublishSingleFile>false</PublishSingleFile>
     <DebugType>embedded</DebugType>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
@@ -18,6 +18,9 @@
 
   <ItemGroup><Content Include="../../create/UpdateHistory.json" Link="UpdateHistory.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" /></ItemGroup>
   <ItemGroup><Content Include="../../create/HardCodedInformation.json" Link="HardCodedInformation.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" /></ItemGroup>
+  <ItemGroup Condition="Exists('../../create/MusicSources.json')">
+    <Content Include="../../create/MusicSources.json" Link="MusicSources.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\app.ico" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
@@ -30,6 +33,10 @@
              CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\..\vendor\**\*"
              Link="Frontend\vendor\%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\assets\**\*"
+             Link="Frontend\assets\%(RecursiveDir)%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest"
              CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\..\Runtime\**\*"

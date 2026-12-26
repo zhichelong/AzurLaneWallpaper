@@ -25,7 +25,8 @@ public sealed partial class AppRuntime
         var reserved=new List<string>();
         try{
             Progress("准备图片合成…");
-            using var worker=await VideoExportWorker.CreateAsync(this,item,token);
+            bool? applySpineEffects=options.TryGetProperty("applySpineEffects",out var effects)?effects.GetBoolean():null;
+            using var worker=await VideoExportWorker.CreateAsync(this,item,token,applySpineEffects:applySpineEffects);
             if(item.Kind!="picture"&&job.Scene is{} scene&&scene.ValueKind==JsonValueKind.Object)await worker.CallAsync("__ALW__.restoreExportState("+scene.GetRawText()+",true)",token);
             if(item.Kind=="spine"&&options.TryGetProperty("spineImageAnimation",out var animation))
                 await worker.CallAsync("__ALW__.prepareSpinePicture("+animation.GetRawText()+")",token);
