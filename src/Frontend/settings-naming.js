@@ -1,9 +1,59 @@
 window.createNamingPanel=({state,currentItem,send,esc,row,group,pageHead,render,showToast})=>{
  let draft=null,request=0;const pending=new Map(),inputState=new Map(),bindings=new Set();
- const tokens=['name','name_ui','name_cn','name_en','name_jp','skin','skin_ui','skin_id','skin_cn','skin_en','skin_jp','wiki_time_all','wiki_time_y','wiki_time_m','wiki_time_d','online_time_all','YY','Y','MM','M','DD','D','hour','HOUR','min','MIN','sec','SEC','msec','MSEC','wp_w','wp_h','duration','codec','cq','crf','fps','format','random:6'];
+ const localized = token => [token, ...['_cn','_en','_jp'].map(suffix => token + suffix)];
+ const commandGroups = [
+  ['壁纸资料', [
+   [['name','name_cn','name_en','name_jp'], '角色名称'],
+   [['name_ui'], '角色 ID'],
+   [['skin','skin_cn','skin_en','skin_jp'], '皮肤名称'],
+   [['skin_ui','skin_id'], '皮肤 ID'],
+   [['type_wallpaper','type_wallpaper_cn','type_wallpaper_en','type_wallpaper_jp'], '壁纸类型'],
+  ]],
+  ['角色图鉴资料', [
+   [['character_number'], '角色编号'],
+   [localized('character_faction'), '阵营'],
+   [localized('character_rarity'), '稀有度'],
+   [localized('character_hull_type'), '舰种'],
+   [localized('character_classification'), '角色分类'],
+   [['character_release_date'], '角色实装日期'],
+  ]],
+  ['日期与时间', [
+   [['wiki_time_all'], 'Wiki 日期'],
+   [['wiki_time_y','wiki_time_m','wiki_time_d'], 'Wiki 年、月、日'],
+   [['online_time_all'], '创建日期和时间'],
+   [['YY','Y'], '四位年份、两位年份'],
+   [['MM','M','DD','D'], '月、日，大写双字母补零'],
+   [['hour','HOUR','min','MIN','sec','SEC','msec','MSEC'], '时、分、秒、毫秒，小写命令补零'],
+  ]],
+  ['导出参数', [
+   [['wp_w','wp_h'], '输出宽度、高度'],
+   [['format'], '文件格式'],
+   [['duration'], '视频时长（秒）'],
+   [['codec','cq','crf','fps'], '视频编码、质量和帧率'],
+  ]],
+  ['其他命令', [
+   [['random:6'], '随机字符，数量可设为 1–64'],
+  ]],
+ ];
+ const tokens = commandGroups.flatMap(([, rows]) => rows.flatMap(([commands]) => commands));
+ function commandList() {
+  return `<div class="naming-token-list" role="region" aria-label="基础命令" tabindex="0">
+   ${commandGroups.map(([title, rows]) => `<section class="naming-token-category">
+    <h3>${title}</h3>
+    <dl>${rows.map(([commands, label]) => `<div>
+     <dt>${label}</dt><dd>${commands.map(token => `<code>/{${token}}</code>`).join('')}</dd>
+    </div>`).join('')}</dl>
+   </section>`).join('')}
+  </div>
+  <div class="naming-token-notes">
+   <p>带语言后缀的命令默认跟随界面语言。加 _cn、_en 或 _jp 可固定为中文、英文或日文。</p>
+   <p><span>文件夹示例</span> <code>/{folder:/{type_wallpaper_en}}/{name}_/{skin}</code></p>
+   <p>普通字符串可用英文双引号包裹。文件名仍须符合 Windows 规则。</p>
+  </div>`;
+ }
  const initial=()=>({defaults:{live2d:'/{name}_/{skin}_/{online_time_all}_/{random:6}',spine:'/{name}_/{skin}_/{online_time_all}_/{random:6}',picture:'/{name}_/{skin}_/{online_time_all}_/{random:6}'},aliases:{},groups:{},commandColor:'#65d68d',literalColor:'#ffffff',errorColor:'#ff7373'}),read=()=>draft??=structuredClone(state.defaults?.naming||initial());
- function html(){const d=read();return pageHead('命名','名称模板在导出时解析。缺少的资源属性替换为NULL；重复文件自动编号。')+group('各类型默认名称',Object.entries(d.defaults).map(([k,v])=>row(({live2d:'Live2D',spine:'动态壁纸',picture:'图片集'})[k],'文件夹命令只能连续放在模板开头',`<input class="text-control naming-default" data-naming-type="${k}" value="${esc(v)}" maxlength="2000">`)))+group('基础命令',`<div class="naming-token-list">${tokens.map(t=>`<code>/{${esc(t)}}</code>`).join('')}</div><p>name为角色名称，name_ui为角色ID；skin为皮肤名称，skin_ui/skin_id为皮肤ID。名称默认使用当前语言；_cn/_en/_jp固定语言。wiki_time_all为Wiki日期，_y/_m/_d为年月日。online_time_all为创建时间；YY四位年份、Y两位年份；MM/DD与hour/min/sec/msec补零，大写HOUR/MIN/SEC/MSEC及M/D不补零。wp_w/wp_h为实际输出尺寸，视频支持duration、codec、cq、crf、fps；random:N支持1–64个随机字符。</p><p>文件夹示例：<code>/{folder:/{name}}/{folder:/{YY}}/{skin}_/{MM}-/{DD}</code>。普通字符串可用英文双引号包裹；Windows不允许的冒号、斜线等字符仍非法。缺失属性一律NULL。</p>`)+group('命名别名',`<p>基础名称继续有效。输入目标命令与新别名，例如YY → year、MM → !^&M。别名不能与基础命令、复合命令或其他别名冲突。</p><div class="naming-rule-editor"><select id="namingAliasTarget" class="select-control">${tokens.map(t=>`<option>${t}</option>`).join('')}</select><input id="namingAliasName" class="text-control" placeholder="新别名，例如year"><button id="namingAddAlias" class="subtle-button">添加别名</button></div>${Object.entries(d.aliases).map(([a,t])=>`<div class="naming-rule"><code>/{${esc(t)}} → /{${esc(a)}}</code><button data-naming-remove-alias="${esc(a)}" class="subtle-button">移除</button></div>`).join('')}`)+group('复合命令',`<p>例如hms = /{hour}-/{min}-/{sec}。仅可引用基础命令；不允许别名、文件夹或其他复合命令嵌套。</p><div class="naming-rule-editor"><input id="namingGroupName" class="text-control" placeholder="命令名，例如hms"><input id="namingGroupValue" class="text-control" placeholder="/{hour}-/{min}-/{sec}"><button id="namingAddGroup" class="subtle-button">添加复合命令</button></div>${Object.entries(d.groups).map(([k,v])=>`<div class="naming-rule"><code>/{${esc(k)}} = ${esc(v)}</code><button data-naming-remove-group="${esc(k)}" class="subtle-button">移除</button></div>`).join('')}`)+group('名称预览颜色',['commandColor','literalColor','errorColor'].map((k,i)=>row(['命令','普通字符串','未知命令 / 非法字符'][i],'',`<input data-naming-color="${k}" type="color" value="${d[k]}">`)))+'<div class="defaults-save"><button id="namingSave" class="primary-button">保存命名设置</button><button id="namingReset" class="subtle-button">恢复默认</button><span id="namingSettingsError" role="alert"></span></div>';}
- function help(anchor){document.querySelector('.naming-help')?.remove();const d=document.createElement('div');d.className='naming-help resource-context-menu';d.innerHTML='<strong>输出命名</strong><p>/{name} 角色 · /{skin} 皮肤<br>/{YY}-/{MM}-/{DD} 日期<br>/{random:6} 随机字符<br>/{folder:/{name}} 创建文件夹<br>缺失资料显示NULL，红色内容阻止导出。</p><button id="namingDetails">详情 / 设置命名</button><button id="namingHelpClose">关闭</button>';(anchor.closest('dialog')||document.body).append(d);const r=anchor.getBoundingClientRect();d.style.left=Math.max(8,Math.min(innerWidth-d.offsetWidth-8,r.left))+'px';d.style.top=Math.max(8,Math.min(innerHeight-d.offsetHeight-8,r.bottom+4))+'px';d.querySelector('#namingDetails').onclick=()=>{anchor.closest('dialog')?.close();d.remove();state.menuId='settings';state.tabId='naming';render(true);};d.querySelector('#namingHelpClose').onclick=()=>d.remove();}
+ function html(){const d=read();return pageHead('命名','名称模板在导出时解析。缺少的资源属性替换为NULL；重复文件自动编号。')+group('各类型默认名称',Object.entries(d.defaults).map(([k,v])=>row(({live2d:'Live2D',spine:'动态壁纸',picture:'图片集'})[k],'文件夹命令只能连续放在模板开头',`<input class="text-control naming-default" data-naming-type="${k}" value="${esc(v)}" maxlength="2000">`)))+group('基础命令',commandList())+group('命名别名',`<p>基础名称继续有效。输入目标命令与新别名，例如YY → year、MM → !^&M。别名不能与基础命令、复合命令或其他别名冲突。</p><div class="naming-rule-editor"><select id="namingAliasTarget" class="select-control">${tokens.map(t=>`<option>${t}</option>`).join('')}</select><input id="namingAliasName" class="text-control" placeholder="新别名，例如year"><button id="namingAddAlias" class="subtle-button">添加别名</button></div>${Object.entries(d.aliases).map(([a,t])=>`<div class="naming-rule"><code>/{${esc(t)}} → /{${esc(a)}}</code><button data-naming-remove-alias="${esc(a)}" class="subtle-button">移除</button></div>`).join('')}`)+group('复合命令',`<p>例如hms = /{hour}-/{min}-/{sec}。仅可引用基础命令；不允许别名、文件夹或其他复合命令嵌套。</p><div class="naming-rule-editor"><input id="namingGroupName" class="text-control" placeholder="命令名，例如hms"><input id="namingGroupValue" class="text-control" placeholder="/{hour}-/{min}-/{sec}"><button id="namingAddGroup" class="subtle-button">添加复合命令</button></div>${Object.entries(d.groups).map(([k,v])=>`<div class="naming-rule"><code>/{${esc(k)}} = ${esc(v)}</code><button data-naming-remove-group="${esc(k)}" class="subtle-button">移除</button></div>`).join('')}`)+group('名称预览颜色',['commandColor','literalColor','errorColor'].map((k,i)=>row(['命令','普通字符串','未知命令 / 非法字符'][i],'',`<input data-naming-color="${k}" type="color" value="${d[k]}">`)))+'<div class="defaults-save"><button id="namingSave" class="primary-button">保存命名设置</button><button id="namingReset" class="subtle-button">恢复默认</button><span id="namingSettingsError" role="alert"></span></div>';}
+ function help(anchor){document.querySelector('.naming-help')?.remove();const d=document.createElement('div');d.className='naming-help resource-context-menu';d.innerHTML='<strong>输出命名</strong><p>/{name} 角色 · /{skin} 皮肤<br><code>/{type_wallpaper}</code> <span>壁纸类型</span><br>/{YY}-/{MM}-/{DD} 日期<br>/{random:6} 随机字符<br>/{folder:/{name}} 创建文件夹<br>缺失资料显示NULL，红色内容阻止导出。</p><button id="namingDetails">详情 / 设置命名</button><button id="namingHelpClose">关闭</button>';(anchor.closest('dialog')||document.body).append(d);const r=anchor.getBoundingClientRect();d.style.left=Math.max(8,Math.min(innerWidth-d.offsetWidth-8,r.left))+'px';d.style.top=Math.max(8,Math.min(innerHeight-d.offsetHeight-8,r.bottom+4))+'px';d.querySelector('#namingDetails').onclick=()=>{anchor.closest('dialog')?.close();d.remove();state.menuId='settings';state.tabId='naming';render(true);};d.querySelector('#namingHelpClose').onclick=()=>d.remove();}
  function attach(input,item,parameters,buttons){if(!input||input.dataset.namingBound)return;input.dataset.namingBound='1';input.maxLength=2000;const helpButton=document.createElement('button');helpButton.type='button';helpButton.className='resource-icon naming-help-button';helpButton.textContent='?';helpButton.title='输出命名说明';input.after(helpButton);helpButton.onclick=()=>help(helpButton);const box=document.createElement('div');box.className='naming-preview';input.parentElement.style.flexWrap='wrap';input.parentElement.append(box);let timer;const key=input.id+':'+item.id,record=inputState.get(key)||{created:new Date().toISOString(),seed:crypto.randomUUID()};inputState.set(key,record);
   const refresh=()=>{clearTimeout(timer);input.dataset.namingValid='pending';input.setCustomValidity('正在解析名称');for(const b of buttons())if(b)b.disabled=true;timer=setTimeout(()=>{const id='name-'+(++request);pending.set(id,{input,box,buttons});input.dataset.namingRequest=id;box.innerHTML='<p>正在解析名称和输出参数…</p>';const p={...parameters(),outputName:input.value,namingCreatedAt:record.created,namingSeed:record.seed,namingLanguage:AppI18n.language};input.namingContext=p;for(const b of buttons())if(b){b.dataset.namePending='1';b.disabled=true;}send('naming.preview',{request:id,itemId:item.id,parameters:p});},120);};const controller=new AbortController();bindings.add({input,controller});input.addEventListener('input',refresh,{signal:controller.signal});for(const type of ['input','change'])document.addEventListener(type,e=>{if(input.isConnected&&e.target!==input&&e.target.matches?.('input,select')&&e.target.closest('dialog')===input.closest('dialog'))refresh();},{signal:controller.signal});refresh();
  }

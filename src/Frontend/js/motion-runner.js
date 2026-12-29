@@ -1,4 +1,5 @@
 import {installMotionRepeat} from './motion-repeat.js';
+import {motionFraction, seekMotionTime} from './motion-progress.js';
 const PRIORITY = (typeof PIXI !== "undefined" && PIXI.live2d && PIXI.live2d.MotionPriority) || {
   NONE: 0, IDLE: 1, NORMAL: 2, FORCE: 3
 };
@@ -144,5 +145,39 @@ export class MotionRunner {
     if (this.applyEffect) this.model.internalModel.off('afterMotionUpdate', this.applyEffect);
     this.effect?.release();
     this.effect = null;
+  }
+
+  timeline() {
+    const active = this.active;
+    if (!active || active.duration <= 0) return null;
+    const entry = this.motionQueueEntry();
+    if (!entry?.isStarted() || entry.isFinished()) return null;
+    const time = Math.max(0, entry.getStateTime() - entry.getStartTime());
+    const progress = motionFraction(time, active.duration, active.loop);
+    return progress === null ? null : {group:active.group,token:active.token,progress};
+  }
+
+  motionQueueEntry() {
+    const entries = this.manager.queueManager?._motions;
+    return entries?.find(entry => entry?._motion === this.active?.motion && entry.isAvailable());
+  }
+
+  seek({token, progress}) {
+    const active = this.active;
+    if (!active || active.token !== token) return false;
+    const entry = this.motionQueueEntry();
+    const time = seekMotionTime(progress, active.duration);
+    if (!entry || entry.isFinished() || time === null) return false;
+    const now = this.model.elapsedTime / 1000;
+    const start = now - time;
+    active.fadeInForSeek ??= (active.motion._motionData?.curves || []).reduce(
+      (longest, curve) => Math.max(longest, curve.fadeInTime || 0), Math.max(0, active.motion.getFadeInTime()));
+    entry.setIsStarted(true);
+    entry.setStartTime(start);
+    entry.setEndTime(active.loop ? -1 : start + active.duration);
+    entry.setFadeInStartTime(now - active.fadeInForSeek);
+    entry.setLastCheckEventSeconds(now);
+    active.startedModelTime = start * 1000;
+    return true;
   }
 }

@@ -12,7 +12,7 @@ function cleanId(value) {
 export const host = window.__HOST__ || {
   mode: "standalone",
   wallpaperId: DEFAULT_WALLPAPER,
-  version: "1.3.0",
+  version: "1.3.1",
   cacheDirectory: "",
   frontendDirectory: "",
   debug: false

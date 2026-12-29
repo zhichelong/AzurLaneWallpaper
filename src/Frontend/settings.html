@@ -15,10 +15,7 @@
       </button>
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none">
-            <path d="M4 15.5c2.8 0 3.4-7 6.2-7s3.4 7 6.2 7 3.6-2.5 3.6-2.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
-            <path d="M6.5 19h11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity=".45"/>
-          </svg>
+          <img id="appBrandIcon" src="brand/app.ico" width="32" height="32" alt="">
         </div>
         <div class="brand-copy">
           <strong>AzurLane Wallpaper</strong>
@@ -41,6 +38,7 @@
       <header class="titlebar">
         <div id="crumb" class="crumb">壁纸 / 已拥有</div>
         <div class="titlebar-actions">
+          <button id="btnPortableUpdate" class="subtle-button" type="button" data-i18n-ignore hidden></button>
           <button id="btnRefresh" class="icon-button" type="button" title="刷新状态" aria-label="刷新状态">
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
@@ -58,8 +56,11 @@
 
       <nav id="subNav" class="tab-bar" aria-label="页面"></nav>
 
-      <div id="scrollArea" class="scroll-area">
-        <section id="content" class="content"></section>
+      <div class="scroll-frame">
+        <div id="scrollArea" class="scroll-area">
+          <section id="content" class="content"></section>
+        </div>
+        <div id="cursorScrollbar" aria-hidden="true" hidden><div class="scroll-thumb"></div></div>
       </div>
     </main>
   </div>
@@ -96,6 +97,11 @@
   <script src="settings-audio-tools.js"></script>
   <script src="js/palette-background.js"></script>
   <script src="settings-personalization.js"></script>
+  <script src="settings-cursors.js"></script>
+  <script src="settings-app-icon.js"></script>
+  <script src="settings-updates.js"></script>
+  <script src="js/app-cursor.js"></script>
+  <script src="settings-scrollbar.js"></script>
   <script src="settings-naming.js"></script>
   <script src="settings.js"></script>
 </body>

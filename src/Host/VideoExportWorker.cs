@@ -24,13 +24,13 @@ public sealed class VideoExportWorker:IDisposable
             var core=worker._view.CoreWebView2;
             core.SetVirtualHostNameToFolderMapping("index.local",runtime.Paths.DataDirectory,CoreWebView2HostResourceAccessKind.Allow);
             core.SetVirtualHostNameToFolderMapping("azurlane.local",runtime.Paths.FrontendDirectory,CoreWebView2HostResourceAccessKind.Allow);
-            var resourceHost=item.Id+".export.local";var cvHost=item.Id+".export-cv.local";
+            var resourceHost=WallpaperResourceHost.Name(item,"export");var cvHost=WallpaperResourceHost.Name(item,"export-cv");
             core.SetVirtualHostNameToFolderMapping(resourceHost,item.ResourceDirectory,CoreWebView2HostResourceAccessKind.Allow);
             var audioUrl=$"https://{resourceHost}/audio.json";
             if(item.CvDirectory is not null){core.SetVirtualHostNameToFolderMapping(cvHost,item.CvDirectory,CoreWebView2HostResourceAccessKind.Allow);if(File.Exists(Path.Combine(item.CvDirectory,"audio","audio.json")))audioUrl=$"https://{cvHost}/audio/audio.json";}
             string? dialogueUrl=null;
             if(item.SupplementDirectory is not null&&Directory.Exists(item.SupplementDirectory)){
-                var supplementHost=item.Id+".export-supplement.local";core.SetVirtualHostNameToFolderMapping(supplementHost,item.SupplementDirectory,CoreWebView2HostResourceAccessKind.Allow);
+                var supplementHost=WallpaperResourceHost.Name(item,"export-supplement");core.SetVirtualHostNameToFolderMapping(supplementHost,item.SupplementDirectory,CoreWebView2HostResourceAccessKind.Allow);
                 dialogueUrl=$"https://{supplementHost}/dialogue.json";
                 if(File.Exists(Path.Combine(item.SupplementDirectory,"audio.json")))audioUrl=$"https://{supplementHost}/audio.json";
             }

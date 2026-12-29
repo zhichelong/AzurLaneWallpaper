@@ -11,4 +11,4 @@ bridge?.addEventListener('message',({data})=>{
  if(!disposed&&data?.type==='runtime.command'&&data.command==='set.defaultMusic')music.setDefault(data.value.file,data.value.reload);
 });
 bridge?.postMessage({type:'live2d.ready',status:{title:'AzurLane Wallpaper',engine:null,settings:{},model:null,config:{}},animations:[]});
-</script></body></html>
+</script><script src="js/app-cursor.js"></script></body></html>

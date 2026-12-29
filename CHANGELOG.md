@@ -1,5 +1,38 @@
 # Changelog / 更新记录
 
+## 1.3.1 — 2026-12-27
+
+- 启动后自动检查 GitHub 发行版，支持后台下载、安装并重启。设置 / 关于可手动检查，设置 / 资源可删除旧安装包。点击安装后才会解压。
+  Checks GitHub releases at startup and supports downloading, installing and restarting. Check manually in Settings / About and delete old packages in Settings / Resources. Packages are extracted during installation.
+- 设置 / 个性化新增鼠标方案。可拖入包含 .cur 或 .ani 的 ZIP 或文件夹自动安装，并切换、重命名和删除已安装方案。默认使用系统光标。
+  Settings / Personalization now supports cursor schemes. Drop a ZIP or folder containing .cur or .ani files to install it, then switch, rename or delete installed schemes. The system cursor is the default.
+- 程序默认使用海浪 A 图标。设置 / 个性化可切换回旧版双波浪，并创建或更新程序快捷方式。
+  The Wave A icon is now the default. Settings / Personalization can switch back to the classic double wave and create or update app shortcuts.
+- 修复重新下载或修复壁纸后，旧版贴图可能与新版骨骼、图集混用，导致空想等动态壁纸画面错位的问题。
+  Fixed mismatched textures after redownloading or repairing a wallpaper, which could scramble Spine wallpapers such as Le Fantasque.
+- 修复滚轮缩放后壁纸位置超过 ±1000% 时，拖动画面会跳到边界的问题。位置滑条可显示并调整实际偏移。
+  Fixed wallpaper panning jumping to the old boundary when the wheel zoom pushed offsets beyond ±1000%. Position sliders now show and adjust the actual offsets.
+- 修复设置 / 字体保存字幕字体后切换壁纸恢复默认的问题。当前壁纸的详细资料支持独立滚动。
+  Fixed the saved subtitle font reverting when switching wallpapers. Current wallpaper details now scroll independently.
+- 修复没有新版本时顶栏仍显示更新按钮的问题。GitHub API 限流时使用公开发行页继续检查。
+  Fixed the update button appearing with no newer release. Update checks use the public releases page when the GitHub API is rate-limited.
+- 命名新增角色编号、阵营、稀有度、舰种、角色分类和角色首次实装日期，可用于预览、导出文件名和文件夹名。
+  Added naming tokens for character number, faction, rarity, hull type, classification, and first release date. They work in previews and in exported filenames and folders.
+- 设置 / 命名的基础命令按用途分组，可独立滚动查看。新增 /{type_wallpaper}，按界面语言输出壁纸类型，也可用 _cn、_en、_jp 固定语言。
+  Base naming tokens are grouped in a scrollable list. /{type_wallpaper} uses the interface language for the wallpaper type. Append _cn, _en, or _jp to specify a language.
+- 修复自定义光标在拖动壁纸、操作下拉选项和拖动设置页右侧滚动条时停止跟随或切回系统光标的问题。
+  Fixed custom cursors freezing or reverting to the system cursor while panning wallpaper, using drop-down options, or dragging the main Settings scrollbar.
+- 自定义光标跟随 Windows 指针大小和显示缩放，点击热点随图像等比缩放。
+  Custom cursors now follow the Windows pointer size and display scaling, with hotspots scaled to match.
+- 修复壁纸 / 收藏无法把「收藏时间」保存为默认排序的问题，收藏页可单独设置默认排序。
+  Fixed saving favorite time as the default sort on Wallpaper / Favorites, which now has its own sort default.
+- 动画 / 姿态新增当前播放进度条，实时显示百分比并支持拖动定位。暂停时拖动保持暂停。
+  Animation / Poses now shows live playback progress with a draggable percentage slider. Seeking while paused keeps playback paused.
+- 修复 Live2D 小型头像框因遮罩分辨率过低而出现的漏底、白边和锯齿。播放、缩略图和导出使用同一套修正。
+  Fixed bleed-through, halos and jagged edges on small Live2D portrait frames caused by low-resolution clipping masks. The fix applies to playback, thumbnails and exports.
+- 修复 Live2D 独立服饰开关被姿态切换重置的问题。马克斯·殷麦曼在姿态 36 切换 Drag30、Drag31、Drag32 后，经 Idle45 返回待机仍保留各自的手动选择。
+  Fixed Live2D pose transitions resetting independent outfit toggles. Max Immelmann retains each manual Drag30, Drag31 and Drag32 setting when returning from pose 36 through Idle45.
+
 ## 1.3.0 — 2026-12-26
 
 - 更新日志支持关键词搜索。选择单个版本时搜索该版本的条目，选择全部版本时搜索全部条目。

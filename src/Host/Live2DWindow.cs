@@ -104,6 +104,11 @@ public sealed class Live2DWindow : Window
         if(_supplementHost is not null){core.ClearVirtualHostNameToFolderMapping(_supplementHost);_supplementHost=null;}
         if(_audioReloadHost is not null){core.ClearVirtualHostNameToFolderMapping(_audioReloadHost);_audioReloadHost=null;}
         var info=JsonNode.Parse(_baseHostJson)!.AsObject();
+        if(!preview)
+        {
+            info["cursor"]=JsonSerializer.SerializeToNode(_runtime.ActiveCursor,WallpaperLibrary.Json);
+            info["cursorSize"]=JsonSerializer.SerializeToNode(CursorDisplaySize.Read(this));
+        }
         if(item is null&&!preview)info["defaultMusic"]=_runtime.DefaultMusic();
         info["settingsObserved"]=_runtime.Settings is not null||!_wallpaperWindowReady&&_runtime.ShouldOpenSettings;
         if(preview){info["test"]=true;info["preview"]=true;}
@@ -111,8 +116,8 @@ public sealed class Live2DWindow : Window
         if(item is not null)
         {
             if(item.SrVersionId is not null&&_runtime.SuperResolutionDescriptor(item)is null){item.SrVersionId=null;_runtime.Library.SetSuperResolution(item.Id,null);_runtime.Settings?.PostMessage(new{type="sr.error",error="所选超分版本已失效，本次使用原始贴图；请在工具 / 超分重新生成。"});}
-            _resourceHost=item.Id+".resource.local";
-            _cvHost=item.Id+".cv.local";
+            _resourceHost=WallpaperResourceHost.Name(item,"resource");
+            _cvHost=WallpaperResourceHost.Name(item,"cv");
             var resourceUrl=$"https://{_resourceHost}/";
             core.SetVirtualHostNameToFolderMapping(_resourceHost,item.ResourceDirectory,CoreWebView2HostResourceAccessKind.Allow);
             var audioUrl=resourceUrl+"audio.json";
@@ -124,7 +129,7 @@ public sealed class Live2DWindow : Window
             }
             string? dialogueUrl=null;
             if(item.SupplementDirectory is not null&&Directory.Exists(item.SupplementDirectory)){
-                var supplementHost=_supplementHost=item.Id+".supplement.local";
+                var supplementHost=_supplementHost=WallpaperResourceHost.Name(item,"supplement");
                 core.SetVirtualHostNameToFolderMapping(supplementHost,item.SupplementDirectory,CoreWebView2HostResourceAccessKind.Allow);
                 dialogueUrl=$"https://{supplementHost}/dialogue.json";
                 if(File.Exists(Path.Combine(item.SupplementDirectory,"audio.json")))audioUrl=$"https://{supplementHost}/audio.json";
@@ -218,8 +223,10 @@ public sealed class Live2DWindow : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
+        _runtime.ApplyAppIcon(this);
         if (_runtime.Options.Mode != HostMode.Lively) WindowAppearance.ApplyDarkTitleBar(this);
         else HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(DesktopInput);
+        CursorDisplaySize.Observe(this, PostMessage);
     }
     private IntPtr DesktopInput(IntPtr hwnd,int message,IntPtr wparam,IntPtr lparam,ref bool handled)
     {
@@ -325,6 +332,7 @@ public sealed class Live2DWindow : Window
 
             await NavigateItemAsync(await itemTask);
             _wallpaperWindowReady=true;
+            _runtime.StartUpdateCheck();
             if (_runtime.Options.Debug) core.OpenDevToolsWindow();
 
             if (_runtime.ShouldOpenSettings)

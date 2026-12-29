@@ -2,9 +2,9 @@
 
 **集中浏览碧蓝航线插画、动态立绘与 Live2D，按需获取，制作自己的壁纸。**
 
-[下载 1.3.0 便携版](https://github.com/zhichelong/AzurLaneWallpaper/releases/latest) · [English](README.en.md) · [界面预览](#界面预览) · [构建与运行](BUILDING.md) · [更新记录](CHANGELOG.md)
+[下载 1.3.1 便携版](https://github.com/zhichelong/AzurLaneWallpaper/releases/latest) · [English](README.en.md) · [界面预览](#界面预览) · [构建与运行](BUILDING.md) · [更新记录](CHANGELOG.md)
 
-Windows x64 · 1.3.0 · 2026-12-26
+Windows x64 · 1.3.1 · 2026-12-27
 
 ![AzurLane Wallpaper：图片、Spine 与 Live2D](media/overview.svg)
 
@@ -26,6 +26,8 @@ AzurLane Wallpaper 将《碧蓝航线》的**角色插画、换装立绘、Spine
 **从寻找资源，到浏览、调整，再到制作壁纸，一个程序完成。**
 
 本项目为独立的第三方社区工具。在线内容依赖社区资源服务，仓库不附带游戏素材；相关来源和许可说明见[在线来源](#在线来源)及[项目与素材说明](#项目与素材说明)。
+
+1.3.1 新增 GitHub 应用内更新、自定义程序光标与海浪 A 图标。可在「设置 → 个性化」管理光标和切换旧版图标。
 
 ## 可以做什么
 
@@ -58,10 +60,10 @@ Live2D 视频还可选择保留入场动画、应用当前交互状态及贴图�
 
 面向 **Windows x64**。完整便携包采用自包含 .NET 10、固定版 WebView2 和媒体工具；用户不需要 .NET SDK 或 Chrome。需要能够使用 WebGL 的显卡驱动。NVENC 选项需要对应 NVIDIA 编码硬件；软件编码不要求 NVIDIA。具体最低 Windows Build、GPU 型号及显存需求尚未形成完整验证矩阵。
 
-1. 将 [1.3.0 便携版](https://github.com/zhichelong/AzurLaneWallpaper/releases/tag/v1.3.0)完整解压，运行 `AzurLaneWallpaper.exe`。
+1. 将 [1.3.1 便携版](https://github.com/zhichelong/AzurLaneWallpaper/releases/tag/v1.3.1)完整解压，运行 `AzurLaneWallpaper.exe`。
 2. 在“壁纸 / 添加”中扫描或导入已经组织好的本地资源，或刷新在线目录后选择下载。
 3. 调整画面、图层和播放选项；在“工具 / 导出”中保存图片/视频，任务页查看后台进度。
-4. 升级时先关闭旧程序，将完整的 `root/` 文件夹迁移到新版 EXE 同级目录。外部资源仍需保留在原位置。
+4. 从旧版升级到 1.3.1 时，先关闭旧程序，把 `root/` 移到新版 EXE 旁。外部资源留在原处。安装 1.3.1 后，可通过「设置 → 关于」检查后续更新。
 
 默认个人数据目录：`root/`。图片输出到 `root/Screenshots/`，视频输出到 `root/Video/`。这些文件均不属于源码仓库。
 

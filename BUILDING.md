@@ -56,6 +56,8 @@ Obtain an extracted **x64 WebView2 Fixed Version Runtime** and a MinGW compiler,
   -Output '.\dist\portable'
 ```
 
+Before the portable build, obtain the standalone `7zr.exe` and place it in `create/tools/`. The build bundles it with the separate updater for unpacking verified updates.
+
 The output includes the host's self-contained .NET runtime, the frontend, media tools, the supplied WebView2 runtime and license notices. No game models or user `root` are added. Keep `dependencies/` beside `AzurLaneWallpaper.exe`; copying only the EXE is insufficient.
 
 For a 7z archive, obtain the appropriate standalone `7zr.exe` under its applicable terms and put it in `create/tools/`. The built `create/ReleaseBuilder.exe` uses `create/HardCodedInformation.json` and checks the host version. Use its UI or:

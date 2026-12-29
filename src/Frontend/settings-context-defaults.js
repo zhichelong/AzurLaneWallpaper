@@ -7,6 +7,7 @@ window.createDefaultContext=({state,currentItem,send,showToast,onlineLibrary,ren
   const background={backgroundMode:'mode',backgroundColor:'color',backgroundColor2:'color2',sceneBlur:'blur',sceneBrightness:'brightness'};
   if(background[input.id]&&kind)return {path:['views',kind,'background'],field:background[input.id],scale:1};
   if(view[input.id]&&kind)return {path:['views',kind,view[input.id]],scale:input.id==='voiceVolume'?100:1};
+  if(input.id==='librarySort'&&state.menuId==='wallpaper'&&state.tabId==='favorites')return {path:['favoriteSort'],scale:1};
   if(global[input.id])return {path:global[input.id].split('.'),scale:1};
   const video=!!document.querySelector('#objectExportAnimation'),dialogFields={objectExportKeepEntrance:'videoKeepEntrance',objectExportCodec:'videoCodec',objectExportFps:'videoFps',objectExportQuality:'videoQuality',objectExportPreset:'videoPreset',objectExportEffects:'videoLayerEffects',objectExportCurrentState:'videoCurrentState',objectExportAudio:'videoAudio',objectExportImageQuality:'pictureQuality',objectExportLossless:'pictureLossless',objectExportFormat:'pictureFormat',objectExportResolution:video?'videoResolution':'imageResolution',objectExportDirectory:video?'videoDirectory':'imageDirectory'};
   return dialogFields[input.id]?{path:[dialogFields[input.id]],scale:1}:null;
@@ -45,6 +46,7 @@ window.createDefaultContext=({state,currentItem,send,showToast,onlineLibrary,ren
   const add=(text,action)=>{const b=document.createElement('button');b.textContent=text;b.setAttribute('role','menuitem');b.onclick=()=>{close();action()};menu.append(b);};
   const saved=()=>{const v=map.path.reduce((o,k)=>o?.[k],state.defaults);return map.field?v?.[map.field]:v;};
   const display=v=>{
+   if(map.path[0]==='favoriteSort'&&v==='inherit')return '跟随壁纸列表排序';
    if(typeof v==='boolean')return window.AppI18n?.translate(v?'开':'关')||(v?'开':'关');
    if(v==null)return '未设置';
    if(direction)return v==='desc'?'倒序':'正序';
@@ -60,6 +62,9 @@ window.createDefaultContext=({state,currentItem,send,showToast,onlineLibrary,ren
   });
   add('从默认中加载',()=>{
    const v=saved();if(v===undefined)return;
+   if(map.path[0]==='favoriteSort'&&v==='inherit'){
+    state.favoriteSort=null;localStorage.removeItem('alw.favorites.sort');state.libraryPage=0;render(true);return;
+   }
    if(direction){
     if(direction.id==='onlineDirection')onlineLibrary.direction=v;else state.sortDirection=v;
     render(true);return;

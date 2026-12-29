@@ -1,23 +1,25 @@
-AzurLane Wallpaper 1.2.1 · Windows x64 portable application
+AzurLane Wallpaper · Windows x64 便携版
 
-Extract the complete package and run AzurLaneWallpaper.exe. Keep dependencies next to the EXE.
-A complete portable package carries its runtime dependencies; the source checkout alone does not.
-Add supported local resource folders through Wallpaper / Add, or review an online download plan.
-No game resources or personal library are included in a clean package.
+完整解压后运行 AzurLaneWallpaper.exe。请勿只复制 EXE；dependencies 文件夹必须保留。
+已随包携带 .NET 10、WebView2 及图片/音视频工具，无需安装这些运行库。
+建议放在具有写入权限的普通目录。首次打开为空资源库，请在“壁纸 / 添加”中添加自己的资源。
 
-Personal data: root
-Images: root/Screenshots
-Videos: root/Video
-Close the application before moving/upgrading the folder. Retain the complete root directory.
-External resource references still require their original files.
+root 是个人数据目录，包含设置、收藏、资源索引、下载和导出；默认图片在 root/Screenshots，视频在 root/Video。
+可以关闭程序后整体移动文件夹。托管在 root 内的资源随文件夹移动；外部目录引用仍需要原文件存在。
+升级：关闭旧程序，将新7z完整解压到新目录，再把旧目录的整个 root 文件夹移动到新目录，与 EXE 和 dependencies 同级，运行新程序即可。详见 更新说明.txt。
 
-Lively is optional. Configure its program path in Settings / External programs before desktop handoff.
-The main browser and export functions work independently of Lively.
+界面语言在“设置 / 语言”中选择。图片、动态壁纸与 Live2D 可用功能不同。
+内置 WebView2 随程序包更新；检查更新： https://t.me/s/Picture12Ks/267
+作者：TG@Picture12k
 
-完整解压后运行 AzurLaneWallpaper.exe，保留 dependencies 文件夹。不要只复制 EXE。
-在壁纸/添加中导入兼容目录，或在在线目录中核对下载计划。干净包不附游戏素材。
-个人数据保存在 root，图片默认 Screenshots，视频默认 Video；移动或升级前关闭程序并保留完整 root。
-外部引用仍需原文件存在。Lively 仅桌面交接需要，不是浏览和导出的必装程序。
+English: Extract the entire archive and run AzurLaneWallpaper.exe. Keep dependencies next to it.
+No separate .NET or WebView2 installation is required. Add your own resources in Wallpaper / Add.
+Personal data stays in root. Close the app before moving or updating the folder; retain root on update.
+External resource references still require the original external files. Language: Settings / Language.
 
-Source/runtime terms: see THIRD-PARTY-NOTICES.txt and dependencies/licenses.
-Updates: https://t.me/s/Picture12Ks/267
+Lively 桌面集成：在“设置 / 外部程序”指定 Lively.exe、Livelywpf.exe 或 livelycu.exe；留空可自动检测。先启动 Lively 完成初始化，再使用“在 Lively 桌面使用”。未安装时可通过设置中的官方入口下载。
+
+1.1.0画面操作：画面/屏幕中可开启滚轮缩放与鼠标拖动画面，支持0.1–10倍。Live2D左键交互优先，可拖空白区或按中键移动。壁纸页批量网络预览只补缺，本地实际画面一键后台生成，新缓存位于root/cache/previews/actual；已有预览继续复用。更新日志见设置/更新日志。
+1.1.0后台任务：壁纸对象的更多/右键菜单可打开图片或动态壁纸导出弹窗。工具/任务可按分类和状态查看进度、参数、结果和历史，导出支持独立取消及失败/中断后重新入队。视频默认同时编码2个，超出后排队；设置/性能可调整并发、CPU线程和记录数量。切换壁纸不影响已提交任务。关闭程序会中断任务，重启后可手动重新加入队列，不会自动继续编码。记录和性能设置保存在root，升级时一并保留。
+
+1.1.1 Lively：壁纸对象更多菜单 → 在 Lively 桌面使用，先配置图片或视频导出；Live2D 选择姿态，默认不保留入场动画。提交后在工具 / 任务中查看生成及发送进度。生成的媒体、缩略图与资料复制到 Lively 自己的壁纸库，关闭本工具不影响播放；旧 EXE 应用壁纸不再生成。发送失败可以在任务中重试，已有成品会直接复用。

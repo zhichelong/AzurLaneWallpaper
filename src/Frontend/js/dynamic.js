@@ -6,7 +6,7 @@ await loadCustomFonts(window.__HOST__?.resource?.customFonts||[]);
 import {installLayerPicking} from './layer-picking.js';
 import {createSharedFrameStream} from './shared-frame-stream.js';
 import {applySceneBackground} from './scene-background.js';
-import {installViewControls,clampViewScale,setViewScaleRange,viewScaleLimits,cameraState} from './view-controls.js';
+import {installViewControls,clampViewScale,setViewScaleRange,viewScaleLimits,cameraState,setViewOffsetPercents} from './view-controls.js';
 import {alphaBounds,measureSpineBounds,unionBounds,nativeSize} from './spine-framing.js';
 import {createSpineInspector} from './spine-inspector.js';
 import {resourceAudio} from './resource-audio.js';
@@ -24,6 +24,7 @@ import {createSpineInteractionRules,spineActionCueTime} from './spine-interactio
 import {createBlackMasks} from './black-masks.js';
 import {createSpineEffects} from './spine-effects.js';
 import {webglRendererName} from './utils.js';
+import {motionFraction,motionProgressReporter,seekMotionTime} from './motion-progress.js';
 const host=window.__HOST__, resource=host.resource, canvas=document.getElementById('stage'), video=document.getElementById('video');
 const bridge=window.chrome?.webview;
 const post=value=>bridge?.postMessage(value);
@@ -42,6 +43,13 @@ let cameraDirty=false,lastDraw=0,gpuRenderer=null;
 let settingsObserved=host.settingsObserved!==false;
 let layerPreview=null,previewFrame=0;
 let nextInteractionAt=0,expressionUntil=0,lastActionName='',lastActionAt=0;
+let motionToken=0;
+const motionProgress=motionProgressReporter(resource.id,post,()=>{
+ const track=state?.getCurrent(0);
+ if(measuring||!track)return null;
+ const progress=motionFraction(track.trackTime,track.animationEnd-track.animationStart,track.loop);
+ return progress===null?null:{group:animation,token:motionToken,progress};
+});
 const voiceLines=new Map();
 const guide=document.createElement('canvas');
 guide.id='spine-interaction-guide';
@@ -217,6 +225,7 @@ function updateEffectPlayback(){
 }
 function resetTracks(name,loop=true){
  animation=name;
+ motionToken++;
  updateEffectPlayback();
  for(const layer of spineLayers){layer.state.clearTracks();layer.skeleton.setToSetupPose();layer.skeleton.x=layer.isSceneImage?0:layer.desc.position?.[0]||0;layer.skeleton.y=layer.isSceneImage?0:layer.desc.position?.[1]||0;
   const use=animationBindings.animationFor(layer,name);
@@ -224,6 +233,26 @@ function resetTracks(name,loop=true){
   const overlay=animationBindings.expressionFor(layer,isImageClip(name)?'':interactionExpression||expression);
   if(overlay)layer.state.setAnimation(1,overlay,true);
   layer.state.apply(layer.skeleton);layer.skeleton.updateWorldTransform();}
+}
+function seekSpineMotion(progress){
+ const main=state?.getCurrent(0);
+ const time=main&&seekMotionTime(progress,main.animationEnd-main.animationStart);
+ if(time==null)return;
+ for(const layer of spineLayers){
+  const track=layer.state.getCurrent(0);
+  if(!track)continue;
+  const duration=track.animationEnd-track.animationStart;
+  if(duration<=0)continue;
+  const trackTime=track===main?time:track.loop?time%duration:Math.min(time,duration);
+  track.trackTime=track.trackLast=track.nextTrackLast=trackTime;
+  track.animationLast=track.nextAnimationLast=track.getAnimationTime();
+  layer.state.apply(layer.skeleton);
+  layer.skeleton.updateWorldTransform();
+ }
+ sound?.audio.stop();
+ if(interactionRun&&time>=spineActionCueTime(main.animation))interactionRun.voicePlayed=true;
+ last=performance.now();
+ draw();
 }
 function trackTimes(){return spineLayers.map(layer=>({id:layer.id,times:[0,1].map(index=>layer.state.getCurrent(index)?.trackTime??null)}));}
 function restoreTrackTimes(tracks){
@@ -300,6 +329,7 @@ function tick(now){
  if(!measuring&&now-lastDraw>=1000/prefs.fps-1){
   if(!paused){const dt=Math.min(.1,(now-last)/1000)*(prefs.playbackSpeed||1);elapsed+=dt;advance(dt);updateInteraction();}
   if(!paused||cameraDirty){lastDraw=now;cameraDirty=false;draw();}
+  motionProgress.update();
   last=now;
  }
  frame=requestAnimationFrame(tick);
@@ -532,7 +562,14 @@ async function command(message){
     case 'spine.export.plan':{const name=value.name;if(!data.findAnimation(name))return;const previous=animation,report=framingReport,rect={...bounds},tracks=trackTimes();
       try{const measured=await measureCurrentFraming(name),planned=frameMode(measured),edge=Math.max(...Object.values(textures).flatMap(t=>[t.width,t.height]));post({type:'spine.export.plan',wallpaperId:resource.id,name,mode:prefs.spineBoundsMode||'content',bounds:planned,native:{...nativeSize(planned,edge),textureEdge:edge}});}
       finally{resetTracks(previous);applyFraming(report,rect);restoreTrackTimes(tracks);last=performance.now();draw();}return;}
-    case 'settings.observe':settingsObserved=Boolean(value);if(value)send();return;
+    case 'settings.observe':settingsObserved=Boolean(value);if(value)send();else motionProgress.observe(false);return;
+    case 'motion.progress.observe':if(!host.preview)motionProgress.observe(value);return;
+    case 'motion.seek':
+      if(!host.preview&&value?.itemId===resource.id&&Number.isSafeInteger(value.reply)){
+       if(value.token===motionToken&&!measuring)seekSpineMotion(value.progress);
+       motionProgress.update(value.reply);
+      }
+      return;
     case 'request.status':send(false);return;
     case 'request.inventory':send(true);return;
     case 'spine.preview':queueLayerPreview(value);return;
@@ -549,7 +586,7 @@ async function command(message){
     case 'set.fit':prefs.fit=value;prefs.scale=1;video.style.objectFit=value==='cover'?'cover':'contain';draw();break;
     case 'set.playbackSpeed':prefs.playbackSpeed=Math.max(.1,Math.min(3,Number(value)||1));updateEffectPlayback();break;
     case 'set.renderEdge':prefs.renderEdge=Number(value)||0;resize();break;
-    case 'set.offsetPercent':prefs.offsetPercentX=Number(value.x)||0;prefs.offsetPercentY=Number(value.y)||0;resize();break;
+    case 'set.offsetPercent':setViewOffsetPercents(prefs,value);resize();break;
     case 'set.wheelZoom':case 'set.dragPan':prefs[message.command.slice(4)]=Boolean(value);if(!value)viewControls.cancel();break;
     case 'set.zoomRange':setViewScaleRange(value);prefs.scale=clampViewScale(prefs.scale);draw();break;
     case 'set.scale':prefs.scale=clampViewScale(value);draw();break;

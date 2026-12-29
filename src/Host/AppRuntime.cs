@@ -275,6 +275,7 @@ public sealed partial class AppRuntime
                         Library.Inventory(CurrentItem.Id, actions.EnumerateArray().Select(x=>x.GetString()!).Where(x=>x is not null));
                     if(surface=="live2d"&&type=="live2d.ready")
                     {
+                        ApplySavedSubtitleFont();
                         if(CurrentItem is {} readyItem)_=Live2D?.ReloadAudioAsync(readyItem,linkInstalled:true);
                         SendDefaultMusic(DefaultMusic());
                     }
@@ -282,6 +283,10 @@ public sealed partial class AppRuntime
                     break;
                 case "live2d.log":
                     StoreLog(root);
+                    break;
+                case "motion.progress":
+                    if(surface=="live2d"&&CurrentItem is {} playing&&root.TryGetProperty("itemId",out var progressOwner)&&progressOwner.ValueEquals(playing.Id))
+                        Settings?.PostMessage(root);
                     break;
                 case "picture.preview":
                 case "spine.preview":
@@ -299,6 +304,7 @@ public sealed partial class AppRuntime
                     break;
                 case "settings.ready":
                 case "host.requestState":
+                    SendUpdateState();
                     SendLibraryState();SendTasks(true);
                     SendMusicDownloadOptions();SendMusicDownloadProgress();
                     SendSettingsState(includeLogs:true,includeInventory:true);
@@ -490,6 +496,8 @@ public sealed partial class AppRuntime
         if (!root.TryGetProperty("command", out var commandElement)) return;
         var command = commandElement.GetString();
         if (string.IsNullOrWhiteSpace(command)) return;
+        if (await HandleUpdateCommand(command, root.TryGetProperty("value", out var updateValue) ? updateValue : default)) return;
+        if (_updatePhase == "installing") return;
         if(ResetSettings(command,root.TryGetProperty("value",out var resetValue)?resetValue:default))return;
         if(await HandleFonts(command,root.TryGetProperty("value",out var fontValue)?fontValue:default))return;
         if(command=="export.background.preview"){_ = ReadBackgroundPreview(root.GetProperty("value").Clone());return;}
@@ -497,6 +505,8 @@ public sealed partial class AppRuntime
         if(command=="naming.preview"){_ = PreviewOutputName(root.GetProperty("value").Clone());return;}
         if(command=="host.language"){SetInterfaceLanguage(root.GetProperty("value").GetString()??"zh-CN");return;}
         if(await HandleConfigurationAsync(command,root.TryGetProperty("value",out var cv)?cv:default))return;
+        if(await HandleCursorCommand(command,cv))return;
+        if(HandleAppIcon(command,cv))return;
         if(HandleWallpaperTools(command,root.TryGetProperty("value",out var wt)?wt:default))return;
         if(HandleExternalPrograms(command,root.TryGetProperty("value",out var externalValue)?externalValue:default))return;
         if(await HandleSr(command,root.TryGetProperty("value",out var srValue)?srValue:default))return;

@@ -20,6 +20,7 @@ window.createPreferencesPanel=function({state,send,esc,row,group,select,range,to
    section('library','壁纸列表',[(window.__WALLPAPER_FORMAT_SETTING__?.()||''),
     field('previewSource','默认预览来源','select',[['network','网络缩略图'],['actual','实际画面']]),
     field('librarySort','默认排序','select',sorts),field('sortDirection','排序方向','select',[['asc','正序'],['desc','倒序']]),
+    field('favoriteSort','收藏默认排序','select',[['inherit','跟随壁纸列表排序'],...sorts,['favorite','收藏时间']]),
     field('libraryGroup','默认分组','select',WallpaperPolicy.groups),
     field('libraryPopoverHeight','选项菜单最大高度','number',[160,1000],'单位 px，内容超出时在菜单内滚动'),
     field('pageSize','每页对象数量','number',[6,120], '同时用于本地列表和全部资源列表'),field('cardWidth','对象卡片最小宽度','number',[150,400], '单位 px；较小的值可显示更多列，窗口较窄时自动适配')])+

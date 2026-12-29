@@ -8,7 +8,7 @@ import {installLayerPicking,triangleContains} from './layer-picking.js';
 import {createBlackMasks,quadIndices,fullTexture} from './black-masks.js';
 import {applySceneBackground} from './scene-background.js';
 import {capturePalette} from './palette.js';
-import {installViewControls,clampViewScale,setViewScaleRange,viewScaleLimits,cameraState} from './view-controls.js';
+import {installViewControls,clampViewScale,setViewScaleRange,viewScaleLimits,cameraState,setViewOffsetPercents} from './view-controls.js';
 import {resourceAudio} from './resource-audio.js';
 import {tileQuad,normalizePicture,PictureCompositor,pictureOutputSize} from './picture-compositor.js';
 const host=window.__HOST__,resource=host.resource,bridge=window.chrome?.webview;
@@ -214,7 +214,7 @@ async function command(message){
  else if(command==='set.magnificationInterpolation')prefs.magnificationInterpolation=Boolean(value);
  else if(command==='set.renderEdge')prefs.renderEdge=Number(value)||0;
  else if(command==='set.offset'){Object.assign(prefs,{offsetX:Number(value.x)||0,offsetY:Number(value.y)||0});delete prefs.offsetPercentX;delete prefs.offsetPercentY;}
- else if(command==='set.offsetPercent')Object.assign(prefs,{offsetPercentX:Number(value.x)||0,offsetPercentY:Number(value.y)||0});
+ else if(command==='set.offsetPercent')setViewOffsetPercents(prefs,value);
  else if(command==='center.view'){Object.assign(prefs,{offsetX:0,offsetY:0});delete prefs.offsetPercentX;delete prefs.offsetPercentY;}
  else if(command==='reset.view'){Object.assign(prefs,{fit:resource.defaultPreferences?.fit||'contain',scale:resource.defaultPreferences?.scale??1,offsetX:0,offsetY:0});delete prefs.offsetPercentX;delete prefs.offsetPercentY;}
  else if(command==='export.screenshot'){post({type:'live2d.capture',resourceName:resource.name,dataUrl:await api.compositeBackground(await capture(value),value?.background),exportOptions:value});return;}

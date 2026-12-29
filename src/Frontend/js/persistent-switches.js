@@ -36,6 +36,30 @@ export function compilePersistentSwitches(bundled, resource, skin, parameterIds,
   return groups;
 }
 
+// A standalone, latched binary click changes a control until the next click.
+// Authored reset, listener, drag and linked rules have their own lifetimes.
+export function authoredPersistentSwitches(specs) {
+  const writers = new Map();
+  for (const spec of specs) {
+    for (const id of new Set([spec.param, ...(spec.relations || []).map(relation => relation.name)])) {
+      if (id) writers.set(id, (writers.get(id) || 0) + 1);
+    }
+  }
+  return specs.filter(spec => {
+    const trigger = spec.trigger;
+    const start = spec.start ?? 0;
+    const target = trigger?.target;
+    return trigger?.type === 2 && trigger.circle === true && spec.revert === -1
+      && spec.part && spec.param && spec.param !== 'empty' && writers.get(spec.param) === 1
+      && spec.range?.length === 2 && spec.range[0] === 0 && spec.range[1] === 1
+      && (start === 0 && target === 1 || start === 1 && target === 0)
+      && [undefined, 1, 2].includes(spec.mode)
+      && spec.idle == null && !trigger.action && !trigger.actionList?.length && !trigger.resetIndexAction?.length
+      && !spec.revertActionIndex && !spec.revertIdle && !spec.listener && !spec.relations?.length
+      && !spec.offsetX && !spec.offsetY && !spec.offsetCircle && !spec.reactX && !spec.reactY && !spec.gyro;
+  });
+}
+
 export function parameterTrack(motion, id) {
   const data = motion._motionData;
   const curve = data?.curves?.find(curve => curve.type === 1 && curve.id === id);

@@ -1,3 +1,5 @@
+import {installCubismClipping} from './cubism-clipping.js';
+
 // Cubism 4.2+ authored multiply/screen colors are exposed by Core 5, but the
 // bundled older pixi-live2d renderer does not pass them to its fragment shaders.
 // Formula: docs.live2d.com/en/cubism-sdk-manual/multiply-color-screen-color-web/
@@ -6,8 +8,31 @@ export function installCubismColors(live2d) {
   if (!Shader || Shader.prototype.alwColors) return;
   const proto = Shader.prototype;
   proto.alwColors = true;
+  installCubismClipping(live2d);
   const compile = proto.loadShaderProgram;
   proto.loadShaderProgram = function(vertex, fragment) {
+    const maskSample = /texture2D\(s_texture1,\s*v_clipPos\.xy\s*\/\s*v_clipPos\.w\)/;
+    if (maskSample.test(fragment)) {
+      fragment = fragment.replace('precision mediump float;', `
+        #ifdef GL_FRAGMENT_PRECISION_HIGH
+        precision highp float;
+        #else
+        precision mediump float;
+        #endif
+      `)
+      .replace(maskSample, 'alwMaskSample(v_clipPos.xy / v_clipPos.w)')
+      .replace('void main()', `
+        uniform vec4 alwMaskRect;
+        uniform float alwMaskHalfTexel;
+        vec4 alwMaskSample(vec2 uv) {
+          if (any(lessThan(uv, alwMaskRect.xy)) || any(greaterThan(uv, alwMaskRect.zw))) {
+            return vec4(1.0);
+          }
+          return texture2D(s_texture1, clamp(uv,
+            alwMaskRect.xy + alwMaskHalfTexel, alwMaskRect.zw - alwMaskHalfTexel));
+        }
+        void main()`);
+    }
     const sample = /texture2D\(\s*s_texture0\s*,\s*v_texCoord\s*\)\s*\*\s*u_baseColor/;
     if (sample.test(fragment)) {
       fragment = fragment.replace('void main()', `
@@ -29,6 +54,8 @@ export function installCubismColors(live2d) {
     for (const set of this._shaderSets) {
       set.alwMultiply = this.gl.getUniformLocation(set.shaderProgram, 'alwMultiply');
       set.alwScreen = this.gl.getUniformLocation(set.shaderProgram, 'alwScreen');
+      set.alwMaskRect = this.gl.getUniformLocation(set.shaderProgram, 'alwMaskRect');
+      set.alwMaskHalfTexel = this.gl.getUniformLocation(set.shaderProgram, 'alwMaskHalfTexel');
     }
   };
   const indices = new WeakMap();
@@ -51,8 +78,13 @@ export function installCubismColors(live2d) {
       indices.set(core, map);
     }
     const index = map.get(args[3]);
-    const clipped = renderer.getClippingContextBufferForDraw() != null;
-    const set = this._shaderSets[1 + (clipped ? args[12] ? 2 : 1 : 0)];
+    const clip = renderer.getClippingContextBufferForDraw();
+    const set = this._shaderSets[1 + (clip ? args[12] ? 2 : 1 : 0)];
+    if (clip) {
+      const rect = clip._layoutBounds;
+      this.gl.uniform4f(set.alwMaskRect, rect.x, rect.y, rect.x + rect.width, rect.y + rect.height);
+      this.gl.uniform1f(set.alwMaskHalfTexel, .5 / clip.getClippingManager().getClippingMaskBufferSize());
+    }
     const offset = index * 4;
     const multiply = drawables.multiplyColors, screen = drawables.screenColors;
     const valid = index !== undefined && multiply && screen;

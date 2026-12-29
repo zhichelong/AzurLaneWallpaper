@@ -1,4 +1,4 @@
-import { parameterTrack } from './persistent-switches.js';
+import { authoredPersistentSwitches, parameterTrack } from './persistent-switches.js';
 
 // Resource-driven state, independent of hit areas and motion queue lifetime.
 // Semantics checked against the local Viewer reference: listener types 1/2/3
@@ -31,6 +31,11 @@ export class BehaviorState {
         const defaultValue = core.getParameterDefaultValue(core.getParameterIndex(spec.param));
         this.linkedDrags.set(spec, { group, defaultValue });
       }
+    }
+    this.authoredSwitches = new Map();
+    for (const spec of authoredPersistentSwitches(this.specs)) {
+      if (this.switchGroups.has(spec) || this.linkedDrags.has(spec) || core.getParameterIndex(spec.param) < 0) continue;
+      this.authoredSwitches.set(spec, this.rules.find(rule => rule.spec === spec));
     }
     if (this.switchGroups.size) {
       for (const spec of this.specs) {
@@ -67,6 +72,7 @@ export class BehaviorState {
 
   clearManualOverrides() {
     for (const { rule } of this.switchGroups.values()) rule.manualOverride = false;
+    for (const rule of this.authoredSwitches.values()) rule.manualOverride = false;
   }
 
   clamp(value, spec) {
@@ -119,6 +125,10 @@ export class BehaviorState {
     r.from = r.target;
     let next = spec.trigger?.circle && target === r.target ? initial : target;
     const group = this.switchGroups.get(r.spec);
+    if (this.authoredSwitches.has(r.spec)) {
+      r.from = r.value;
+      r.manualOverride = true;
+    }
     if (group) {
       r.from = r.value;
       r.manualOverride = true;
@@ -135,7 +145,8 @@ export class BehaviorState {
   }
   setCycle(spec,cycle){const r=this.rules.find(r=>r.spec.id===spec.id);if(r)r.cycle=cycle;}
   overridesMotion(spec) {
-    return this.switchGroups.has(spec) || [5,7].includes(spec.trigger?.type) || isConstantRule(spec);
+    return this.switchGroups.has(spec) || this.authoredSwitches.get(spec)?.manualOverride === true
+      || [5,7].includes(spec.trigger?.type) || isConstantRule(spec);
   }
 
   trackFor(active, spec) {
@@ -149,6 +160,12 @@ export class BehaviorState {
     const master = this.switchGroups.get(spec);
     const group = master ?? this.linkedDrags.get(spec)?.group;
     const active = this.runner.active;
+    if (this.authoredSwitches.get(spec)?.manualOverride && active?.motion && !active.loop) {
+      const track = this.trackFor(active, spec);
+      // Real changes can play as authored while the caller retains its choice.
+      // In additive mode a nonzero constant is part of the authored base pose.
+      return Boolean(track && (track.changes || spec.mode === 2 && Math.abs(track.start) > 0.001));
+    }
     if (!group || group.rule.manualOverride || !active?.motion || active.loop) return false;
     const track = this.trackFor(active, spec);
     if (!track) return false;
@@ -187,6 +204,7 @@ export class BehaviorState {
       }
     }
     for (const r of this.rules) {
+      // Motion samples describe the pose, not a new click on a latched switch.
       if (this.overridesMotion(r.spec) || !this.runner.ownedParameters.has(r.spec.param) || !Number.isFinite(r.shown)) continue;
       r.value = r.target = r.from = r.shown;
       r.elapsed = 0;

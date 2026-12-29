@@ -12,6 +12,12 @@ public sealed partial class AppRuntime
   if(changed)OnlineService.Write(path,fonts);return fonts;
  }catch(JsonException){return [];}}
  public object[] FontFaces()=>CustomFonts().Select(f=>(object)new{family=f.Family,name=f.Name,url="https://index.local/"+f.Relative,compatibilityRepair=f.CompatibilityRepair}).ToArray();
+ private void ApplySavedSubtitleFont()
+ {
+  if(CurrentItem is not { } item||!Defaults.QuickViewDefaults.Contains(item.Kind+".subtitleFont")||
+     !Defaults.Views.TryGetValue(item.Kind,out var view))return;
+  SendLive2D(new{type="runtime.command",command="set.subtitles",value=new{font=view.SubtitleFont}});
+ }
  private async Task<bool> HandleFonts(string command,JsonElement value){if(!command.StartsWith("fonts."))return false;try{
   if(command=="fonts.save"){
    var family=value.GetProperty("family").GetString()??"";
@@ -19,8 +25,18 @@ public sealed partial class AppRuntime
    if(family.Length>100||family.Any(char.IsControl)||percent is <100 or >500)throw new InvalidDataException("字体配置无效");
    var next=JsonSerializer.Deserialize<AppDefaults>(JsonSerializer.Serialize(Defaults,WallpaperLibrary.Json),WallpaperLibrary.Json)!;
    next.UiFontFamily=family;next.UiFontPercent=percent;
+   string? subtitleFont=null;
+   if(value.TryGetProperty("subtitleFont",out var subtitle)){
+    subtitleFont=subtitle.GetString();
+    if(string.IsNullOrWhiteSpace(subtitleFont)||subtitleFont.Length>100||subtitleFont.Any(char.IsControl))throw new InvalidDataException("字体配置无效");
+    foreach(var (kind,view) in next.Views){
+     view.SubtitleFont=subtitleFont;
+     next.QuickViewDefaults.Add(kind+".subtitleFont");
+    }
+   }
    OnlineService.Write(DefaultsFile,next);Defaults=next;
-   Settings?.PostMessage(new{type="fonts.saved",family,percent});
+   if(subtitleFont is not null)ApplySavedSubtitleFont();
+   Settings?.PostMessage(new{type="fonts.saved",family,percent,subtitleFont,views=Defaults.Views});
    return true;
   }
   if(command=="fonts.import"){

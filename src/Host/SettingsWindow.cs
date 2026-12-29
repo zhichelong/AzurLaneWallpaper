@@ -30,7 +30,7 @@ public sealed class SettingsWindow : Window
         MinHeight = 480;
         AllowDrop=true;
         PreviewDragOver+=(_,e)=> {if(e.Data.GetDataPresent(DataFormats.FileDrop)){e.Effects=DragDropEffects.Copy;e.Handled=true;}};
-        PreviewDrop+=(_,e)=> {if(e.Data.GetData(DataFormats.FileDrop) is string[] paths){e.Handled=true;{if(_runtime.SrDropTarget)_runtime.AddSrExternal(paths);else _runtime.ImportPaths(paths);}}};
+        PreviewDrop+=(_,e)=> {if(e.Data.GetData(DataFormats.FileDrop) is string[] paths){e.Handled=true;_runtime.RouteSettingsDrop(paths);}};
         WindowStyle = WindowStyle.SingleBorderWindow;
         ResizeMode = ResizeMode.CanResize;
         ShowInTaskbar = true;
@@ -44,6 +44,8 @@ public sealed class SettingsWindow : Window
     {
         base.OnSourceInitialized(e);
         WindowAppearance.ApplyDarkTitleBar(this);
+        _runtime.ApplyAppIcon(this);
+        CursorDisplaySize.Observe(this, PostMessage);
     }
 
     public void PostMessage(object payload)
@@ -89,9 +91,9 @@ public sealed class SettingsWindow : Window
                 CoreWebView2HostResourceAccessKind.Allow);
             core.WebMessageReceived += (_, args) => {
                 using var message=JsonDocument.Parse(args.WebMessageAsJson);
-                if(message.RootElement.TryGetProperty("type",out var type)&&(type.GetString()=="library.drop"||type.GetString()=="sr.drop")) {
+                if(message.RootElement.TryGetProperty("type",out var type)&&type.GetString() is "library.drop" or "sr.drop" or "cursor.drop") {
                     var paths=args.AdditionalObjects.OfType<CoreWebView2File>().Select(file=>file.Path).ToArray();
-                    if(paths.Length>0){if(type.GetString()=="sr.drop"||_runtime.SrDropTarget)_runtime.AddSrExternal(paths);else _runtime.ImportPaths(paths);}
+                    if(paths.Length>0)_runtime.RouteSettingsDrop(paths,type.GetString());
                 } else _runtime.HandleMessage("settings", args.WebMessageAsJson);
             };
             core.SetVirtualHostNameToFolderMapping("index.local",_runtime.Paths.DataDirectory,CoreWebView2HostResourceAccessKind.Allow);
@@ -107,6 +109,9 @@ public sealed class SettingsWindow : Window
                 frontendDirectory = _runtime.Paths.FrontendDirectory,
                 settingsUrl = "https://azurlane.local/settings.html",
                 customFonts=_runtime.FontFaces(),
+                cursor=JsonSerializer.SerializeToNode(_runtime.ActiveCursor,BridgeJson),
+                cursorSize=CursorDisplaySize.Read(this),
+                iconStyle=_runtime.IconStyle,
                 fonts=Fonts.SystemFontFamilies.Select(font=>font.Source).OrderBy(name=>name).ToArray(),
                 debug = _runtime.Options.Debug,
                 test = _runtime.Options.TestMode

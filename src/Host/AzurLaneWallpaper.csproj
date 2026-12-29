@@ -8,9 +8,9 @@
     <AssemblyName>AzurLaneWallpaper</AssemblyName>
     <RootNamespace>AzurLaneWallpaper</RootNamespace>
     <PlatformTarget>x64</PlatformTarget>
-    <Version>1.3.0</Version>
-    <AssemblyVersion>1.3.0.0</AssemblyVersion>
-    <FileVersion>1.3.0.0</FileVersion>
+    <Version>1.3.1</Version>
+    <AssemblyVersion>1.3.1.0</AssemblyVersion>
+    <FileVersion>1.3.1.0</FileVersion>
     <PublishSingleFile>false</PublishSingleFile>
     <DebugType>embedded</DebugType>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
@@ -23,6 +23,7 @@
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\app.ico" />
+    <Content Include="Assets\app.ico" Link="Frontend\brand\app.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
   </ItemGroup>
 

@@ -10,7 +10,7 @@ import {installFlow} from './flow-runtime.js';
 import {createBlackMasks} from './black-masks.js';
 import {applySceneBackground} from './scene-background.js';
 import {capturePalette} from './palette.js';
-import {installViewControls,clampViewScale,setViewScaleRange,viewScaleLimits,cameraState} from './view-controls.js';
+import {installViewControls,clampViewScale,setViewScaleRange,viewScaleLimits,cameraState,setViewOffsetPercents} from './view-controls.js';
 import { Logger } from "./logger.js";
 import { fetchJson, deferred } from "./utils.js";
 import { analyzeModel } from "./model-analyzer.js";
@@ -18,6 +18,7 @@ import { loadInteractionConfig } from "./interaction-config.js";
 import { HitTester } from "./hit-tester.js";
 import { InteractionResolver } from "./interaction-resolver.js";
 import { MotionRunner } from "./motion-runner.js";
+import { motionProgressReporter } from './motion-progress.js';
 import { AppearanceController } from "./appearance-controller.js";
 import { InteractionEngine } from "./interaction-engine.js";
 import { InteractionSessionController } from "./session-controller.js";
@@ -100,6 +101,7 @@ applyBodyMode();
 function postHost(message) {
   try { hostBridge?.postMessage(message); } catch (_) {}
 }
+const motionProgress=motionProgressReporter(host.resource?.id,postHost,()=>alw.engine?.runner.timeline()??null);
 
 // The Live2D surface never renders logs. Every entry goes to the browser
 // console and to the host so the independent Settings window can display it.
@@ -194,9 +196,21 @@ async function handleHostCommand(message) {
     if(command==='flow.image'){alw.flow?.image(value);return;}
     if(command==='flow.observe'){alw.flow?.observe(value);return;}
     if(command==='flow.go'){await alw.flow?.go(value);return;}
+    if(command==='motion.progress.observe'){if(!host.preview)motionProgress.observe(value);return;}
+    if(command==='motion.seek'){
+      if(!host.preview&&value?.itemId===host.resource?.id&&Number.isSafeInteger(value.reply)){
+        if(alw.engine?.runner.seek(value)){
+          alw.audio?.stop();
+          alw.model.internalModel.update(0,alw.model.elapsedTime);
+          alw.renderer.app.renderer.render(alw.renderer.app.stage);
+        }
+        motionProgress.update(value.reply);
+      }
+      return;
+    }
     if(await alw.blackMasks?.command(command,value))return;
     if(command==='layer.pick'){alw.layerPicking.command(value);return;
-    }else if(command==='settings.observe'){alw.settingsObserved=Boolean(value);if(value)sendHostStatus(true);return;
+    }else if(command==='settings.observe'){alw.settingsObserved=Boolean(value);if(value)sendHostStatus(true);else motionProgress.observe(false);return;
     }else if (command === "request.status") {
       sendHostStatus(true);
       return;
@@ -278,7 +292,7 @@ async function handleHostCommand(message) {
       alw.renderer.wallpaper.scale = clampViewScale(value);
       alw.renderer.resize();
     } else if(command==='set.renderEdge'){alw.renderer.wallpaper.renderEdge=[0,4096,2560,2048,1920,1024].includes(Number(value))?Number(value):0;alw.renderer.resize();
-    } else if(command==='set.offsetPercent'){alw.renderer.wallpaper.offsetPercentX=Math.max(-1000,Math.min(1000,Number(value.x)||0));alw.renderer.wallpaper.offsetPercentY=Math.max(-1000,Math.min(1000,Number(value.y)||0));alw.renderer.resize();
+    } else if(command==='set.offsetPercent'){setViewOffsetPercents(alw.renderer.wallpaper,value);alw.renderer.resize();
     } else if (command === "set.offset" && alw.renderer && value && typeof value === "object") {
       delete alw.renderer.wallpaper.offsetPercentX;delete alw.renderer.wallpaper.offsetPercentY;
       alw.renderer.wallpaper.offsetX = Number(value.x) || 0;
@@ -990,6 +1004,7 @@ async function boot() {
     let lastHostPush = 0;
     if(!host.preview)alw.uiTimer = setInterval(() => {
       alw.guide?.draw();
+      motionProgress.update();
       const now = performance.now();
       if (alw.settingsObserved && !alw.viewControls?.dragging && now - lastHostPush > 1000) {
         lastHostPush = now;

@@ -15,7 +15,6 @@ public sealed class ThumbnailWorker : IDisposable
     private readonly HashSet<string> _mapped=new();
     private TaskCompletionSource<string>? _pending;
     private string? _requestId;
-    private string? _resourceHost;
     private readonly AppRuntime _runtime;
     private ThumbnailWorker(AppRuntime runtime)
     {
@@ -35,7 +34,7 @@ public sealed class ThumbnailWorker : IDisposable
             core.Settings.IsStatusBarEnabled=false;
             core.SetVirtualHostNameToFolderMapping("azurlane.local",runtime.Paths.FrontendDirectory,CoreWebView2HostResourceAccessKind.Allow);
 
-            foreach(var item in items){core.SetVirtualHostNameToFolderMapping(item.Id+".thumbnail.local",item.ResourceDirectory,CoreWebView2HostResourceAccessKind.Allow);worker._mapped.Add(item.Id);}
+            foreach(var item in items){var resourceHost=WallpaperResourceHost.Name(item,"thumbnail");core.SetVirtualHostNameToFolderMapping(resourceHost,item.ResourceDirectory,CoreWebView2HostResourceAccessKind.Allow);worker._mapped.Add(resourceHost);}
             core.WebMessageReceived+=(_,args)=>worker.Receive(args.WebMessageAsJson);
             core.Navigate("https://azurlane.local/thumbnail.html");
             await worker._ready.Task.WaitAsync(TimeSpan.FromSeconds(20),token);
@@ -53,14 +52,14 @@ public sealed class ThumbnailWorker : IDisposable
     public async Task<string> CaptureAsync(LibraryItem item,CancellationToken token)
     {
         var core=_view.CoreWebView2;
-        _resourceHost=item.Id+".thumbnail.local";
-        if(_mapped.Add(item.Id)){core.SetVirtualHostNameToFolderMapping(_resourceHost,item.ResourceDirectory,CoreWebView2HostResourceAccessKind.Allow);_ready=new(TaskCreationOptions.RunContinuationsAsynchronously);core.Reload();await _ready.Task.WaitAsync(TimeSpan.FromSeconds(20),token);}
+        var resourceHost=WallpaperResourceHost.Name(item,"thumbnail");
+        if(_mapped.Add(resourceHost)){core.SetVirtualHostNameToFolderMapping(resourceHost,item.ResourceDirectory,CoreWebView2HostResourceAccessKind.Allow);_ready=new(TaskCreationOptions.RunContinuationsAsynchronously);core.Reload();await _ready.Task.WaitAsync(TimeSpan.FromSeconds(20),token);}
         _requestId=Guid.NewGuid().ToString("N");
         _pending=new(TaskCreationOptions.RunContinuationsAsynchronously);
         var relative=string.Join('/',Path.GetRelativePath(item.ResourceDirectory,item.EntryFile).Split(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar).Select(Uri.EscapeDataString));
         var preferences=_runtime.EffectivePreferences(item);
         preferences["hideBlackMasks"]=_runtime.WallpaperTools.ThumbnailIgnoreBlackMasks;
-        var request=JsonSerializer.Serialize(new {id=_requestId,url=$"https://{_resourceHost}/{relative}",kind=item.Kind,preferences});
+        var request=JsonSerializer.Serialize(new {id=_requestId,url=$"https://{resourceHost}/{relative}",kind=item.Kind,preferences});
         await core.ExecuteScriptAsync("void window.renderThumbnail("+request+")");
         return await _pending.Task.WaitAsync(TimeSpan.FromSeconds(45),token);
     }

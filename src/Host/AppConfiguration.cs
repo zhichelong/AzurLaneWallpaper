@@ -39,6 +39,7 @@ public sealed class AppDefaults
     public string? UiFontFamily{get;set;}
     public string PreviewSource {get;set;}="network";
     public string LibrarySort {get;set;}="name";
+    public string FavoriteSort {get;set;}="inherit";
     public string SortDirection {get;set;}="asc";
     public string LibraryGroup {get;set;}="ownership";
     public string LibraryEdition {get;set;}="all";
@@ -95,7 +96,9 @@ public sealed partial class AppRuntime
         if(!double.IsFinite(d.ZoomMinimum)||!double.IsFinite(d.ZoomMaximum)||d.ZoomMinimum<.01||d.ZoomMinimum>1||d.ZoomMaximum<1||d.ZoomMaximum>1000||d.ZoomMinimum>=d.ZoomMaximum)throw new InvalidDataException("缩放范围须满足0.01≤最小值≤1≤最大值≤1000，最小值必须小于最大值");
         if(d.UiFontPercent<100||d.UiFontPercent>500)throw new InvalidDataException("界面字体大小须为100%–500%");
         foreach(var v in d.Views.Values){var background=v.Background;var mode=(string?)background?["mode"];if(background is null||mode is not("solid" or "gradient" or "checker" or "palette" or "wallpaper-palette" or "wallpaper-image"))throw new InvalidDataException("背景默认值无效");foreach(var key in new[]{"color","color2"})if(!System.Text.RegularExpressions.Regex.IsMatch((string?)background[key]??"",@"^#[0-9a-fA-F]{6}$"))throw new InvalidDataException("背景默认颜色无效");if((double?)background["blur"]is{} blur&&(!double.IsFinite(blur)||blur<0||blur>100)||(double?)background["brightness"]is{} brightness&&(!double.IsFinite(brightness)||brightness<.05||brightness>1.5))throw new InvalidDataException("背景默认参数无效");}
-        if(!new[]{"name","random","visited","poses","drags","used","size","modified","characterId","id","release","catalogFirstSeen","characterNumber","characterRelease","mixedRelease"}.Contains(d.LibrarySort)||!new[]{"asc","desc"}.Contains(d.SortDirection))throw new InvalidDataException("默认排序无效");
+        var librarySorts=new[]{"name","random","visited","poses","drags","used","size","modified","characterId","id","release","catalogFirstSeen","characterNumber","characterRelease","mixedRelease"};
+        if(!librarySorts.Contains(d.LibrarySort)||d.FavoriteSort is not("inherit" or "favorite")&&!librarySorts.Contains(d.FavoriteSort)
+            ||d.SortDirection is not("asc" or "desc"))throw new InvalidDataException("默认排序无效");
         if(d.LibraryPopoverHeight is <160 or >1000)throw new InvalidDataException("选项菜单高度须为160–1000 px");
         if(d.LibraryGroup is not ("ownership" or "character" or "characterNumber" or "rarity" or "faction" or
             "date" or "mixedRelease" or "catalogFirstSeen" or "addedDate" or "viewedDate" or "type" or "none")||

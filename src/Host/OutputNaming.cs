@@ -17,7 +17,22 @@ public sealed record NameSpan(string Text,string Kind);
 public sealed record NamedOutput(string Name,string[] Folders,List<NameSpan> Spans,List<string> Errors){public bool Valid=>Errors.Count==0;public string Relative=>string.Join('/',Folders.Append(Name));}
 public static class OutputNaming
 {
- public static readonly string[] Tokens=["name","name_ui","name_cn","name_en","name_jp","skin","skin_ui","skin_id","skin_cn","skin_en","skin_jp","wiki_time_all","wiki_time_y","wiki_time_m","wiki_time_d","online_time_all","YY","Y","MM","M","DD","D","hour","HOUR","min","MIN","sec","SEC","msec","MSEC","wp_w","wp_h","duration","codec","cq","crf","fps","format"];
+ internal static readonly (string Token,string Field)[] LocalizedCharacterFields =
+ [
+  ("character_faction","faction"), ("character_rarity","rarityName"),
+  ("character_hull_type","hullType"), ("character_classification","classifications")
+ ];
+ internal static readonly (string Suffix,string Language)[] NamingLanguages = [("_cn","zh-CN"),("_en","en"),("_jp","ja")];
+ public static readonly string[] Tokens=["name","name_ui","name_cn","name_en","name_jp","skin","skin_ui","skin_id","skin_cn","skin_en","skin_jp","type_wallpaper","type_wallpaper_cn","type_wallpaper_en","type_wallpaper_jp","character_number","character_release_date",
+  ..LocalizedCharacterFields.SelectMany(field=>NamingLanguages.Select(language=>field.Token+language.Suffix).Prepend(field.Token)),
+  "wiki_time_all","wiki_time_y","wiki_time_m","wiki_time_d","online_time_all","YY","Y","MM","M","DD","D","hour","HOUR","min","MIN","sec","SEC","msec","MSEC","wp_w","wp_h","duration","codec","cq","crf","fps","format"];
+ internal static string? WallpaperType(string kind,string language)=>kind switch
+ {
+  "picture"=>language switch{"en"=>"Image collection","ja"=>"画像集",_=>"图片集"},
+  "spine" or "video"=>language switch{"en"=>"Animated wallpaper","ja"=>"動く壁紙",_=>"动态壁纸"},
+  "live2d"=>"Live2D",
+  _=>null
+ };
  public static bool BaseToken(string key)=>Tokens.Contains(key)||Regex.IsMatch(key,@"^(random|rand):([1-9]|[1-5]\d|6[0-4])$");
  static bool CommandName(string key)=>key.Length is >0 and <=60&&!key.Any(c=>c is '/' or '\\' or '{' or '}' or ':'||char.IsControl(c));
  public static void Validate(NamingOptions n){
@@ -62,9 +77,45 @@ public static class OutputNaming
 }
 public sealed partial class AppRuntime
 {
+ private readonly Dictionary<string,JsonObject?> _namingGameTerms = new();
+
+ private JsonObject? NamingGameTerms(string language)
+ {
+  if(language is not ("en" or "ja"))return null;
+  if(!_namingGameTerms.TryGetValue(language,out var terms))
+   _namingGameTerms[language]=terms=OnlineService.ReadObject(Path.Combine(Paths.FrontendDirectory,"locales",language+".json"))?["messages"] as JsonObject;
+  return terms;
+ }
+
+ private void AddCharacterNamingValues(JsonObject values,JsonObject character,string language)
+ {
+  values["character_number"]=character["number"]?.ToString();
+  values["character_release_date"]=WikiCharacterParser.Date(character["releaseDate"]?.ToString());
+  string? ResolveField(string field,string locale)
+  {
+   var terms=NamingGameTerms(locale);
+   string Translate(string raw)=>terms?[$"game.{field}.{raw}"]?.ToString()??raw;
+   if(character[field] is JsonArray entries)
+    return string.Join(" + ",entries.OfType<JsonValue>().Select(entry=>entry.ToString()).Where(raw=>!string.IsNullOrWhiteSpace(raw)).Select(Translate));
+   var raw=character[field]?.ToString();
+   if(string.IsNullOrWhiteSpace(raw))return field=="rarityName"?character["rarity"]?.ToString():null;
+   return Translate(raw);
+  }
+  foreach(var (token,field) in OutputNaming.LocalizedCharacterFields)
+  {
+   values[token]=ResolveField(field,language);
+   foreach(var (suffix,locale) in OutputNaming.NamingLanguages)values[token+suffix]=ResolveField(field,locale);
+  }
+ }
+
  private JsonObject NamingValues(LibraryItem item,JsonElement parameters,string? language=null){
   var m=item.Metadata is{} metadata?JsonNode.Parse(metadata.GetRawText()):null;var v=new JsonObject();var lang=language??InterfaceLanguage;var key=lang=="en"?"EN":lang=="ja"?"JP":"CN";
   foreach(var (token,field)in new[]{("name","shipNames"),("skin","skinNames")}){v[token]=m?[field]?[key]?.ToString();foreach(var l in new[]{"CN","EN","JP"})v[token+"_"+l.ToLowerInvariant()]=m?[field]?[l]?.ToString();}
+  v["type_wallpaper"]=OutputNaming.WallpaperType(item.Kind,lang);
+  v["type_wallpaper_cn"]=OutputNaming.WallpaperType(item.Kind,"zh-CN");
+  v["type_wallpaper_en"]=OutputNaming.WallpaperType(item.Kind,"en");
+  v["type_wallpaper_jp"]=OutputNaming.WallpaperType(item.Kind,"ja");
+  if(m?["wikiCharacter"] is JsonObject character)AddCharacterNamingValues(v,character,lang);
   v["name_ui"]=m?["groupId"]?.ToString();v["skin_ui"]=m?["skinId"]?.ToString();v["skin_id"]=m?["skinId"]?.ToString();var date=m?["wikiInfo"]?["date"]?.ToString();if(DateTime.TryParseExact(date,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out var wiki)){v["wiki_time_all"]=wiki.ToString("yyyy-MM-dd");v["wiki_time_y"]=wiki.ToString("yyyy");v["wiki_time_m"]=wiki.ToString("MM");v["wiki_time_d"]=wiki.ToString("dd");}
   foreach(var k in new[]{"codec","fps","format","duration"})if(parameters.TryGetProperty(k,out var value)&&!(item.Kind=="picture"&&k is "codec" or "fps" or "duration"))v[k]=value.ToString();
   if(item.Kind!="picture"&&parameters.TryGetProperty("quality",out var q)){v["cq"]=q.ToString();v["crf"]=q.ToString();}
