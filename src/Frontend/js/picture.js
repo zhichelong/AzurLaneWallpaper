@@ -11,10 +11,13 @@ import {capturePalette} from './palette.js';
 import {installViewControls,clampViewScale,setViewScaleRange,viewScaleLimits,cameraState,setViewOffsetPercents} from './view-controls.js';
 import {resourceAudio} from './resource-audio.js';
 import {tileQuad,normalizePicture,PictureCompositor,pictureOutputSize} from './picture-compositor.js';
+import {createWallpaperDetails} from './wallpaper-details.js';
 const host=window.__HOST__,resource=host.resource,bridge=window.chrome?.webview;
 const post=value=>bridge?.postMessage(value),url=file=>new URL(file,resource.rootUrl).href;
 const canvas=document.querySelector('#stage'),ctx=canvas.getContext('2d');
 const prefs={fit:'contain',scale:1,offsetX:0,offsetY:0,fps:30,...resource.preferences};
+const wallpaperDetails=createWallpaperDetails({host,bridge,staticPicture:true,
+ state:()=>({sceneId:prefs.pictureVariant})});
 prefs.background=applySceneBackground(prefs.background);prefs.scale=clampViewScale(prefs.scale);
 const images=new Map();
 const inactiveBudget=64*1024*1024;
@@ -223,13 +226,14 @@ async function command(message){
  else return;
  if(recompose){await compose();if(prefs.hideBlackMasks&&['picture.variant','picture.face'].includes(command))void blackMasks.detect();}else{draw();send();}post({type:'library.preferences',itemId:resource.id,value:prefs});
 }
-function dispose(){blackMasks.dispose();pictureStream.dispose();layerPicking.dispose();viewControls.dispose();disposed=true;cancelAnimationFrame(drawFrame);clearInterval(statusTimer);sound?.dispose();images.clear();scene=null;}
+function dispose(){wallpaperDetails?.dispose();blackMasks.dispose();pictureStream.dispose();layerPicking.dispose();viewControls.dispose();disposed=true;cancelAnimationFrame(drawFrame);clearInterval(statusTimer);sound?.dispose();images.clear();scene=null;}
 bridge?.addEventListener('message',e=>command(e.data).catch(fail));window.addEventListener('resize',scheduleDraw);window.addEventListener('beforeunload',dispose);window.addEventListener('contextmenu',e=>{e.preventDefault();post({type:'host.openSettings'});});
 function fail(error){if(disposed)return;api.error=String(error);document.querySelector('#loading').hidden=true;const e=document.querySelector('#error');e.hidden=false;e.textContent=String(error);rejectReady(error);}
 (async()=>{
  const audioLoading=host.preview?Promise.resolve(null):resourceAudio(resource,prefs);
  manifest=await fetch(url(resource.modelFile)).then(r=>r.json());if(manifest.painting)source=await fetch(url(manifest.painting)).then(r=>r.json());source=normalizePicture(manifest,source);compositor=new PictureCompositor(source,image);compositor.blackMasks=blackMasks;compositor.textureScale=resource.superResolution?.scale||1;
  sound=await audioLoading;api.audio=sound?.audio;api.subtitles=sound?.subtitles;if(source.layouts.some(l=>l.originalCanvas&&(l.canvas.width>l.originalCanvas.width*1.01||l.canvas.height>l.originalCanvas.height*1.01))&&prefs.pictureFramingVersion!==2){api.layoutRepaired=true;Object.assign(prefs,{scale:resource.defaultPreferences?.scale??1,offsetX:0,offsetY:0,pictureFramingVersion:2});delete prefs.offsetPercentX;delete prefs.offsetPercentY;if(!host.preview)post({type:'library.preferences',itemId:resource.id,value:prefs});}await compose();if(disposed)return;document.querySelector('#loading').hidden=true;installExportBackground(api);api.thumbnailReady=true;api.getStatus=()=>({loaded:true,error:api.error});post({type:'live2d.ready', useRequest:host.useRequest,inventory:inventory(),animations:[]});
+ wallpaperDetails?.ready();
  if(!host.preview&&(!resource.hasThumbnail||api.layoutRepaired)){
   if(prefs.hideBlackMasks)await blackMasks.detect();
   const preview=await compositor.compose(prefs,{edge:480});

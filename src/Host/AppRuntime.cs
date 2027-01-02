@@ -31,7 +31,7 @@ public sealed partial class AppRuntime
         Paths = new PathManager(options);
         Product=ProductInformation.Load(Paths.InformationFile);
         LoadInterfaceLanguage();
-        Library = new WallpaperLibrary(Paths.DataDirectory,()=>WallpaperTools.ThumbnailFormat,Path.Combine(Paths.RuntimeDirectory,"Vips","bin","vips.exe"));
+        Library = new WallpaperLibrary(Paths.DataDirectory,()=>WallpaperTools.ThumbnailFormat,Path.Combine(Paths.RuntimeDirectory,"Vips","bin","vips.exe"),Paths.BaseDirectory,Paths.WallpapersDirectory);
         RelocatePortableData();
         var cnMerge = new CnWallpaperMerge(Paths.DataDirectory);
         var localData = ManagedResourceMerge.IsInside(Paths.BaseDirectory, Paths.DataDirectory);
@@ -50,7 +50,7 @@ public sealed partial class AppRuntime
         Online.DownloadParallelism=()=>Performance.DownloadConcurrency;
         Online.MixedDownloadServers=()=>Performance.MixedDownloadServers;
         Online.AudioStorageFormat=()=>Defaults.AudioStorageFormat;Online.AudioConcurrency=()=>Performance.AudioConcurrency;Online.AudioFfmpeg=Paths.FfmpegExe;Online.AudioMutationBlocked=()=>_audioMutationActive||localData&&cnMerge.HasPendingMigration;
-        if(Library.SourceCount==0 && Directory.Exists(Paths.WallpapersDirectory)) Library.AddSource(Paths.WallpapersDirectory);
+        Library.UpgradePathIndex();
         _usageTimer=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromSeconds(30)};
         _usageTimer.Tick+=(_,_)=>FlushUsage();_usageTimer.Start();
     }
@@ -164,6 +164,9 @@ public sealed partial class AppRuntime
     {
         if (ReferenceEquals(Live2D, window)) Live2D = null;
         _shortcuts?.Dispose();_shortcuts=null;
+        _webWallpaperPreview?.Dispose();
+        _webWallpaperPreview = null;
+        StopInteractionScans();
         StopTaskQueue();_thumbnailStopped=true;_thumbnailQueue.Clear();_thumbnailPriority.Clear();_thumbnailCancellation?.Cancel();_usageTimer.Stop();
         _networkPreviewPaused=true;_networkPreviews.Clear();_networkPreviewCancellation?.Cancel();Online.Stop();
     }
@@ -247,6 +250,8 @@ public sealed partial class AppRuntime
                 case "flow.visit":if(surface=="live2d")SaveFlowVisit(root);break;
                 case "flow.routes":if(surface=="live2d")SaveFlowEdges(root);break;
                 case "flow.state":
+                case "variable.locations":
+                case "variable.goto.result":
                     if(surface=="live2d"&&CurrentItem?.Id==root.GetProperty("itemId").GetString())Settings?.PostSerialized(json);
                     break;
                 case "blackMasks.state":
@@ -279,6 +284,9 @@ public sealed partial class AppRuntime
                         if(CurrentItem is {} readyItem)_=Live2D?.ReloadAudioAsync(readyItem,linkInstalled:true);
                         SendDefaultMusic(DefaultMusic());
                     }
+                    if (type == "live2d.ready" && surface == "live2d" && CurrentItem is { Kind: "live2d" } liveItem &&
+                        root.TryGetProperty("itemId", out var readyId) && readyId.ValueEquals(liveItem.Id))
+                        _ = LoadCurrentInteractionIndexAsync(liveItem);
                     SendSettingsState(includeInventory:root.TryGetProperty("inventory",out _),inventoryReady:type=="live2d.ready");
                     break;
                 case "live2d.log":
@@ -503,11 +511,21 @@ public sealed partial class AppRuntime
         if(command=="export.background.preview"){_ = ReadBackgroundPreview(root.GetProperty("value").Clone());return;}
         if(command=="palette.compute"){_ = ComputePalettes(root.GetProperty("value"));return;}
         if(command=="naming.preview"){_ = PreviewOutputName(root.GetProperty("value").Clone());return;}
-        if(command=="host.language"){SetInterfaceLanguage(root.GetProperty("value").GetString()??"zh-CN");return;}
+        if(command=="host.language"){SetInterfaceLanguage(root.GetProperty("value").GetString()??"zh-CN");SendWallpaperDetails();return;}
+        if(HandleWallpaperDetails(command,root.TryGetProperty("value",out var details)?details:default))return;
         if(await HandleConfigurationAsync(command,root.TryGetProperty("value",out var cv)?cv:default))return;
         if(await HandleCursorCommand(command,cv))return;
+        if(HandleWebWallpaper(command,cv))return;
         if(HandleAppIcon(command,cv))return;
         if(HandleWallpaperTools(command,root.TryGetProperty("value",out var wt)?wt:default))return;
+        if (command == "variable.index.state") { SendInteractionBatchProgress(); return; }
+        if (command == "variable.index.scan")
+        {
+            var force = cv.ValueKind == JsonValueKind.Object && cv.TryGetProperty("skipCompleted", out var skip) &&
+                skip.ValueKind == JsonValueKind.False;
+            _ = ScanInteractionLibraryAsync(!force);
+            return;
+        }
         if(HandleExternalPrograms(command,root.TryGetProperty("value",out var externalValue)?externalValue:default))return;
         if(await HandleSr(command,root.TryGetProperty("value",out var srValue)?srValue:default))return;
         if(await HandleFavoriteAsync(command,root.TryGetProperty("value",out var favoriteValue)?favoriteValue:default))return;
@@ -652,6 +670,10 @@ public sealed partial class AppRuntime
                         if(!string.IsNullOrWhiteSpace(path)){Library.AddSource(path);await Library.ScanAsync();}break;
                     case "library.remove": Library.RemoveSource(v.GetString()!);await Library.ScanAsync();break;
                     case "library.scan": await Library.ScanAsync();break;
+                    case "library.repairIndex":
+                        await Library.ScanAsync(repair:true);
+                        Settings?.PostMessage(new {type="library.indexRepaired"});
+                        break;
                     case "library.favorite.assign":Library.FavoriteAssign(v.GetProperty("id").GetString()!,v.GetProperty("folders").EnumerateArray().Select(x=>x.GetString()!));break;
                     case "library.favorite.folder":Library.FavoriteFolderEdit(v.GetProperty("action").GetString()!,v.TryGetProperty("id",out var fid)?fid.GetString():null,v.TryGetProperty("name",out var fn)?fn.GetString():null);break;
                     case "library.note": Library.Note(v.GetProperty("id").GetString()!,v.GetProperty("key").GetString()!,v.GetProperty("text").GetString()!);break;
@@ -744,7 +766,7 @@ public sealed partial class AppRuntime
         var characterFavorites=CharacterFavorites.ToArray();
         var currentId=CurrentItem?.Id;var busy=LibraryBusy;var error=LibraryError;var revision=LibraryRevision;var thumbnailProgress=ThumbnailProgress;var thumbnailBusy=ThumbnailBusy;var videoBusy=VideoBusy;var videoProgress=VideoProgress;var videoError=VideoError;var videoPath=VideoPath;var shortcuts=new{enabled=ShortcutsEnabled,commands=ShortcutCommands,errors=ShortcutErrors};
         var result=await Task.Run(()=>{
-            var clock=Stopwatch.StartNew();var catalog=Library.Snapshot();DecorateSuperResolution(catalog.Items);Online.DecorateCatalogInfo(catalog.Items);var snapshotMs=clock.Elapsed.TotalMilliseconds;
+            var clock=Stopwatch.StartNew();var catalog=Library.Snapshot();DecorateSuperResolution(catalog.Items);DecorateInteractionCounts(catalog.Items);Online.DecorateCatalogInfo(catalog.Items);Library.DecorateVoiceDirectories(catalog.Items);var snapshotMs=clock.Elapsed.TotalMilliseconds;
             var json=JsonSerializer.Serialize(new{type="library.state",catalog,characterFavorites,currentId,busy,error,revision,dataDirectory=Paths.DataDirectory,thumbnailProgress,thumbnailBusy,videoBusy,videoProgress,videoError,videoPath,music=LocalMusic(),defaultMusic=DefaultMusic(),shortcuts},SettingsWindow.BridgeJson);
             return(json,snapshotMs,totalMs:clock.Elapsed.TotalMilliseconds,items:catalog.Items.Count);
         });
@@ -770,7 +792,7 @@ public sealed partial class AppRuntime
         {
             state["logs"] = SnapshotLogs();
             state["defaults"]=Defaults;state["productInformation"]=Product;state["externalPrograms"]=ExternalProgramsState();
-            state["updateHistory"]=UpdateHistory;state["wallpaperTools"]=WallpaperTools;state["performance"]=Performance;
+            state["updateHistory"]=UpdateHistory;state["wallpaperTools"]=WallpaperTools;state["wallpaperDetails"]=WallpaperDetails;state["performance"]=Performance;
             state["preferHighPerformanceGpuAtStartup"]=_preferHighPerformanceGpuAtStartup;
         }
         Settings.PostMessage(state);

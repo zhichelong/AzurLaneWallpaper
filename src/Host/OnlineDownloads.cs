@@ -233,7 +233,7 @@ public sealed partial class OnlineService
             }catch(HttpRequestException){}finally{limit.Release();}
         }));plan.EstimateComplete=true;_changed();
     }
-    private async Task AddVoiceFiles(OnlineResource item,DownloadPlan plan,Action<string,string?> add)
+    private async Task AddVoiceFiles(OnlineResource item,DownloadPlan plan,Action<string,string?> add,CancellationToken token=default)
     {
         var voiceServer=plan.VoiceServer??plan.Server;
         if(!new[]{"CN","JP","EN"}.Contains(voiceServer))throw new InvalidDataException("语音来源无效");
@@ -241,7 +241,7 @@ public sealed partial class OnlineService
         // Keep already acquired text locales while adding another language.
         if(ReadObject(Path.Combine(plan.Destination,"dialogue.json"))is {} previousText)foreach(var pair in previousText)if(pair.Value is JsonObject text)texts[pair.Key]=(JsonObject)text.DeepClone();
         foreach(var lang in plan.Languages.Append(voiceServer).Distinct()){
-            try{texts[lang]=await FetchJson(DataUrl("voices",lang,item.SkinId+".json"));}
+            try{texts[lang]=await FetchJson(DataUrl("voices",lang,item.SkinId+".json"),token);}
             catch(HttpRequestException e)when(e.StatusCode==HttpStatusCode.NotFound){}
         }
         if(!texts.TryGetValue(voiceServer,out var voices)){plan.Warning=(plan.Warning+" 未找到该来源台词清单。").Trim();return;}
@@ -408,6 +408,11 @@ public sealed partial class OnlineService
                 _activeDownloads.Add(job.Id,(job,cancellation));
                 job.Status="downloading";
                 job.TransferFileCount=null;
+                job.CurrentFile=null;
+                job.CompletedFiles=0;
+                job.DownloadedBytes=0;
+                job.ReusedBytes=0;
+                _changed();
                 _=RunDownloadAsync(job,cancellation);
             }
             if(_activeDownloads.Count==0)
@@ -577,7 +582,6 @@ public sealed partial class OnlineService
                 Directory.CreateDirectory(Path.GetDirectoryName(rejected)!);Directory.Move(plan.Destination,rejected);
                 if(backup is not null)Directory.Move(backup,plan.Destination);throw;
             }
-            _library.AddSource(plan.Destination);
             _library.RestoreDownloadedComponents(plan.ReplaceItemId,plan.Voice,plan.Languages.Length>0);
             job.LibraryId=plan.ReplaceItemId;job.Status="completed";LibraryRevision++;return;
         }

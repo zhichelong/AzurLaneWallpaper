@@ -1,6 +1,41 @@
 # Changelog / 更新记录
 
-## 1.3.1 — 2026-12-27
+## 1.3.2 — 2027-01-02
+
+- 修复 Live2D 变量跳转遇到互相遮挡的互动菜单时无法显示目标指导框的问题。索引记录经过验证的关闭步骤，跳转时可先收起挡住入口的菜单。
+  Fixed Live2D variable jumps that could not reveal the target guide when another interaction menu was open. The index records verified steps for closing the blocking menu before opening the target.
+- Live2D 变量页按索引显示有可点击指导框的 0 / 1 开关。索引也记录由场景内开关展开的菜单，右键跳转可打开目标指导框所在的菜单。变量页、卡片详情和排序使用同一份索引。
+  The Live2D Variables page uses the interaction index to list 0/1 switches with a clickable guide. The index includes menus opened by in-scene switches, and jumping to a guide can open its menu. The variable list, card details, and sorting use the same index.
+- Live2D 与 Spine 动态壁纸支持「导出为web...」。可生成普通 Web 目录、Lively ZIP 或 Wallpaper Engine 项目，壁纸右上角提供播放与互动控制。
+  Live2D and Spine wallpapers can be exported to a Standard Web folder, Lively ZIP, or Wallpaper Engine project. A corner menu controls playback and interaction.
+- 工具／特殊新增详情浮层。按 Tab 显示或隐藏。项目目录默认排在左上角，信息自动折行，可拖动排序并单独设置换行、显示状态、文字颜色和字号。
+  Tools → Special adds a details overlay. Press Tab to toggle it. Fields wrap from the top left, starting with the project folder. Drag to reorder and adjust each field’s line break, visibility, color and size.
+- 那不勒斯「误入纯白迷途」的衣装、白丝和猫耳开关不再被姿态过渡动画覆盖，猫耳默认关闭。
+  Napoli’s pose transitions preserve the outfit, stocking and cat ear switches. Cat ears start off.
+- 工具／变量可查看与指导框关联的 0 / 1 开关，支持直接切换。通过右键菜单可编辑备注或跳转到能操作该指导框的姿态。
+  Tools → Variables lists guide-linked 0/1 switches. Right-click a row to edit its note or jump to a pose where its interaction is available.
+- Web 导出可独立勾选中文、日文、英文字幕与角色语音，缺少所选资源时先尝试下载。Wallpaper Engine 可隐藏或移动设置按钮。
+  Web export lets you select Chinese, Japanese, and English subtitles and character voice independently. Missing assets are downloaded when available. Wallpaper Engine can hide or move the settings button.
+- Wallpaper Engine 项目的自定义面板和壁纸内菜单跟随宿主语言，支持中英日文，包含姿态与动作名称。
+  Wallpaper Engine properties and the wallpaper menu follow the host language, including pose and action labels in Chinese, English, and Japanese.
+- Web 导出可读取整数帧率，项目目录和 Lively ZIP 按命名模板生成。扩展右上角菜单及 Wallpaper Engine 的画面、动画、语音、字幕和关于设置。
+  Web export accepts integer frame rates and uses naming templates for project folders and Lively ZIPs. The corner menu and Wallpaper Engine properties include more controls.
+- Live2D 姿态切换时暂停绘制指导框，过渡完成后按目标姿态恢复显示。
+  Live2D interaction guides hide during pose transitions and return once the new pose is ready.
+- 修复 Live2D 侧倾姿态的鼠标注视方向，以及普通触摸被动作中的固定参数意外切换衣装的问题。修复连续切换下载与修复清单时的卡住，下载开始时重置计数，并仅在实际复用文件时显示复用量。
+  Corrected mouse tracking in tilted Live2D poses and kept outfit switches stable during ordinary touch animations. Fixed switching between download and repair plans, reset the counters at download start, and show reuse only when files are reused.
+- 修复直接选择 Live2D 姿态时，入场动画覆盖全局服饰开关的问题。保留已有开关状态及关联拖动，实际换装交互继续按资源规则执行。
+  Selecting a Live2D pose now preserves persistent outfit switches and linked drags during the entrance animation. Authored outfit interactions still follow the resource rules.
+- Web 壁纸导出标记为「测试」。普通 Web 项目自带 Windows 启动脚本，解压后可独立在浏览器中运行。
+  Web wallpaper export is marked Test. Standalone Web projects include a Windows browser launcher.
+- 壁纸主索引存储便携相对路径。壁纸／添加仅列出用户手动引用的外部目录，可通过「修复索引」清理旧登记。
+  The wallpaper index uses portable paths. Wallpaper / Add lists user-referenced folders and can repair legacy index entries.
+- 工具／音频可迁移程序管理的角色语音。相同录音共用一份文件，保留不同来源、配音选项及字幕映射。
+  Tools / Audio can migrate managed character voices. Identical recordings share a file while keeping source, voice variant and subtitle mappings.
+- 修复设置、筛选和详情中的自定义光标、滚动条与数字步进按钮，并补齐英文和日文词条。
+  Fixed custom cursors, scrollbars and numeric controls in settings, filters and details, and expanded English and Japanese localization.
+
+## 1.3.1 — 2026-12-29
 
 - 启动后自动检查 GitHub 发行版，支持后台下载、安装并重启。设置 / 关于可手动检查，设置 / 资源可删除旧安装包。点击安装后才会解压。
   Checks GitHub releases at startup and supports downloading, installing and restarting. Check manually in Settings / About and delete old packages in Settings / Resources. Packages are extracted during installation.

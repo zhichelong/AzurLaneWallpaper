@@ -24,6 +24,11 @@ export class HitTester {
     this.partParents = Array.from(core?._model?.parts?.parentIndices || []);
     this.drawableParents = Array.from(core?._model?.drawables?.parentPartIndices || []);
     this._dynamicBounds = new Map();
+    this.eyeDrawables = [/^(右眼|right[ _-]?eye)$/i, /^(左眼|left[ _-]?eye)$/i].map(pattern => {
+      const parts = Array.from(this.partNames, ([id, name]) => pattern.test(name.trim()) ? id : null).filter(Boolean);
+      return parts.length ? Array.from(this.drawableParents.keys()).filter(index =>
+        parts.some(part => this.isUnderPart(index, part))) : [];
+    });
   }
 
   isUnderPart(drawableIndex, partId) {
@@ -229,6 +234,34 @@ export class HitTester {
   modelToScreen(x, y) {
     const point = this.model.toGlobal(new PIXI.Point(x, y));
     return { x: point.x, y: point.y };
+  }
+
+  eyeFrame() {
+    if (!this.eyeDrawables.every(indices => indices.length)) return null;
+    const centers = this.eyeDrawables.map(indices => {
+      let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+      for (const index of indices) {
+        if (this.core.getDrawableOpacity(index) <= .02) continue;
+        const bounds = this.drawableBounds(index);
+        if (!bounds || bounds.width <= 0 || bounds.height <= 0) continue;
+        left = Math.min(left, bounds.x);
+        right = Math.max(right, bounds.x + bounds.width);
+        top = Math.min(top, bounds.y);
+        bottom = Math.max(bottom, bounds.y + bounds.height);
+      }
+      return Number.isFinite(left) ? this.modelToScreen((left + right) / 2, (top + bottom) / 2) : null;
+    });
+    const [rightEye, leftEye] = centers;
+    if (!rightEye || !leftEye) return null;
+    const dx = leftEye.x - rightEye.x, dy = leftEye.y - rightEye.y;
+    const length = Math.hypot(dx, dy);
+    if (length < 3) return null;
+    return {
+      x: (rightEye.x + leftEye.x) / 2,
+      y: (rightEye.y + leftEye.y) / 2,
+      rightX: dx / length,
+      rightY: dy / length
+    };
   }
 
   screenBoundsFor(interaction) {

@@ -8,19 +8,20 @@
  * C: pending  — resource HitAreas with no confirmed mapping. Never clickable.
  */
 export class InteractionResolver {
-  constructor({ config, hitTester, logger, viewportMargin = 0.25, isEnabled = () => true }) {
+  constructor({ config, hitTester, logger, viewportMargin = 0.25, isEnabled = () => true, viewport }) {
     this.config = config;
     this.hitTester = hitTester;
     this.logger = logger;
     this.viewportMargin = viewportMargin;
     this.isEnabled = isEnabled;
+    this.viewport = viewport;
   }
 
   isVisible(interaction) {
     if (interaction.alwaysActive) return true;
     const bounds = this.hitTester.screenBoundsFor(interaction);
     if (!bounds || bounds.width < 4 || bounds.height < 4) return false;
-    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    const viewport = this.viewport || { width: window.innerWidth, height: window.innerHeight };
     const marginX = viewport.width * this.viewportMargin;
     const marginY = viewport.height * this.viewportMargin;
     return bounds.x < viewport.width+marginX && bounds.x+bounds.width > -marginX

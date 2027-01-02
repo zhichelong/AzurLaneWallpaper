@@ -45,7 +45,8 @@ internal sealed class WallpaperClear(string root, WallpaperLibrary library)
         foreach (var path in AudioMaintenance.ManifestPaths(item, root))
         {
             if (!SafeFile(path)) continue;
-            if (Paths.Equals(path, OnlineService.InstalledVoiceManifest(root, item.Id)) ||
+            if (Paths.Equals(path, OnlineService.InstalledVoiceManifest(root, item.Id)) || Paths.Equals(path, SharedDownloadAudio.CharacterManifest(root,item)) ||
+                Paths.Equals(path, SharedDownloadAudio.CharacterManifest(root,item,SharedDownloadAudio.PreviousFolder)) ||
                 Receipt(Path.GetDirectoryName(path)!) is not null) yield return path;
         }
     }
@@ -163,7 +164,7 @@ internal sealed class WallpaperClear(string root, WallpaperLibrary library)
     private IEnumerable<string> AudioManifests(LibraryItem[] all)
     {
         var managed = Categories.Select(category => Path.Combine(Data, category))
-            .Append(Path.Combine(Data, "shared-audio", "links"))
+            .Concat(SharedDownloadAudio.StorageFolders.Select(folder=>Path.Combine(root,folder)))
             .Where(folder => Directory.Exists(folder) && ManagedResourceMerge.HasPlainPath(folder))
             .SelectMany(folder => Directory.EnumerateFiles(folder, "audio.json", new EnumerationOptions
             { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint }));
@@ -230,7 +231,7 @@ internal sealed class WallpaperClear(string root, WallpaperLibrary library)
                 foreach (var folder in all.Where(other => !plan.VoiceIds.Contains(other.Id)).SelectMany(VoiceFolders).Distinct(Paths))
                     if (!folders.Contains(folder)) removable.ExceptWith(InstalledVoiceFiles(folder));
                 files.UnionWith(removable);
-                foreach (var path in removable.Where(path => ManagedResourceMerge.IsInside(Path.Combine(Data, "shared-audio"), path)))
+                foreach (var path in removable.Where(path => SharedDownloadAudio.IsStoragePath(root,path)))
                     if (SafeFile(path + ".json")) files.Add(path + ".json");
                 foreach (var folder in folders)
                 {

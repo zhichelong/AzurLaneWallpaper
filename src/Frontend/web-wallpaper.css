@@ -1,0 +1,143 @@
+#wallpaper-menu-button,
+#wallpaper-menu {
+  position: fixed;
+  right: 16px;
+  z-index: 50;
+  border: 1px solid #526574;
+  border-radius: 12px;
+  background: #18232f;
+  color: #eef7fc;
+  font: 16px/1.4 system-ui, sans-serif;
+}
+
+#wallpaper-menu-button {
+  top: 16px;
+  width: 48px;
+  height: 48px;
+  font-size: 28px;
+  cursor: pointer;
+}
+
+#wallpaper-menu-button:disabled { visibility: hidden; }
+#wallpaper-menu-button[hidden] { display: none; }
+#wallpaper-menu-button:hover,
+#wallpaper-menu button:hover { background: #344b5c; }
+#wallpaper-menu-button:focus-visible,
+#wallpaper-menu :focus-visible { outline: 2px solid #8cdbff; outline-offset: -2px; }
+
+#wallpaper-menu {
+  top: 76px;
+  width: min(380px, calc(100vw - 32px));
+  height: min(620px, calc(100vh - 90px));
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  box-shadow: 0 14px 42px #0008;
+  overflow: hidden;
+}
+
+#wallpaper-menu[hidden] { display: none; }
+
+#wallpaper-menu header {
+  min-height: 54px;
+  padding: 8px 12px 8px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+#wallpaper-menu nav {
+  padding: 0 12px 8px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  border-bottom: 1px solid #3b4c5c;
+}
+
+#wallpaper-menu button {
+  min-height: 40px;
+  padding: 7px 11px;
+  border: 1px solid #3b4c5c;
+  border-radius: 7px;
+  background: #213142;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+#wallpaper-menu .wallpaper-menu-close { width: 40px; font-size: 22px; line-height: 1; }
+
+#wallpaper-menu button[aria-pressed="true"],
+#wallpaper-menu button[aria-current="true"] {
+  border-color: #86c5e1;
+  background: #28485b;
+  color: #c7efff;
+}
+
+.wallpaper-menu-viewport {
+  position: relative;
+  min-height: 0;
+}
+
+.wallpaper-menu-content {
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding: 14px 30px 14px 14px;
+}
+
+.wallpaper-menu-content::-webkit-scrollbar { display: none; }
+
+.wallpaper-menu-rail {
+  position: absolute;
+  inset: 10px 6px 10px auto;
+  width: 19px;
+  border-radius: 12px;
+  background: #101b26;
+  touch-action: none;
+  cursor: grab;
+}
+
+.wallpaper-menu-thumb {
+  position: absolute;
+  right: 3px;
+  left: 3px;
+  border-radius: 10px;
+  background: #7896aa;
+}
+
+.wallpaper-menu-rail:active { cursor: grabbing; }
+.wallpaper-menu-rail:hover .wallpaper-menu-thumb { background: #abc9da; }
+
+.wallpaper-menu-content section:not([hidden]) { display: grid; gap: 10px; }
+.wallpaper-menu-content h3 { margin: 8px 0 0; font-size: 16px; }
+
+.wallpaper-menu-switches,
+.wallpaper-menu-animations {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(125px, 100%), 1fr));
+  gap: 7px;
+}
+
+.wallpaper-menu-slider {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px;
+  padding: 6px 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wallpaper-menu-slider input { grid-column: 1 / -1; width: 100%; min-height: 24px; margin: 0; accent-color: #8cdbff; }
+.wallpaper-menu-select { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; }
+.wallpaper-menu-select select { max-width: 100%; font: inherit; padding: 5px; }
+.wallpaper-menu-content p { margin: 0; }
+.wallpaper-menu-link a { display: block; padding: 9px 0; color: #9adfff; }
+.wallpaper-menu-link small { display: block; overflow-wrap: anywhere; user-select: text; }
+
+@media (max-height: 370px) {
+  #wallpaper-menu-button { top: 8px; right: 8px; width: 38px; height: 38px; }
+  #wallpaper-menu { top: 52px; right: 8px; height: calc(100vh - 60px); }
+  #wallpaper-menu header { min-height: 42px; padding-block: 4px; }
+}
+

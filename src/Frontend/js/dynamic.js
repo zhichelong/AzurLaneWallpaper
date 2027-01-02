@@ -25,8 +25,10 @@ import {createBlackMasks} from './black-masks.js';
 import {createSpineEffects} from './spine-effects.js';
 import {webglRendererName} from './utils.js';
 import {motionFraction,motionProgressReporter,seekMotionTime} from './motion-progress.js';
+import {animationLabel} from './animation-catalog.js';
+import {createWallpaperDetails} from './wallpaper-details.js';
 const host=window.__HOST__, resource=host.resource, canvas=document.getElementById('stage'), video=document.getElementById('video');
-const bridge=window.chrome?.webview;
+const bridge=host.webExport?window.__ALW_WEB_BRIDGE__:window.chrome?.webview;
 const post=value=>bridge?.postMessage(value);
 const root=resource.rootUrl;
 const url=file=>new URL(file,root).href;
@@ -38,6 +40,10 @@ let renderer,renderer43,managed,skeleton,state,data,animation,animationBindings,
 let expression='', clipCatalog;
 let interaction,mainLayer,interactionIdle,startupIdle,sourceLanguage,interactionRun=null,interactionExpression='',pointer=null,guideHover=null;
 let activeVariant,interactionSourceRequest,interactionSourceStatus='',voiceRequest,interactionSequence=0;
+const wallpaperDetails=createWallpaperDetails({
+ host,bridge,video:resource.type==='video'?video:null,
+ state:()=>({sceneId:activeVariant?.id,motion:animation,paused}),
+});
 let effects,effectsSource,effectsRequest,effectsStatus='',effectsTime=0;
 let cameraDirty=false,lastDraw=0,gpuRenderer=null;
 let settingsObserved=host.settingsObserved!==false;
@@ -170,11 +176,12 @@ async function spineLoad(){
   const [model,descriptor,receipt]=await source;
   sourceLanguage=receipt?.server;
   clipCatalog=spineClipCatalog(data,descriptor);
-  interaction=createSpineInteractionRules(model||variant,descriptor,hasAnimation);
+  const exportedInteraction=resource.spineInteractionSource;
+  interaction=createSpineInteractionRules(exportedInteraction?{...model,hitAreas:exportedInteraction.hitAreas}:model||variant,exportedInteraction?.descriptor||descriptor,hasAnimation);
   startupIdle=interactionIdle=hasAnimation(interaction.defaultIdle)?interaction.defaultIdle:animation;
   animation=visualClip(interactionIdle);
   expression=clipCatalog.expressions.has(prefs.spineExpression)?prefs.spineExpression:'';
-  if(!host.preview&&!interaction.areas.length)interactionSourceStatus='loading';
+  if(!host.preview&&!host.webExport&&!interaction.areas.length)interactionSourceStatus='loading';
   for(const [index,desc]of(variant.images||[]).entries()){
    const source=url(desc.file);if(!textures[source]){const image=await srImage(resource,source);checkTextureLimit(managed.gl,image);const entry=srEntry(resource,source);textures[source]={image,width:entry?.width||image.naturalWidth,height:entry?.height||image.naturalHeight,gl:createSceneImageTexture(managed,image)};}
    const layer=createSceneImageLayer(desc,textures[source]);layer.id=(variant.id||'original')+':image:'+desc.file+'#'+index;spineLayers.push(layer);
@@ -204,7 +211,7 @@ async function spineLoad(){
   resize();frame=requestAnimationFrame(tick);
 }
 function requestEffects(){
- if(!activeVariant||host.preview||!bridge||prefs.spineEffects===false||effects||effectsRequest||effectsStatus==='unavailable')return;
+ if(!activeVariant||host.preview||host.webExport||!bridge||prefs.spineEffects===false||effects||effectsRequest||effectsStatus==='unavailable')return;
  if(effectsSource){
   installEffects(effectsSource);
   return;
@@ -328,7 +335,7 @@ function tick(now){
  if(disposed)return;
  if(!measuring&&now-lastDraw>=1000/prefs.fps-1){
   if(!paused){const dt=Math.min(.1,(now-last)/1000)*(prefs.playbackSpeed||1);elapsed+=dt;advance(dt);updateInteraction();}
-  if(!paused||cameraDirty){lastDraw=now;cameraDirty=false;draw();}
+  if(!paused||cameraDirty){lastDraw=now;cameraDirty=false;draw();if(!paused)wallpaperDetails?.frame();}
   motionProgress.update();
   last=now;
  }
@@ -413,7 +420,7 @@ function playSpineVoice(event,clip){
  sound?.subtitles.showText(texts);
  if(!audio?.enabled)return;
  if(line)audio.onAction(clip||event,{line,authoredTiming:true});
- else if(event&&!host.preview&&bridge&&/^[\w]+$/.test(event)){
+ else if(event&&!host.preview&&!host.webExport&&bridge&&/^[\w]+$/.test(event)){
   const request=crypto.randomUUID();
   audio.stop();audio.lastAction=clip||event;audio.triggerState='loading';
   voiceRequest={request,event,clip,pack,sequence:interactionSequence,key};
@@ -583,7 +590,7 @@ async function command(message){
     case 'set.guide':prefs.guide=Boolean(value);draw();break;
     case 'set.click':prefs.click=Boolean(value);pointer=null;draw();break;
     case 'set.censored':prefs.censored=Boolean(value);if(data){interruptSpineInteraction();interactionRun=null;interactionExpression='';await measureCurrentFraming(visualClip(interactionIdle));draw();}break;
-    case 'set.fit':prefs.fit=value;prefs.scale=1;video.style.objectFit=value==='cover'?'cover':'contain';draw();break;
+    case 'set.fit':prefs.fit=value;if(!host.webExport)prefs.scale=1;video.style.objectFit=value==='cover'?'cover':'contain';draw();break;
     case 'set.playbackSpeed':prefs.playbackSpeed=Math.max(.1,Math.min(3,Number(value)||1));updateEffectPlayback();break;
     case 'set.renderEdge':prefs.renderEdge=Number(value)||0;resize();break;
     case 'set.offsetPercent':setViewOffsetPercents(prefs,value);resize();break;
@@ -605,7 +612,7 @@ async function command(message){
        if(action.idle)interactionIdle=action.idle;
        await measureCurrentFraming(visualClip(value));last=performance.now();draw();
       }else{
-       if(paused){paused=false;sound?.audio.setPaused(false);}
+       if(paused&&!host.webExport){paused=false;sound?.audio.setPaused(false);}
        startInteraction(action);
       }
     }break;
@@ -628,7 +635,7 @@ async function command(message){
   if(prefs.hideBlackMasks&&['animation.play'].includes(message.command))void blackMasks.detect();
   if(message.command.startsWith('set.')||['center.view','reset.view'].includes(message.command))save();send();
 }
-function dispose(){if(disposed)return;blackMasks?.dispose();layerPicking.dispose();frameStream.dispose();viewControls.dispose();inspector?.dispose();disposed=true;effects?.dispose();sound?.dispose();cancelAnimationFrame(frame);cancelAnimationFrame(previewFrame);clearInterval(timer);video.pause();Object.values(textures).forEach(t=>t.gl.dispose());renderer?.dispose();renderer43?.dispose();}
+function dispose(){if(disposed)return;wallpaperDetails?.dispose();blackMasks?.dispose();layerPicking.dispose();frameStream.dispose();viewControls.dispose();inspector?.dispose();disposed=true;effects?.dispose();sound?.dispose();cancelAnimationFrame(frame);cancelAnimationFrame(previewFrame);clearInterval(timer);video.pause();Object.values(textures).forEach(t=>t.gl.dispose());renderer?.dispose();renderer43?.dispose();}
 api.applySuperResolution=async descriptor=>{
  const replacements=[];for(const[file,t]of Object.entries(textures)){const image=await srImage(resource,file,descriptor);checkTextureLimit(managed.gl,image);replacements.push({t,image,old:t.image});}
  try{for(const{t,image}of replacements){t.gl._image=image;t.gl.update(t.gl.useMipMaps);if(managed.gl.getError()!==managed.gl.NO_ERROR)throw Error('无法加载超分纹理，显存可能不足');t.image=image;}}
@@ -637,6 +644,10 @@ api.applySuperResolution=async descriptor=>{
 };
 api.setPaused=p=>command({type:'runtime.command',command:'set.paused',value:p});api.capture=options=>capture(typeof options==='string'?options:options?.resolution);api.getStatus=()=>({loaded:!disposed,elapsed,paused,measuring,animation,expression,durationSeconds:data?.findAnimation(animation)?.duration||0,error:api.error,bounds,framing:framingReport,layers:spineLayers.length,declared:{x:data?.x,y:data?.y,width:data?.width,height:data?.height}});
 api.captureThumbnail=captureThumbnail;
+api.getAnimations=animations;
+if(host.webExport)api.getAnimationLabel=(id,language)=>id==='normal'
+ ? ({en:'Default loop', ja:'既定のループ'})[language]||caption(id)
+ : animationLabel(id,language);
 api.snapshotExportState=()=>({kind:'spine',animation,expression:interactionExpression||expression,skin:mainLayer?.skin,variant:prefs.variant||resource.defaultVariant,spineBoundsMode:prefs.spineBoundsMode||'content',framingBounds:{...bounds},spineLayers:structuredClone(prefs.spineLayers||{}),tracks:trackTimes(),effectsTime:effects?.elapsed()||0});
 api.restoreExportState=async(value,apply=true,applyCurrentState=true)=>{
  if(host.preview)cancelAnimationFrame(frame);
@@ -702,7 +713,7 @@ api.streamExport=options=>frameStream.run(options);
 bridge?.addEventListener('message',e=>command(e.data).catch(fail));
 window.addEventListener('resize',resize);window.addEventListener('beforeunload',dispose);
 window.addEventListener('contextmenu',e=>{e.preventDefault();post({type:'host.openSettings'});});
-window.addEventListener('keydown',e=>{if(e.key==='F10')post({type:'host.openSettings'});if(e.code==='Space'){e.preventDefault();api.setPaused(!paused);}});
+window.addEventListener('keydown',e=>{if(e.key==='F10')post({type:'host.openSettings'});if(e.code==='Space'&&!host.webExport){e.preventDefault();api.setPaused(!paused);}});
 function fail(error){api.error=String(error);document.getElementById('loading').hidden=true;const box=document.getElementById('error');box.hidden=false;box.textContent=String(error);rejectReady(error);}
 (async()=>{
   const audioLoading=host.preview?Promise.resolve(null):resourceAudio(resource,prefs);
@@ -710,6 +721,7 @@ function fail(error){api.error=String(error);document.getElementById('loading').
     canvas.style.display='none';video.style.display='block';video.style.objectFit=prefs.fit==='cover'?'cover':'contain';video.style.transform=`translate(${prefs.offsetX}px,${prefs.offsetY}px) scale(${prefs.scale})`;video.src=url(resource.modelFile);await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(Error('无法播放视频'));});originalWidth=video.videoWidth;originalHeight=video.videoHeight;await video.play();
   } else await spineLoad();
   sound=await audioLoading;api.audio=sound?.audio;api.subtitles=sound?.subtitles;
+  wallpaperDetails?.ready();
   loadTimings.readyMs=performance.now()-loadStarted;document.getElementById('loading').hidden=true;api.thumbnailReady=true;if(prefs.hideBlackMasks&&!host.preview)void blackMasks.detect();requestEffects();send();post({type:'live2d.ready', useRequest:host.useRequest,animations:animations().map(a=>a.id)});timer=host.preview?null:setInterval(()=>{if(!viewControls.dragging)send(false);},1000);setTimeout(thumbnail,700);resolveReady(true);
   if(interactionSourceStatus==='loading'&&bridge){
    interactionSourceRequest=crypto.randomUUID();

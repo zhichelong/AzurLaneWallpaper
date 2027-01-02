@@ -97,15 +97,18 @@ internal sealed class ManagedResourceMerge(string dataRoot)
             }
         }
 
-        var shared = Path.TrimEndingDirectorySeparator(Path.Combine(dataRoot, SharedDownloadAudio.Folder));
-        if (!Directory.Exists(shared) || !HasPlainPath(shared)) yield break;
-        foreach (var path in Directory.EnumerateFiles(shared, "*", ManagedFiles))
+        foreach(var folder in SharedDownloadAudio.StorageFolders)
         {
-            token.ThrowIfCancellationRequested();
-            var relative = Path.GetRelativePath(shared, path).Replace('\\', '/');
-            if (SharedDownloadAudio.Resolve(dataRoot, SharedDownloadAudio.UrlPrefix + relative) is null) continue;
-            if (GetCandidate(shared, relative, relative.Split('/')[0], shared: true) is { } file)
-                yield return file;
+            var shared = Path.TrimEndingDirectorySeparator(Path.Combine(dataRoot,folder));
+            if (!Directory.Exists(shared) || !HasPlainPath(shared)) continue;
+            foreach (var path in Directory.EnumerateFiles(shared, "*", ManagedFiles))
+            {
+                token.ThrowIfCancellationRequested();
+                var relative = Path.GetRelativePath(shared, path).Replace('\\', '/');
+                if (!SharedDownloadAudio.IsTrack(relative)) continue;
+                if (GetCandidate(shared, relative, relative.Split('/')[0], shared: true) is { } file)
+                    yield return file;
+            }
         }
     }
 
@@ -354,7 +357,7 @@ public sealed partial class AppRuntime
                     if (!_mergePreviews.TryGetValue(kind, out var preview) ||
                         !value.TryGetProperty("id", out var id) || id.GetString() != preview.Id)
                         throw new InvalidOperationException("请重新扫描合并清单");
-                    if (_audioToolJob?.IsActive == true || VideoBusy || _pictureExportBusy ||
+                    if (_audioMutationActive || _audioToolJob?.IsActive == true || VideoBusy || _pictureExportBusy ||
                         kind == "wallpaper" && (LibraryBusy || Jobs.Any(job => job.IsActive && job.Kind == "super-resolution")) ||
                         Online.Jobs.Any(job => job.Status is "downloading" or "validating"))
                         throw new InvalidOperationException("请等下载、导出和音频操作完成后再合并");

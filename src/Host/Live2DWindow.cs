@@ -34,7 +34,7 @@ public sealed class Live2DWindow : Window
     public async Task ReloadAudioAsync(LibraryItem item,bool linkInstalled=false)
     {
         var core=_webView?.CoreWebView2;if(core is null)return;
-        var manifest=WallpaperLibrary.AudioManifestPath(item);
+        var manifest=WallpaperLibrary.AudioManifestPath(item,_runtime.Paths.DataDirectory);
         _voiceLinkCancellation?.Cancel();
         using var request=new CancellationTokenSource(TimeSpan.FromSeconds(20));
         _voiceLinkCancellation=request;
@@ -55,7 +55,7 @@ public sealed class Live2DWindow : Window
                 : item.VoiceCleared&&_resourceHost is not null&&AudioMaintenance.Inside(manifest,item.ResourceDirectory)
                     ? ResourceFileUrl(manifest,item.ResourceDirectory,_resourceHost)
                     : _currentAudioUrl;
-        if(audioUrl is null||linkInstalled&&!audioUrl.Contains("/shared-audio/links/",StringComparison.Ordinal))return;
+        if(audioUrl is null||linkInstalled&&audioUrl==_currentAudioUrl)return;
         string? dialogueUrl=null;
         if(item.SupplementDirectory is not null&&File.Exists(Path.Combine(item.SupplementDirectory,"dialogue.json"))){
             dialogueUrl=IndexUrl(Path.Combine(item.SupplementDirectory,"dialogue.json"))+"?v="+DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -108,6 +108,12 @@ public sealed class Live2DWindow : Window
         {
             info["cursor"]=JsonSerializer.SerializeToNode(_runtime.ActiveCursor,WallpaperLibrary.Json);
             info["cursorSize"]=JsonSerializer.SerializeToNode(CursorDisplaySize.Read(this));
+            if(item is not null)
+            {
+                var detailItem = await Task.Run(() => _runtime.Library.Find(item.Id)) ?? item;
+                item.Metadata=detailItem.Metadata;
+                info["wallpaperDetails"]=JsonSerializer.SerializeToNode(_runtime.WallpaperDetailState(detailItem),WallpaperLibrary.Json);
+            }
         }
         if(item is null&&!preview)info["defaultMusic"]=_runtime.DefaultMusic();
         info["settingsObserved"]=_runtime.Settings is not null||!_wallpaperWindowReady&&_runtime.ShouldOpenSettings;
@@ -140,6 +146,9 @@ public sealed class Live2DWindow : Window
                 if(AudioMaintenance.Inside(manifest,item.ResourceDirectory))audioUrl=ResourceFileUrl(manifest,item.ResourceDirectory,_resourceHost);
                 else if(item.CvDirectory is {} cv&&AudioMaintenance.Inside(manifest,cv))audioUrl=ResourceFileUrl(manifest,cv,_cvHost);
             }
+            var localAudio=WallpaperLibrary.AudioManifestPath(item,_runtime.Paths.DataDirectory);
+            if (File.Exists(localAudio) && SharedDownloadAudio.IsStoragePath(_runtime.Paths.DataDirectory,localAudio))
+                audioUrl=ResourceFileUrl(localAudio,_runtime.Paths.DataDirectory,"index.local")+"?v="+File.GetLastWriteTimeUtc(localAudio).Ticks;
             _currentAudioUrl=audioUrl;info["wallpaperId"]=item.Name;
             info["animationIds"]=JsonSerializer.SerializeToNode(item.AnimationIds);
             info["resource"]=JsonSerializer.SerializeToNode(new { zoomRange=_runtime.ZoomRange,superResolution=_runtime.SuperResolutionDescriptor(item),customFonts=_runtime.FontFaces(),defaultMusic=_runtime.DefaultMusic(),id=item.Id,name=item.Name,type=item.Kind,rootUrl=resourceUrl,modelFile=Path.GetRelativePath(item.ResourceDirectory,item.EntryFile).Replace('\\','/'),audioUrl,dialogueUrl,variants=item.Variants,defaultVariant=item.DefaultVariant,framingCache=_runtime.FramingCache(item),preferences=_runtime.EffectivePreferences(item),flow=_runtime.FlowHistory(item),defaultPreferences=_runtime.DefaultPreferences(item.Kind),hasThumbnail=item.HasThumbnail },WallpaperLibrary.Json);

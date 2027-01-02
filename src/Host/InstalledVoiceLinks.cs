@@ -15,7 +15,7 @@ public sealed partial class OnlineService
     };
 
     internal static string InstalledVoiceManifest(string root, string id) =>
-        Path.Combine(root, SharedDownloadAudio.Folder, "links", id, "audio.json");
+        Path.Combine(root, SharedDownloadAudio.LegacyFolder, "links", id, "audio.json");
 
     private static string? VoiceCue(string sourceUrl, out string server)
     {
@@ -45,7 +45,10 @@ public sealed partial class OnlineService
 
         var ownPath=WallpaperLibrary.AudioManifestPath(item);
         var own=ReadObject(ownPath);
-        var identity=InstalledVoiceManifest(_root,item.Id);
+        var identity=SharedDownloadAudio.CharacterManifest(_root,item)??InstalledVoiceManifest(_root,item.Id);
+        var linkedManifest=WallpaperLibrary.AudioManifestPath(item,_root);
+        if (installEvents is null && File.Exists(linkedManifest) &&
+            SharedDownloadAudio.IsStoragePath(_root,linkedManifest)) return linkedManifest;
         var embedded=new JsonObject();
         foreach(var path in new[]{Path.Combine(item.ResourceDirectory,"dialogue.json"),
             item.SupplementDirectory is {} supplement ? Path.Combine(supplement,"dialogue.json"):null})
@@ -61,9 +64,8 @@ public sealed partial class OnlineService
             if(!available.TryGetValue((server,cue),out var candidates))available[(server,cue)]=candidates=[];
             if(!candidates.Contains((url,format)))candidates.Add((url,format));
         }
-        var sharedDirectory=Path.Combine(_root,SharedDownloadAudio.Folder,group);
-        if(Directory.Exists(sharedDirectory))
-            foreach(var path in Directory.EnumerateFiles(sharedDirectory,"*.json",SearchOption.AllDirectories))
+        foreach (var sharedDirectory in SharedDownloadAudio.StorageFolders.Select(folder=>Path.Combine(_root,folder,group)))
+            foreach(var path in AudioMaintenance.SafeFiles(sharedDirectory).Where(path=>path.EndsWith(".json",StringComparison.OrdinalIgnoreCase)))
                 if(ReadObject(path) is {} receipt&&(string?)receipt["url"] is {} url)
                     AddCandidate(url,(string?)receipt["convertedFormat"]??"ogg");
         foreach(var (url,source) in legacy.Value)
@@ -96,7 +98,12 @@ public sealed partial class OnlineService
                     if(server is null||cue is null||await LinkCue(server,cue) is not {} linked)return null;
                     var source=AudioMaintenance.Resolve(ownPath,previous);
                     var shared=SharedDownloadAudio.Resolve(_root,linked)!;
-                    if(source is null||!File.Exists(source)||await FileHash(source,token)!=await FileHash(shared,token))return null;
+                    if(source is null||!File.Exists(source))return null;
+                    var originalHash=await FileHash(source,token);
+                    var sharedHash=await FileHash(shared,token);
+                    if (originalHash!=sharedHash &&
+                        await SharedVoiceContent.FingerprintAsync(source,originalHash,AudioFfmpeg,token)!=
+                        await SharedVoiceContent.FingerprintAsync(shared,sharedHash,AudioFfmpeg,token))return null;
                     substitutions[previous]=reference=linked;
                 }
                 line["file"]=reference;

@@ -133,7 +133,7 @@ export class AudioController {
       this.inventory={entries,mappingMode:this.manifest?.mappingMode,voiceVariant:this.voiceVariant,
         voiceVariants:Object.entries(this.manifest?.variants||{}).map(([id,pack])=>({id,label:pack.label,server:pack.server,variant:pack.variant})),
         subtitleLanguages:[...new Set([...Object.keys(this.manifest?.dialogue||{}),...entries.flatMap(line=>Object.keys(line.texts||{}))])],
-        available:entries.length>0,fileCount:entries.length,sharedCount:entries.filter(line=>line.file?.startsWith('https://index.local/data/shared-audio/')).length,
+        available:entries.length>0,fileCount:entries.length,sharedCount:entries.filter(line=>/^https:\/\/index\.local\/(?:data\/shared-audio|(?:data\/)?audio\/character)\//.test(line.file||'')).length,
         actionCount:Object.values(this.manifest?.actions||{}).filter(line=>line?.file).length};
     }
     return {...this.inventory,enabled:this.enabled,lastAction:this.lastAction,triggerState:this.triggerState,

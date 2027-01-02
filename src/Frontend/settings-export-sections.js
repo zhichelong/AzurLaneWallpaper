@@ -12,7 +12,11 @@ window.installExportSections=function(content,kind){
   const head=group.querySelector(':scope>.group-head'),title=head?.querySelector('h2')?.textContent;if(!title||['开始','导出','当前帧图片'].includes(title))continue;
   const caption=title==='补充导出背景'?title+(group.querySelector('#imageBackgroundEnabled')?' · 图片':' · 视频'):title;
   const key=kind+':'+caption,details=document.createElement('details');details.className='defaults-section export-section';details.dataset.exportSection=key;details.open=saved[key]??['循环视频','视频','格式与尺寸','当前壁纸'].includes(title);
-  const summary=document.createElement('summary');const name=document.createElement('span');name.textContent=caption;summary.append(name);details.append(summary);
+  const summary=document.createElement('summary');const name=document.createElement('span');name.textContent=caption;
+  if(title==='Web 壁纸'){
+   const badge=document.createElement('span');badge.className='web-export-test-label';badge.textContent='测试';name.append(' ',badge);
+  }
+  summary.append(name);details.append(summary);
   const body=document.createElement('div');body.className='defaults-section-body';head.remove();group.before(details);body.append(group);details.append(body);
   details.addEventListener('toggle',()=>{saved[key]=details.open;localStorage.setItem('alw.export.sections',JSON.stringify(saved));});
  }

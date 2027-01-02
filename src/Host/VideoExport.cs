@@ -71,8 +71,8 @@ public sealed partial class AppRuntime
             var voiceSegments=new List<(string Path,double At,double Duration)>();
             var includeAudio=!options.TryGetProperty("audio",out var enabled)||enabled.GetBoolean();
             var manifestPath=includeAudio
-                ?await Task.Run(()=>Online.LinkInstalledVoiceAsync(item,token,false),token)??WallpaperLibrary.AudioManifestPath(item)
-                :WallpaperLibrary.AudioManifestPath(item);
+                ?await Task.Run(()=>Online.LinkInstalledVoiceAsync(item,token,false),token)??WallpaperLibrary.AudioManifestPath(item,Paths.DataDirectory)
+                :WallpaperLibrary.AudioManifestPath(item,Paths.DataDirectory);
             var manifestNode=OnlineService.ReadObject(manifestPath);
             var selectedVoice=item.Preferences is {} prefs&&prefs.TryGetProperty("voiceVariant",out var selectedVariant)?selectedVariant.GetString():null;
             selectedVoice??=(string?)manifestNode?["voiceVariant"];

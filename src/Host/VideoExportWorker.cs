@@ -34,6 +34,9 @@ public sealed class VideoExportWorker:IDisposable
                 dialogueUrl=$"https://{supplementHost}/dialogue.json";
                 if(File.Exists(Path.Combine(item.SupplementDirectory,"audio.json")))audioUrl=$"https://{supplementHost}/audio.json";
             }
+            var linked=WallpaperLibrary.AudioManifestPath(item,runtime.Paths.DataDirectory);
+            if (File.Exists(linked) && SharedDownloadAudio.IsStoragePath(runtime.Paths.DataDirectory,linked))
+                audioUrl="https://index.local/"+string.Join('/',Path.GetRelativePath(runtime.Paths.DataDirectory,linked).Split(Path.DirectorySeparatorChar).Select(Uri.EscapeDataString))+"?v="+File.GetLastWriteTimeUtc(linked).Ticks;
             var preferences=runtime.EffectivePreferences(item);
             if(hideBlackMasks is bool hide)preferences["hideBlackMasks"]=hide;
             if(!applyLayerEffects&&preferences is JsonObject prefs){prefs.Remove("rawParts");prefs.Remove("rawMeshes");prefs.Remove("spineLayers");prefs["hideBlackMasks"]=false;}

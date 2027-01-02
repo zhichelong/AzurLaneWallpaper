@@ -7,8 +7,8 @@ import {BackgroundAudio} from './background-audio.js';
 // controls. No animation/face interaction is inferred from filenames.
 export async function resourceAudio(resource,prefs){
  let manifest=null;
- try{const response=await fetch(resource.audioUrl);if(response.ok)manifest=await response.json();}catch{}
- await mergeDialogue(manifest,resource.dialogueUrl);
+ try{if(resource.audioUrl){const response=await fetch(resource.audioUrl);if(response.ok)manifest=await response.json();}}catch{}
+ await mergeDialogue(manifest,resource.dialogueUrl,{embedded:window.__HOST__?.webExport});
  const runner={model:{elapsedTime:0}},audio=new AudioController({manifest,baseUrl:resource.audioUrl,runner,logger:console,volume:prefs.voiceVolume??.5,variant:prefs.voiceVariant});
  audio.enabled=prefs.voiceEnabled!==false;
  const music=new BackgroundAudio(prefs.music,resource.defaultMusic);

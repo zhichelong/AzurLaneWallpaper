@@ -8,6 +8,7 @@ public sealed partial class AppRuntime
  private AudioToolPlan? _audioToolPlan;private BackgroundJob? _audioToolJob;private bool _audioMutationActive;
  private async Task HandleAudioTools(string command,JsonElement value){
   try{
+   if(command=="audio.tools.migrate"){await MigrateCharacterAudioAsync();return;}
    if(command=="audio.tools.cancel"){_audioToolJob?.Cancellation?.Cancel();return;}
    if(command=="audio.tools.execute"){
     if(_audioMutationActive)throw new InvalidOperationException("请等资源合并或音频操作完成");

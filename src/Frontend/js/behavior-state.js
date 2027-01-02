@@ -20,10 +20,10 @@ export class BehaviorState {
     this.linkedDrags = new Map();
     this.motionTracks = new WeakMap();
     this.poseTransitions = new Set();
-    for (const { master, linked, threshold } of persistentSwitches) {
+    for (const { master, linked, threshold, manualOnly } of persistentSwitches) {
       const group = {
         rule: this.rules.find(rule => rule.spec === master),
-        linked,
+        linked, manualOnly,
         threshold
       };
       this.switchGroups.set(master, group);
@@ -118,13 +118,14 @@ export class BehaviorState {
     this.notify(3, index);
   }
 
-  setTarget(spec, target) {
+  setTarget(spec, target, { preserveSwitches = false, switchValue } = {}) {
     const r = this.rules.find(r => r.spec.id === spec.id);
     if (!r || target === undefined) return;
+    const group = this.switchGroups.get(r.spec);
+    if (preserveSwitches && (group || this.authoredSwitches.has(r.spec))) return;
     const initial = spec.start ?? 0;
     r.from = r.target;
-    let next = spec.trigger?.circle && target === r.target ? initial : target;
-    const group = this.switchGroups.get(r.spec);
+    let next = switchValue ?? (spec.trigger?.circle && target === r.target ? initial : target);
     if (this.authoredSwitches.has(r.spec)) {
       r.from = r.value;
       r.manualOverride = true;
@@ -135,7 +136,7 @@ export class BehaviorState {
       if (group.linked.length) {
         const anyActive = group.linked.some(link =>
           (this.drags?.rules.get(link.id)?.direct?.target ?? this.linkedDrags.get(link).defaultValue) > group.threshold);
-        next = r.target === initial && anyActive ? target : initial;
+        if (switchValue === undefined) next = r.target === initial && anyActive ? target : initial;
         // Restoring the initial switch state also restores its linked defaults.
         if (next === initial) for (const link of group.linked) this.drags?.rules.delete(link.id);
       }
@@ -156,10 +157,21 @@ export class BehaviorState {
     return tracks.get(spec.param);
   }
 
+  keepsSwitchBaseline(spec) {
+    const active = this.runner.active;
+    if (!active?.keepPose || !active.motion || spec.mode === 2 || !this.authoredSwitches.has(spec)) return false;
+    const track = this.trackFor(active, spec);
+    return Boolean(track && !track.changes);
+  }
+
   motionControlsParameter(spec) {
     const master = this.switchGroups.get(spec);
     const group = master ?? this.linkedDrags.get(spec)?.group;
+    // These latched controls are independent of both the entrance and its destination idle.
+    if (group?.manualOnly) return false;
     const active = this.runner.active;
+    // Pose selection uses the entrance for movement while keeping persistent switch state.
+    if (active?.preserveSwitches && (group || this.authoredSwitches.get(spec)?.manualOverride)) return false;
     if (this.authoredSwitches.get(spec)?.manualOverride && active?.motion && !active.loop) {
       const track = this.trackFor(active, spec);
       // Real changes can play as authored while the caller retains its choice.
@@ -193,9 +205,9 @@ export class BehaviorState {
       return Array.isArray(actions) ? actions.includes(active.group) : actions === active.group;
     });
     if (!authored) return;
-    if (active.motion && this.poseTransitions.has(active.group) && this.runner.pollFinished()) {
-      for (const { rule } of this.switchGroups.values()) {
-        if (rule.manualOverride) continue;
+    if (!active.preserveSwitches && active.motion && this.poseTransitions.has(active.group) && this.runner.pollFinished()) {
+      for (const { rule, manualOnly } of this.switchGroups.values()) {
+        if (manualOnly || rule.manualOverride) continue;
         const track = this.trackFor(active, rule.spec);
         if (track?.changes && Number.isFinite(track.end)) {
           rule.value = rule.target = rule.from = this.clamp(track.end, rule.spec);
@@ -205,7 +217,9 @@ export class BehaviorState {
     }
     for (const r of this.rules) {
       // Motion samples describe the pose, not a new click on a latched switch.
-      if (this.overridesMotion(r.spec) || !this.runner.ownedParameters.has(r.spec.param) || !Number.isFinite(r.shown)) continue;
+      if (active.preserveSwitches && this.authoredSwitches.has(r.spec)) continue;
+      if (this.overridesMotion(r.spec) || this.keepsSwitchBaseline(r.spec) ||
+          !this.runner.ownedParameters.has(r.spec.param) || !Number.isFinite(r.shown)) continue;
       r.value = r.target = r.from = r.shown;
       r.elapsed = 0;
     }
@@ -288,8 +302,15 @@ export class BehaviorState {
       }
       const id = r.spec.param;
       r.shown = id ? this.core.getParameterValueById(id) : undefined;
+      const active = this.runner.active;
+      if (active?.loop && active.motion && this.authoredSwitches.has(r.spec) && !r.manualOverride &&
+          r.spec.mode !== 2 && this.trackFor(active, r.spec) && Number.isFinite(r.shown)) {
+        // The idle clip defines the outfit for this pose until the user changes the switch.
+        r.value = r.target = r.from = this.clamp(r.shown, r.spec);
+        continue;
+      }
       if (id && id !== 'empty' && this.writesParameter(r) && this.core.getParameterIndex(id)>=0
-        && (this.overridesMotion(r.spec)||!owned?.has(id))){
+        && (this.overridesMotion(r.spec)||!owned?.has(id)||this.keepsSwitchBaseline(r.spec))){
         if (r.spec.mode === 2) this.core.addParameterValueById(id, r.value);
         else if (r.spec.mode === 3) this.core.multiplyParameterValueById(id, r.value);
         else this.core.setParameterValueById(id, r.value);

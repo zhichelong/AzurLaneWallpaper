@@ -10,6 +10,8 @@ public sealed class BackgroundJob
  public string Id{get;set;}=Guid.NewGuid().ToString("N");
  public string Kind{get;set;}="video";
  public string Title{get;set;}="";
+ [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+ public Dictionary<string,string>? LocalizedTitles{get;set;}
  public string? ItemId{get;set;}
  public string Status{get;set;}="queued";
  public string Progress{get;set;}="等待开始";
@@ -44,7 +46,7 @@ public sealed partial class AppRuntime
   var ended=Jobs.Where(j=>!j.IsActive).OrderByDescending(j=>j.CreatedAt).Skip(Performance.TaskHistoryLimit).ToArray();foreach(var job in ended)Jobs.Remove(job);
   OnlineService.Write(Path.Combine(Paths.DataDirectory,"tasks","history.json"),Jobs);
  }
- private object JobSummary(BackgroundJob j)=>new{j.Id,j.Kind,j.Title,j.ItemId,j.Status,j.Progress,j.Fraction,j.Error,j.Output,j.CreatedAt,j.StartedAt,j.FinishedAt,fileCount=j.Files.Count,cancellable=(j.Kind is "video" or "image")&&j.Item is not null||j.Kind is "audio" or "analysis" or "palette" or "super-resolution"||j==_thumbnailRecord||j==_networkPreviewRecord,retryable=(j.Kind is "video" or "image")&&j.Item is not null};
+ private object JobSummary(BackgroundJob j)=>new{j.Id,j.Kind,j.Title,j.LocalizedTitles,j.ItemId,j.Status,j.Progress,j.Fraction,j.Error,j.Output,webPreview=CanPreviewWebWallpaper(j),j.CreatedAt,j.StartedAt,j.FinishedAt,fileCount=j.Files.Count,cancellable=(j.Kind is "video" or "image")&&j.Item is not null||j.Kind is "audio" or "analysis" or "palette" or "super-resolution"||j==_thumbnailRecord||j==_networkPreviewRecord,retryable=(j.Kind is "video" or "image")&&j.Item is not null};
  private IEnumerable<object> TaskSummaries()=>Jobs.Select(JobSummary).Concat(Online.Jobs.Select(j=>(object)new{id="download:"+j.Id,kind="download",title=j.Title,key=j.Plan.Key,libraryId=j.LibraryId,itemId=j.LibraryId,status=j.Status,progress=$"{j.CompletedFiles}/{j.TotalFiles} · {j.DownloadedBytes/1048576d:F1} MiB",error=j.Error,output=j.Status=="completed"?j.Plan.Destination:null,createdAt=j.CreatedAt,startedAt=(DateTimeOffset?)null,finishedAt=(DateTimeOffset?)null,fileCount=j.CompletedFiles}));
  private void SendTasks(bool force=false){var now=Environment.TickCount64;var lifecycle=string.Join('|',Jobs.Select(j=>j.Id+":"+j.Status).Concat(Online.Jobs.Select(j=>"download:"+j.Id+":"+j.Status)));if(!force&&lifecycle==_lastTaskLifecycle&&now-_lastTaskPush<300)return;_lastTaskLifecycle=lifecycle;_lastTaskPush=now;Settings?.PostMessage(new{type="tasks.state",items=TaskSummaries(),performance=Performance});}
  private BackgroundJob BeginRecordedTask(string kind,string title,JsonObject? parameters=null){var j=new BackgroundJob{Kind=kind,Title=title,Status="running",StartedAt=DateTimeOffset.Now,Parameters=parameters??new()};Jobs.Add(j);PersistTasks();SendTasks(true);return j;}
@@ -128,9 +130,10 @@ public sealed partial class AppRuntime
    var id=value.GetProperty("id").GetString()??"";
    if(id.StartsWith("download:")){var download=Online.Jobs.First(j=>j.Id==id[9..]);if(command=="tasks.detail")Settings?.PostMessage(new{type="tasks.detail",job=new{id,kind="download",title=download.Title,key=download.Plan.Key,libraryId=download.LibraryId,status=download.Status,progress=download.CurrentFile,error=download.Error,output=download.Plan.Destination,createdAt=download.CreatedAt,parameters=download.Plan,files=download.Plan.Files.Select(f=>f.Relative)}});else if(command=="tasks.cancel")Online.Control(download.Id,"cancel");else if(command=="tasks.retry")Online.Control(download.Id,"retry");SendTasks(true);return true;}
    var job=Jobs.First(j=>j.Id==id);
-   if(command=="tasks.detail")Settings?.PostMessage(new{type="tasks.detail",job=new{job.Id,job.Kind,job.Title,job.ItemId,job.Status,job.Progress,job.Error,job.Output,job.Files,job.CreatedAt,job.StartedAt,job.FinishedAt,parameters=job.Parameters,resource=job.Item?.ResourceDirectory,result=job.Result}});
+   if(command=="tasks.detail")Settings?.PostMessage(new{type="tasks.detail",job=new{job.Id,job.Kind,job.Title,job.LocalizedTitles,job.ItemId,job.Status,job.Progress,job.Error,job.Output,job.Files,job.CreatedAt,job.StartedAt,job.FinishedAt,parameters=job.Parameters,resource=job.Item?.ResourceDirectory,result=job.Result}});
    else if(command=="tasks.cancel"){if(job.Kind=="thumbnail"){_thumbnailStopped=true;_thumbnailQueue.Clear();_thumbnailPriority.Clear();_thumbnailCancellation?.Cancel();}else if(job.Kind=="network-preview"){_networkPreviewPaused=true;_networkPreviews.Clear();_networkPreviewCancellation?.Cancel();}else CancelJob(job);}
    else if(command=="tasks.retry"&&job.Item is not null&&(job.Kind is "video" or "image")&&!job.IsActive){job.Status="queued";job.Error=null;job.FinishedAt=null;if((string?)job.Parameters["target"]!="lively"||!File.Exists(job.Output)){job.Output=null;job.Files.Clear();}job.Progress="等待重试";PersistTasks();PumpExports();}
+   else if(command=="tasks.previewWeb"&&CanPreviewWebWallpaper(job))PreviewWebWallpaper(job.Output!);
    else if(command=="tasks.openOutput"&&job.Output is{} path&&Directory.Exists(Path.GetDirectoryName(path))){var folder=Directory.Exists(path)?path:Path.GetDirectoryName(path)!;Process.Start(new ProcessStartInfo(folder){UseShellExecute=true});}
   }catch(Exception e){Settings?.PostMessage(new{type="tasks.error",error=e.Message});}return true;
  }

@@ -14,7 +14,7 @@ import {installViewControls,clampViewScale,setViewScaleRange,viewScaleLimits,cam
 import { Logger } from "./logger.js";
 import { fetchJson, deferred } from "./utils.js";
 import { analyzeModel } from "./model-analyzer.js";
-import { loadInteractionConfig } from "./interaction-config.js";
+import { collectHitAreas, loadInteractionConfig } from "./interaction-config.js";
 import { HitTester } from "./hit-tester.js";
 import { InteractionResolver } from "./interaction-resolver.js";
 import { MotionRunner } from "./motion-runner.js";
@@ -27,7 +27,7 @@ import { Live2DRenderer } from "./live2d-renderer.js";
 import { DragController } from "./drag-controller.js";
 import { BehaviorState } from "./behavior-state.js";
 import { MotionDefaults } from "./motion-defaults.js";
-import { animationCatalog } from "./animation-catalog.js";
+import { animationCatalog, animationLabel } from "./animation-catalog.js";
 import { FocusController } from "./focus-controller.js";
 import { AudioController } from "./audio-controller.js";
 import { AutoPoses } from "./auto-poses.js";
@@ -42,12 +42,14 @@ import { PhysicsInputBridge } from './physics-input-bridge.js';
 import { installParameterRepeat } from './parameter-repeat.js';
 import { BackgroundAudio } from "./background-audio.js";
 import { Subtitles } from "./subtitles.js";
-import { mergeDialogue } from "./dialogue.js";
+import { mergeDialogue, actionDialogue } from "./dialogue.js";
 import { IdleChatter } from "./idle-chatter.js";
+import { createWallpaperDetails } from "./wallpaper-details.js";
+import { guideClickRules, isLatchedGuideSwitch, variableSwitches } from "./variable-switches.js";
 
 const logger = new Logger(90);
 const ready = deferred();
-const hostBridge = window.chrome?.webview || null;
+const hostBridge = host.webExport ? window.__ALW_WEB_BRIDGE__ : window.chrome?.webview || null;
 const preferencesKey = `alw.preferences.v1:${host.resource?.id || wallpaperId}`;
 function savePreferences() {
   if(host.preview)return;
@@ -95,6 +97,13 @@ const alw = {
 };
 alw.settingsObserved=host.settingsObserved!==false;
 window.__ALW__ = alw;
+const wallpaperDetails = createWallpaperDetails({
+  host, bridge:hostBridge, state:() => ({
+    sceneId:alw.engine?.state.idlePoseId,
+    motion:alw.engine?.runner.active?.group,
+    paused:alw.renderer?.pausedState,
+  }),
+});
 
 applyBodyMode();
 
@@ -102,6 +111,7 @@ function postHost(message) {
   try { hostBridge?.postMessage(message); } catch (_) {}
 }
 const motionProgress=motionProgressReporter(host.resource?.id,postHost,()=>alw.engine?.runner.timeline()??null);
+let variableLocationSearch;
 
 // The Live2D surface never renders logs. Every entry goes to the browser
 // console and to the host so the independent Settings window can display it.
@@ -142,7 +152,8 @@ function sendHostStatus(force = false) {
     errors: alw.config.errors || [],
     warnings: alw.config.warnings || []
   } : null;
-  postHost({ type: "live2d.status", status: { mode: host.mode, wallpaperId, title: alw.wallpaper?.title || wallpaperId, engine: status, model: alw.renderer?.metrics(), settings, config } });
+  const variables = alw.variables ? {itemId:host.resource.id, ...alw.variables.snapshot()} : null;
+  postHost({ type: "live2d.status", status: { mode: host.mode, wallpaperId, title: alw.wallpaper?.title || wallpaperId, engine: status, model: alw.renderer?.metrics(), settings, config, variables } });
 }
 
 function setLoadingText(text) {
@@ -165,6 +176,7 @@ function updateStatus(status) {
 }
 
 function bindShortcuts() {
+  if (host.webExport) return;
   window.addEventListener("keydown", (event) => {
     if (event.target && /input|textarea|select/i.test(event.target.tagName)) return;
     if (event.key === "g" || event.key === "G") {
@@ -187,6 +199,56 @@ function bindShortcuts() {
   }
 }
 
+async function goToVariablePose(target) {
+  const {engine, renderer} = alw;
+  const {sceneId, idlePoseId} = engine.context();
+  if (sceneId!==target.sceneId || idlePoseId!==target.poseId || engine.pending) {
+    if (renderer.pausedState) alw.setPaused(false);
+    await engine.enterScene(target.sceneId,{idlePose:target.poseId, reason:'variable goto', fadeIn:0});
+  }
+  if (!target.opener) return;
+  function clickableRule(step) {
+    const hit = alw.config.find(engine.context(), step.area);
+    const rule = hit && engine.selectResourceRule(guideClickRules(hit));
+    return rule?.id === step.ruleId && isLatchedGuideSwitch(rule) && alw.getSafePoint(step.area) ? rule : null;
+  }
+
+  async function applyStep(step, rule) {
+    if (renderer.pausedState) alw.setPaused(false);
+    const result = await engine.executeResourceRule(rule, {switchValue:step.value});
+    return result.result === 'SUCCESS';
+  }
+
+  let opened = false;
+  const deadline = performance.now() + 6000;
+  const closed = new Set();
+  while (performance.now() < deadline) {
+    if (alw.disposed || engine.state.sceneId!==target.sceneId || engine.state.idlePoseId!==target.poseId)
+      return;
+    if (!engine.runner.isTransitioning && !engine.pending) {
+      if (alw.getSafePoint(target.area)) return;
+      if (!opened) {
+        const opener = clickableRule(target.opener);
+        if (opener) {
+          opened = await applyStep(target.opener, opener);
+        } else {
+          for (const blocker of target.blockers) {
+            const state = engine.behavior.rules.find(rule => rule.spec.id === blocker.ruleId);
+            if (!state || closed.has(blocker.ruleId) || state.target !== blocker.openValue) continue;
+            const rule = clickableRule(blocker);
+            if (rule && await applyStep(blocker, rule)) {
+              closed.add(blocker.ruleId);
+              break;
+            }
+          }
+        }
+      }
+    }
+    await new Promise(resolve=>setTimeout(resolve,32));
+  }
+  throw Error('The guide opener is unavailable in the target pose');
+}
+
 async function handleHostCommand(message) {
   if (!message || message.type !== "runtime.command") return;
   const command = String(message.command || "");
@@ -196,6 +258,43 @@ async function handleHostCommand(message) {
     if(command==='flow.image'){alw.flow?.image(value);return;}
     if(command==='flow.observe'){alw.flow?.observe(value);return;}
     if(command==='flow.go'){await alw.flow?.go(value);return;}
+    if(command==='variable.index'){
+      if(alw.variables && value?.itemId===host.resource.id){
+        alw.variables.setIndex(value.index ?? null);
+        sendHostStatus(true);
+      }
+      return;
+    }
+    if(command==='variable.locations'){
+      if(!alw.variables || value?.itemId!==host.resource.id || typeof value.name!=='string' || typeof value.request!=='string')return;
+      const targets=alw.variables.locations(value.name);
+      variableLocationSearch={request:value.request,name:value.name};
+      postHost({type:'variable.locations',itemId:host.resource.id,request:value.request,targets});
+      return;
+    }
+    if(command==='variable.goto'){
+      if(!alw.variables || value?.itemId!==host.resource.id || value.request!==variableLocationSearch?.request)return;
+      const target=alw.variables.locations(variableLocationSearch.name).find(row=>row.sceneId===value.sceneId && row.poseId===value.poseId);
+      if(!target)return;
+      try{
+        await goToVariablePose(target);
+      }catch(error){
+        logger.warn('Variable scene jump failed',String(error));
+        postHost({type:'variable.goto.result',itemId:host.resource.id,error:'无法跳转到该互动场景。'});
+      }
+      return;
+    }
+    if(command==='variable.toggle'){
+      if(alw.variables && value?.itemId===host.resource.id && typeof value.name==='string' &&
+          typeof value.enabled==='boolean' && alw.variables.toggle(value.name, value.enabled)){
+        if(alw.renderer.pausedState){
+          alw.model.internalModel.update(0,alw.model.elapsedTime);
+          alw.renderer.app.renderer.render(alw.renderer.app.stage);
+        }
+        sendHostStatus(true);
+      }
+      return;
+    }
     if(command==='motion.progress.observe'){if(!host.preview)motionProgress.observe(value);return;}
     if(command==='motion.seek'){
       if(!host.preview&&value?.itemId===host.resource?.id&&Number.isSafeInteger(value.reply)){
@@ -280,7 +379,7 @@ async function handleHostCommand(message) {
       await alw.engine.startIdle(alw.engine.state.idlePoseId, { reason: 'costume version' });
     } else if (command === "set.fit" && alw.renderer) {
       alw.renderer.wallpaper.fit = ['game', 'cover', 'contain','width','height'].includes(value) ? value : 'game';
-      alw.renderer.wallpaper.scale=1;
+      if (!host.webExport) alw.renderer.wallpaper.scale=1;
       alw.renderer.resize();
     } else if (command === "set.wheelZoom" || command === "set.dragPan") {
       alw.renderer.wallpaper[command.slice(4)]=Boolean(value);if(!value)alw.viewControls?.cancel();
@@ -705,6 +804,7 @@ function bindTestApi() {
     alw.disposed = true;
     try { if (alw.uiTimer) clearInterval(alw.uiTimer); } catch (_) {}
     clearTimeout(alw.thumbnailTimer);
+    wallpaperDetails?.dispose();
     try { alw.engine?.runner?.dispose(); } catch (_) {}
     try { alw.behavior?.unbind(); } catch (_) {}
     try { alw.motionDefaults?.dispose(); } catch (_) {}
@@ -748,7 +848,7 @@ async function boot() {
         if (typeof preferences[key] === "number" && Number.isFinite(preferences[key])) wallpaper[key] = Math.max(min, Math.min(max, preferences[key]));
       }
     }
-    document.title = wallpaper.title || `AzurLane Wallpaper · ${wallpaperId}`;
+    document.title = (host.webExport && host.resource?.name) || wallpaper.title || `AzurLane Wallpaper · ${wallpaperId}`;
 
     setLoadingText("读取 model3.json / hits.json");
     const [model3, hits] = await Promise.all([
@@ -780,13 +880,7 @@ async function boot() {
     const model = await renderer.load(model3Url);
     alw.model = model;
     alw.core = model.internalModel.coreModel;
-    // Exported model3 hit IDs are authoritative; downloaded models need not
-    // carry the old local extractor's numeric hits.json helper.
-    for(const hit of model3.HitAreas||[]){const index=alw.core.getDrawableIndex(hit.Id);if(index>=0)hits[hit.Name]=index;}
-    // Older exported model3 files omit HitAreas. These exact Touch drawable
-    // IDs are the same source objects registered by the reference viewer.
-    // The existing authored/context resolver still decides when they are live.
-    for(const id of alw.core._model.drawables.ids){if(!/^Touch(?:Head|Body|Special|Idle\d+|Drag\d+)$/.test(id))continue;const area=id.slice(5);if(hits[area]===undefined)hits[area]=alw.core.getDrawableIndex(id);}
+    collectHitAreas(model3, alw.core, hits);
     installParameterRepeat(alw.core);
 
     const runner = new MotionRunner(model, logger);
@@ -805,8 +899,8 @@ async function boot() {
     runner.animator = await fetchJson(new URL(animatorFile, new URL(model3Url, location.href)).href).catch(() => null);
     await runner.startEffect();
     const audioUrl = new URL(host.resource?.audioUrl || 'audio.json', new URL(model3Url, location.href));
-    const audioManifest = await fetchJson(audioUrl.href).catch(() => null);
-    await mergeDialogue(audioManifest,host.resource?.dialogueUrl);
+    const audioManifest = host.webExport && !host.resource.audioUrl ? null : await fetchJson(audioUrl.href).catch(() => null);
+    await mergeDialogue(audioManifest,host.resource?.dialogueUrl,{embedded:host.webExport});
     alw.audio = new AudioController({ manifest: audioManifest, baseUrl: audioUrl.href, runner, logger,
       volume: Number.isFinite(preferences.voiceVolume) ? preferences.voiceVolume : .5,variant:preferences.voiceVariant });
 
@@ -816,6 +910,7 @@ async function boot() {
     const analysis = await analyzeModel({ model3, model3Url, core: alw.core, hits, interactions: null });
     alw.analysis = analysis;
     alw.animations = animationCatalog(analysis.groups);
+    if (host.webExport) alw.getAnimationLabel = animationLabel;
     alw.motionDefaults = new MotionDefaults({ model, runner, analysis,partDefaults:alw.layers.initialParts });
     alw.layers.onPartsRestored=ids=>{const restored=new Set(ids);for(const channel of alw.motionDefaults.channels)if(channel.type===2&&restored.has(channel.id))channel.release=null;};
     logger.ok("MODEL ANALYSIS complete", {
@@ -894,6 +989,10 @@ async function boot() {
     runner.onPlayed = group => {
       if(alw.recording)alw.recorded.push(group);
       alw.audio.onAction(group);
+      if (host.webExport && !/^idle\d*$/.test(group)) {
+        const {line,texts}=actionDialogue(alw.audio,group);
+        alw.subtitles.showText(!alw.audio.enabled || !line?.file ? texts : null);
+      }
       alw.chatter.onAction(group);
     };
     engine.onResourceAction = () => alw.clampPointerCooldowns?.();
@@ -905,7 +1004,9 @@ async function boot() {
     engine.attachSession(alw.sessionController);
     let updatingEngine = false;
     renderer.onTick = () => {
+      wallpaperDetails?.frame();
       alw.updatePointerClicks?.();
+      alw.guide?.draw();
       alw.audio?.update();
       alw.subtitles?.update();
       if(alw.layers?.highlight)alw.layers.drawHighlight();
@@ -922,7 +1023,13 @@ async function boot() {
       model, core: alw.core, hits, config, canvas, cdi3
     });
     alw.hitTester = hitTester;
+    if (host.resource?.id && !host.preview && !host.webExport)
+      alw.variables = variableSwitches({
+        config, engine, parameterRanges:analysis.inventory.parameterRanges,
+        poseLabel:id=>/^idle\d*$/.test(id) ? animationLabel(id, host.language) : engine.pose(id)?.label || id,
+      });
     alw.focus = new FocusController({ model, skin: config.config.skin,
+      eyeFrame: () => hitTester.eyeFrame(),
       headBounds: () => hitTester.screenBoundsFor({ hitArea: 'Head' }),
       enabled: () => alw.mouseFollow && !engine.pending && !alw.drags.active && !alw.behavior.ignoreReact });
     renderer.beforeTick = dt => alw.focus.update(dt);
@@ -962,6 +1069,7 @@ async function boot() {
       return name?`${area} · ${ids[name]!==undefined?'#'+ids[name]+' ':''}${name}`:area;
     };
     alw.guide = guide;
+    runner.onStarting = () => guide.draw();
 
     alw.layerPicking=installLayerPicking({canvas,resource:host.resource,post:postHost,pick:(x,y)=>{
       const p=alw.hitTester.toModelPoint(x,y),orders=alw.core._model.drawables.renderOrders,rows=[];
@@ -985,6 +1093,7 @@ async function boot() {
     bindTestApi();
     bindHostCommands();
 
+    if (host.webExport && host.resource.initialPose && engine.pose(host.resource.initialPose)) engine.state.idlePoseId = host.resource.initialPose;
     await engine.init();
     if (!isTest && runner.manager.definitions.login?.length) {
       await engine.playTransient('login', { reason: 'startup', bypassGate: true });
@@ -1003,7 +1112,7 @@ async function boot() {
     // metrics, active set, FPS) without rendering any text on the character.
     let lastHostPush = 0;
     if(!host.preview)alw.uiTimer = setInterval(() => {
-      alw.guide?.draw();
+      if (renderer.pausedState) alw.guide?.draw();
       motionProgress.update();
       const now = performance.now();
       if (alw.settingsObserved && !alw.viewControls?.dragging && now - lastHostPush > 1000) {
@@ -1016,7 +1125,8 @@ async function boot() {
     logger.ok("READY", { wallpaperId, mode: host.mode, model: model3Url });
     if(alw.blackMaskPrefs.hideBlackMasks&&!host.preview)void alw.blackMasks.detect();
     alw.thumbnailReady=true;
-    if(!host.preview)postHost({ type: "live2d.ready", useRequest:host.useRequest, animations:alw.animations.map(a=>a.id) });
+    wallpaperDetails?.ready();
+    if(!host.preview)postHost({ type: "live2d.ready", itemId:host.resource?.id, useRequest:host.useRequest, animations:alw.animations.map(a=>a.id) });
     if(host.resource?.id && !host.resource.hasThumbnail && !host.preview)alw.thumbnailTimer=setTimeout(()=>{
       if(alw.disposed)return;
       try {

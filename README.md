@@ -2,9 +2,9 @@
 
 **集中浏览碧蓝航线插画、动态立绘与 Live2D，按需获取，制作自己的壁纸。**
 
-[下载 1.3.1 便携版](https://github.com/zhichelong/AzurLaneWallpaper/releases/latest) · [English](README.en.md) · [界面预览](#界面预览) · [构建与运行](BUILDING.md) · [更新记录](CHANGELOG.md)
+[下载 1.3.2 便携版](https://github.com/zhichelong/AzurLaneWallpaper/releases/latest) · [English](README.en.md) · [界面预览](#界面预览) · [构建与运行](BUILDING.md) · [更新记录](CHANGELOG.md)
 
-Windows x64 · 1.3.1 · 2026-12-27
+Windows x64 · 1.3.2 · 2027-01-02
 
 ![AzurLane Wallpaper：图片、Spine 与 Live2D](media/overview.svg)
 
@@ -27,7 +27,7 @@ AzurLane Wallpaper 将《碧蓝航线》的**角色插画、换装立绘、Spine
 
 本项目为独立的第三方社区工具。在线内容依赖社区资源服务，仓库不附带游戏素材；相关来源和许可说明见[在线来源](#在线来源)及[项目与素材说明](#项目与素材说明)。
 
-1.3.1 新增 GitHub 应用内更新、自定义程序光标与海浪 A 图标。可在「设置 → 个性化」管理光标和切换旧版图标。
+1.3.2 新增「导出为 web…」（测试），支持普通 Web、Lively 和 Wallpaper Engine。Live2D 变量页可切换开关并跳转对应场景。
 
 ## 可以做什么
 
@@ -60,10 +60,10 @@ Live2D 视频还可选择保留入场动画、应用当前交互状态及贴图�
 
 面向 **Windows x64**。完整便携包采用自包含 .NET 10、固定版 WebView2 和媒体工具；用户不需要 .NET SDK 或 Chrome。需要能够使用 WebGL 的显卡驱动。NVENC 选项需要对应 NVIDIA 编码硬件；软件编码不要求 NVIDIA。具体最低 Windows Build、GPU 型号及显存需求尚未形成完整验证矩阵。
 
-1. 将 [1.3.1 便携版](https://github.com/zhichelong/AzurLaneWallpaper/releases/tag/v1.3.1)完整解压，运行 `AzurLaneWallpaper.exe`。
+1. 将 [1.3.2 便携版](https://github.com/zhichelong/AzurLaneWallpaper/releases/tag/v1.3.2)完整解压，运行 `AzurLaneWallpaper.exe`。
 2. 在“壁纸 / 添加”中扫描或导入已经组织好的本地资源，或刷新在线目录后选择下载。
 3. 调整画面、图层和播放选项；在“工具 / 导出”中保存图片/视频，任务页查看后台进度。
-4. 从旧版升级到 1.3.1 时，先关闭旧程序，把 `root/` 移到新版 EXE 旁。外部资源留在原处。安装 1.3.1 后，可通过「设置 → 关于」检查后续更新。
+4. 手动升级前关闭旧程序，把 `root/` 移到新版 EXE 旁。外部资源留在原处。支持应用内更新的版本可在「设置 → 关于」检查更新。
 
 默认个人数据目录：`root/`。图片输出到 `root/Screenshots/`，视频输出到 `root/Video/`。这些文件均不属于源码仓库。
 
@@ -87,7 +87,7 @@ Live2D 视频还可选择保留入场动画、应用当前交互状态及贴图�
 - 图片需要可识别的布局/清单；不是任意文件夹的通用相册。普通视频文件不作为资源库对象扫描。
 - 当前视频导出是 MP4，不提供透明通道视频；需要黑底或补充背景。
 - 程序退出会中断导出，重启后可重新加入队列；不是跨重启逐帧续编码。
-- 没有内置程序自动升级或安装器；关于页提供 GitHub 项目与[发行版](https://github.com/zhichelong/AzurLaneWallpaper/releases)入口，并保留固定[更新页面](https://t.me/s/Picture12Ks/267)。
+- 程序以便携包发布，支持从 GitHub 下载并安装更新。关于页提供[发行版](https://github.com/zhichelong/AzurLaneWallpaper/releases)与固定[更新页面](https://t.me/s/Picture12Ks/267)入口。
 
 ## 技术与源码结构
 

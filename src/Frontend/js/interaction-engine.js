@@ -73,7 +73,7 @@ export class InteractionEngine {
     return this.startIdle(this.state.idlePoseId, { fadeIn: 0.6, reason: "init" });
   }
 
-  async startIdle(poseId, { fadeIn = 0.3, reason = "idle" } = {}) {
+  async startIdle(poseId, { fadeIn = 0.3, immediate = false, reason = "idle" } = {}) {
     const pose = this.pose(poseId);
     if (!pose) throw new Error(`Unknown idle pose '${poseId}'`);
     const revision = ++this.sequence;
@@ -88,6 +88,7 @@ export class InteractionEngine {
       loop: pose.loop !== false,
       priority: PRIORITY.IDLE,
       fadeIn,
+      immediate,
       fadeOut: 0.2,
       speed: pose.speed || 1
     });
@@ -96,7 +97,7 @@ export class InteractionEngine {
     this.emit();
   }
 
-  async switchIdlePose(target, { transition = null, reason = "switchIdlePose" } = {}) {
+  async switchIdlePose(target, { transition = null, reason = "switchIdlePose", preserveSwitches = true } = {}) {
     const pose = this.pose(target);
     if (!pose) throw new Error(`Unknown idle pose '${target}'`);
     const previous = this.state.idlePoseId;
@@ -110,7 +111,7 @@ export class InteractionEngine {
         ? candidates.find(s => actions(s).includes("touch_idle") || actions(s).includes("touch_idle0"))
         : candidates.find(s => actions(s).includes(`touch_idle${index}`))
           || candidates.find(s => actions(s).some(a => /^touch_idle\d*$/.test(a || ""))) || candidates[0];
-      if (entry) return this.executeResourceRule(entry, { targetIdle: index, bypassGate: true });
+      if (entry) return this.executeResourceRule(entry, { targetIdle: index, bypassGate: true, preserveSwitches });
       if(index===0&&target===this.config.defaultState.idlePose) this.behavior?.activate({enable:[],ignore:[]});
     }
     // The target state is committed immediately. A transition must never
@@ -125,6 +126,7 @@ export class InteractionEngine {
         kind: "transition",
         targetPoseId: target,
         reason,
+        preserveSwitches,
         fadeIn: 0.2,
         fadeOut: 0.2
       });
@@ -144,7 +146,8 @@ export class InteractionEngine {
     priority = "normal",
     targetIdle = null,
     reason = "transientMotion",
-    bypassGate = false
+    bypassGate = false,
+    preserveSwitches = false
   } = {}) {
     if (!bypassGate && this.behavior && !this.behavior.allows(motion)) return { result: "REJECTED_STATE", motion };
     if (this.pending) {
@@ -182,6 +185,8 @@ export class InteractionEngine {
       targetPoseId: targetIdle == null ? null : this.state.idlePoseId,
       priority,
       reason,
+      preserveSwitches,
+      keepPose: targetIdle == null && returnTo === "currentState",
       fadeIn: 0.25,
       fadeOut: 0.2
     });
@@ -201,6 +206,8 @@ export class InteractionEngine {
     targetPoseId = null,
     priority = "normal",
     reason = "oneShot",
+    preserveSwitches = false,
+    keepPose = false,
     fadeIn = 0.25,
     fadeOut = 0.2
   }) {
@@ -208,6 +215,8 @@ export class InteractionEngine {
     const active = await this.runner.play(group, {
       loop: false,
       priority: normalizePriority(priority),
+      preserveSwitches,
+      keepPose,
       fadeIn,
       fadeOut
     });
@@ -233,7 +242,7 @@ export class InteractionEngine {
     return active;
   }
 
-  async enterScene(sceneId, { idlePose = null, transition = null, reason = "enterScene" } = {}) {
+  async enterScene(sceneId, { idlePose = null, transition = null, fadeIn = 0.25, reason = "enterScene" } = {}) {
     const scene = this.scene(sceneId);
     if (!scene) throw new Error(`Unknown scene '${sceneId}'`);
     const targetPose = idlePose || scene.idlePoses?.[0] || this.state.idlePoseId;
@@ -255,7 +264,7 @@ export class InteractionEngine {
         fadeOut: 0.2
       });
     } else {
-      await this.startIdle(targetPose, { fadeIn: 0.25, reason });
+      await this.startIdle(targetPose, { fadeIn, immediate:fadeIn === 0, reason });
     }
     this.logger.ok(`SCENE_CHANGED ${previousScene} -> ${sceneId}`, {
       idlePose: `${previousPose} -> ${targetPose}`,
@@ -383,7 +392,7 @@ export class InteractionEngine {
       || (interaction.effect.rules||[interaction.effect.rule]).some(spec=>this.matchesRuleCondition(spec));
   }
 
-  async executeResourceRule(spec, { targetIdle = undefined, bypassGate = false, stepIndex = undefined } = {}) {
+  async executeResourceRule(spec, { targetIdle = undefined, bypassGate = false, stepIndex = undefined, preserveSwitches = false, switchValue } = {}) {
     const origin = !bypassGate && this.onFlowRoute ? this.context() : null;
     const trigger = spec.trigger || {};
     if(!bypassGate && !this.matchesRuleCondition(spec))return {result:'CONDITION_UNMET'};
@@ -417,7 +426,7 @@ export class InteractionEngine {
       result={result:'SUCCESS'};
     } else if (action) {
       result = await this.playTransient(action, { targetIdle: idle,
-        priority: step.focus || trigger.focus ? "force" : "normal", bypassGate });
+        priority: step.focus || trigger.focus ? "force" : "normal", bypassGate, preserveSwitches });
     } else if (idle !== undefined) {
       const target = idle === 0 ? this.config.defaultState.idlePose : `idle${idle}`;
       if (!this.pose(target)) return { result: "UNKNOWN_TARGET_IDLE", targetIdle: idle };
@@ -431,7 +440,7 @@ export class InteractionEngine {
       }
       if (list?.length) cursor.set(spec.id, (position + 1) % list.length);
       if(trigger.type===6){this.behavior?.setCycle(spec,list?.length?(position+1)%list.length:0);}
-      this.behavior?.setTarget(spec, trigger.target);
+      this.behavior?.setTarget(spec, trigger.target, { preserveSwitches, switchValue });
       this.behavior?.activate(spec);
       if (spec.part && ![4,6,10,13,16].includes(trigger.type)) this.behavior?.notify(2, spec.part);
       if (origin && spec.part) this.onFlowRoute(origin, {
@@ -520,7 +529,7 @@ export class InteractionEngine {
         targetIdle: effect.targetIdle ?? interaction.targetIdle ?? null
       });
     } else if (effect.type === "switchIdlePose") {
-      result = await this.switchIdlePose(effect.target, { transition: effect.transition || null });
+      result = await this.switchIdlePose(effect.target, { transition: effect.transition || null, preserveSwitches: false });
     } else if (effect.type === "appearanceToggle") {
       result = this.toggleAppearance(effect.key);
     } else if (effect.type === "enterScene") {

@@ -1,3 +1,5 @@
+import { animationLabel } from './animation-catalog.js';
+
 // The graph records the running model. Exports and preview workers never visit nodes.
 export function installFlow(alw,host,post) {
  if(host.preview||!host.resource?.id)return {dispose(){},observe(){}};
@@ -13,13 +15,14 @@ export function installFlow(alw,host,post) {
  const poseKey=(scene,pose)=>JSON.stringify(['pose',scene,pose]);
  const motionKey=motion=>JSON.stringify(['motion',motion]);
  const label=id=>alw.animations.find(item=>item.id===id)?.label||config.idlePoses[id]?.label||id;
+ const labels=id=>Object.fromEntries(['zh-CN','en','ja'].map(language=>[language,animationLabel(id,language)]));
  for(const [scene,info]of Object.entries(config.scenes||{}))for(const pose of info.idlePoses||[]){
-  if(config.idlePoses[pose]){const id=poseKey(scene,pose);poses.set(id,{id,type:'pose',scene,target:pose,label:label(pose)});}
+  if(config.idlePoses[pose]){const id=poseKey(scene,pose);poses.set(id,{id,type:'pose',scene,target:pose,label:label(pose),labels:labels(pose)});}
  }
  const defaultId=poseKey(config.defaultState.scene,config.defaultState.idlePose);
  function addMotion(motion){
   if(!motion||motion==='idle'||!registered.has(motion)||config.idlePoses[motion])return;
-  const id=motionKey(motion);motions.set(id,{id,type:'motion',target:motion,label:label(motion)});
+  const id=motionKey(motion);motions.set(id,{id,type:'motion',target:motion,label:label(motion),labels:labels(motion)});
  }
  for(const scene of Object.keys(config.scenes||{}))for(const interaction of alw.config.listAll(scene)){
   const effect=interaction.effect||{};

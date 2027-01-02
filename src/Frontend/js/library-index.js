@@ -125,6 +125,7 @@ globalThis.ResourceCatalogIndex=class {
   if(sort==='used')return row.locals.length?row.locals.reduce((n,i)=>n+(i.usageSeconds||0),0):null;
   if(sort==='poses')return local?.poseCount??null;
   if(sort==='drags')return local?.dragActionCount??null;
+  if(sort==='booleanInteractions')return local?.kind==='live2d' ? local.booleanInteractionCount??null : null;
   if(sort==='visited'){const values=row.locals.map(i=>Date.parse(i.lastViewedAt||i.lastAccess||'')).filter(Number.isFinite);return values.length?Math.max(...values):null;}
   return row.title;
  }
@@ -164,7 +165,7 @@ globalThis.ResourceCatalogIndex=class {
    if(sort==='name')return Object.hasOwn(this.dateGroups,group)?g.date??null:group==='rarity'&&g.rank?null:g.label;
    const values=g.rows.map(row=>this.metric(row,sort,edition,ranks,filters?.palette)).filter(v=>v!=null);
    if(!values.length)return null;
-   if(['size','used','poses','drags'].includes(sort))return values.reduce((n,v)=>n+v,0);
+   if(['size','used','poses','drags','booleanInteractions'].includes(sort))return values.reduce((n,v)=>n+v,0);
    return values.reduce((first,value)=>metricSort(first,value)>0?value:first);
   };
   const groups=[...buckets.values()].sort((a,b)=>{

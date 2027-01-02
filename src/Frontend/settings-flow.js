@@ -1,6 +1,10 @@
 window.createFlowPanel=({currentItem,send,pageHead})=>{
   const $=selector=>document.querySelector(selector);
   const t=key=>AppI18n.translate(key);
+  const nodeLabel=node=>{
+    const localized=node.labels?.[AppI18n.language];
+    return localized && localized!==node.target ? localized : node.label;
+  };
   const colors={known:'#a8d6ff',unknown:'#9ba7b9',current:'#f0cc8d',related:'#d7ecff'};
   const cameras=new Map(),branches=new Map(),placements=new Map(),cards=new Map(),pathCache=new Map();
   let model,graph,shown,nodeById,routeById,reachable,shapeKey,viewKey,observer,frame;
@@ -117,7 +121,7 @@ window.createFlowPanel=({currentItem,send,pageHead})=>{
     const record=cardFor(id),node=nodeById.get(id),point=positions.get(id),visit=model.visits[id];
     const seen=Boolean(visit),kind=status(id);
     const root=id===model.defaultId,isCurrent=id===model.current;
-    const label=t(node.label);
+    const label=nodeLabel(node);
     record.element.dataset.status=kind;record.element.dataset.visited=String(seen);
     record.element.classList.toggle('current',isCurrent);
     record.element.classList.toggle('flow-root',root);
@@ -127,7 +131,7 @@ window.createFlowPanel=({currentItem,send,pageHead})=>{
     record.name.textContent=label;
     const url=visit?.image??null;
     record.tag.textContent=kind==='playing'?t('正在播放'):root?t('起点'):t(seen?'已探索':'未探索');
-    record.placeholder.textContent=t(node.type==='pose'?'姿态':'动作');
+    record.placeholder.textContent=t(node.type==='pose'?'姿态节点':'动作节点');
     record.placeholder.hidden=Boolean(url);
     if(record.url!==url){
       record.image.querySelector('img')?.remove();record.url=url;
@@ -251,8 +255,8 @@ window.createFlowPanel=({currentItem,send,pageHead})=>{
   }
   function gesture(edge){
     if(edge.gesture==='automatic')return t('动作结束后切换姿态');
-    const label={hold:'长按',drag:'拖动',click:'点击'}[edge.gesture]||'点击';
-    return t(label)+' · '+edge.trigger;
+    const template={hold:'长按 · {guide}',drag:'拖动 · {guide}',click:'点击 · {guide}'}[edge.gesture]||'点击 · {guide}';
+    return AppI18n.format(template,{guide:edge.trigger});
   }
   function connectionStats(id,edges,direction){
     const incoming=direction==='in';
@@ -272,14 +276,16 @@ window.createFlowPanel=({currentItem,send,pageHead})=>{
     if(!node){aside.textContent=t('正在读取流程…');return;}
     const visit=model.visits[id],kind=status(id);
     const heading=make('div','flow-detail-heading');
-    heading.append(make('h2',null,t(node.label)),make('span','flow-detail-state',t(stateText[kind])));
+    const name=make('h2',null,nodeLabel(node));
+    name.dataset.i18nIgnore='';
+    heading.append(name,make('span','flow-detail-state',t(stateText[kind])));
     const picture=make('div','flow-inspector-image');
     if(visit?.image){
       const img=new Image();img.src=visit.image;img.alt='';picture.append(img);
     }else picture.append(make('span',null,t(visit?'预览待生成':'探索后解锁预览')));
     const route=routeById.get(selectedEdge);
     const facts=make('div','flow-facts');
-    facts.append(detailsRow('动画类型',t(node.type==='pose'?'姿态':'动作')));
+    facts.append(detailsRow('动画类型',t(node.type==='pose'?'姿态节点':'动作节点')));
     const available=outgoing.get(id)??[];
     facts.append(connectionStats(id,incoming.get(id)??[],'in'),connectionStats(id,available,'out'));
     if(visit?.at){

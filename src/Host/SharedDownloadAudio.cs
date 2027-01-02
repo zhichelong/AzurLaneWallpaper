@@ -1,21 +1,62 @@
 using System.IO;
 using System.Net;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace AzurLaneWallpaper;
 
 internal static class SharedDownloadAudio
 {
-    internal const string Folder = "data/shared-audio/";
-    internal const string UrlPrefix = "https://index.local/" + Folder;
+    internal const string Folder = "data/audio/character/";
+    internal const string PreviousFolder = "audio/character/";
+    internal const string LegacyFolder = "data/shared-audio/";
+    private const string IndexOrigin = "https://index.local/";
+    internal const string UrlPrefix = IndexOrigin + Folder;
+    internal static readonly string[] PreviousFolders = [PreviousFolder, LegacyFolder];
+    internal static readonly string[] StorageFolders = [Folder, ..PreviousFolders];
+
+    internal static bool IsTrack(string relative) => Regex.IsMatch(relative,
+        @"\A[0-9]+/(?:CN|JP|EN|local|tracks)/[a-f0-9]{64}\.(?:ogg|wav|m4a|aac|mp3|flac|opus)\z");
+
+    internal static bool IsCharacterManifest(string relative) => Regex.IsMatch(relative,
+        @"\A[0-9]+/wallpapers/w[a-f0-9]+/audio\.json\z");
+
+    internal static bool IsStoragePath(string root, string path) =>
+        StorageFolders.Any(folder=>ManagedResourceMerge.IsInside(Path.Combine(root,folder),path));
 
     internal static string? Resolve(string root, string reference)
     {
-        if (!reference.StartsWith(UrlPrefix, StringComparison.Ordinal)) return null;
-        var relative = reference[UrlPrefix.Length..];
-        if (!System.Text.RegularExpressions.Regex.IsMatch(relative,
-            @"\A[0-9]+/(?:CN|JP|EN)/[a-f0-9]{64}\.(?:ogg|wav|m4a|mp3)\z")) return null;
-        return Path.Combine(root, Folder, relative);
+        if (!reference.StartsWith(IndexOrigin, StringComparison.Ordinal)) return null;
+        var path=reference[IndexOrigin.Length..];
+        foreach (var folder in StorageFolders)
+        {
+            if (!path.StartsWith(folder,StringComparison.Ordinal)) continue;
+            var relative=path[folder.Length..];
+            if (!IsTrack(relative)) return null;
+            var stored=Path.GetFullPath(Path.Combine(root,folder,relative));
+            if (folder==Folder || File.Exists(stored)) return stored;
+            // During partial migrations an older reference can name an
+            // asset that has already been moved to the newer store.
+            return StorageFolders.Select(candidate=>Path.GetFullPath(Path.Combine(root,candidate,relative)))
+                .FirstOrDefault(File.Exists) ?? Path.GetFullPath(Path.Combine(root,Folder,relative));
+        }
+        return null;
+    }
+
+    internal static string? CharacterGroup(LibraryItem item)
+    {
+        var metadata=item.Metadata is {} stored ? JsonNode.Parse(stored.GetRawText()) as JsonObject : null;
+        metadata??=OnlineService.ReadObject(Path.Combine(item.ResourceDirectory,"resource-metadata.json"));
+        var group=metadata?["groupId"]?.ToString();
+        return (string?)metadata?["identityStatus"]=="confirmed" && group is {Length:>0 and <=20} &&
+            group.All(char.IsAsciiDigit) ? group : null;
+    }
+
+    internal static string? CharacterManifest(string root, LibraryItem item, string folder = Folder)
+    {
+        var group=CharacterGroup(item);
+        return group is not null && Regex.IsMatch(item.Id,@"^w[a-f0-9]+$")
+            ? Path.Combine(root,folder,group,"wallpapers",item.Id,"audio.json") : null;
     }
 
     internal static bool IsVoiceSource(DownloadFile file, out string server)
@@ -71,25 +112,32 @@ public sealed partial class OnlineService
 
     private async Task<JsonObject?> InstallSharedVoiceAsync(string groupId, string server, DownloadFile file,
         DownloadJob job, JsonObject audio, Lazy<Dictionary<string, (string Directory, string Relative, JsonNode Receipt)>> legacy,
-        CancellationToken token,string? localFormat=null)
+        CancellationToken token,string? localFormat=null,bool forceOgg=false)
     {
-        var format=localFormat??(AudioFfmpeg is null?"ogg":AudioStorageFormat());
+        var format=localFormat??(forceOgg||AudioFfmpeg is null?"ogg":AudioStorageFormat());
         var relative=groupId+"/"+server+"/"+Hash(file.Url)+AudioMaintenance.Extension(format);
         var reference=SharedDownloadAudio.UrlPrefix+relative;
-        var target=SharedDownloadAudio.Resolve(_root, reference);
+        var target=SharedDownloadAudio.Resolve(_root,reference);
         if(target is null)return null;
+        if (!ManagedResourceMerge.HasPlainAncestors(target)) throw new IOException("共享音频路径无效");
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         var lockPath=Path.Combine(_root,"network","shared-audio-locks",Hash(relative)+".lock");
         Directory.CreateDirectory(Path.GetDirectoryName(lockPath)!);
         await using var held=await VoiceLeaseAsync(lockPath,token);
         var metadata=target+".json";
-        var old=ReadObject(metadata);
-        if(File.Exists(target)&&(string?)old?["url"]==file.Url
-            && await FileHash(target,token)==(string?)old?["sha256"])
+        foreach (var folder in SharedDownloadAudio.StorageFolders)
         {
-            job.ReusedBytes+=new FileInfo(target).Length;
-            SharedDownloadAudio.ReplaceReference(audio,file.Relative,reference);
-            return old!;
+            var stored=Path.Combine(_root,folder,relative);
+            if (ReadObject(stored+".json") is not {} saved || (string?)saved["url"]!=file.Url) continue;
+            var savedRef=(string?)saved["sharedFile"];
+            var existing=savedRef is not null ? SharedDownloadAudio.Resolve(_root,savedRef) : stored;
+            if (existing is null || !File.Exists(existing) || !ManagedResourceMerge.HasPlainPath(existing) ||
+                await FileHash(existing,token)!=(string?)saved["sha256"]) continue;
+            var actualReference="https://index.local/"+Path.GetRelativePath(_root,existing).Replace('\\','/');
+            job.ReusedBytes+=new FileInfo(existing).Length;
+            saved["sharedFile"]=actualReference;
+            SharedDownloadAudio.ReplaceReference(audio,file.Relative,actualReference);
+            return saved;
         }
 
         var work=target+".source";
@@ -125,10 +173,20 @@ public sealed partial class OnlineService
                     receipt["convertedFormat"]=format;
                 }
             }
-            receipt["bytes"]=new FileInfo(output).Length;
-            receipt["sha256"]=await FileHash(output,token);
-            receipt["sharedFile"]=reference;
-            File.Move(output,target,true);
+            var sourceHash=await FileHash(output,token);
+            var fingerprint=await SharedVoiceContent.FingerprintAsync(output,sourceHash,AudioFfmpeg,token);
+            reference=SharedVoiceContent.TrackReference(groupId,fingerprint,AudioMaintenance.Extension(format));
+            var track=SharedDownloadAudio.Resolve(_root,reference)!;
+            if (!ManagedResourceMerge.HasPlainAncestors(track)) throw new IOException("共享音频路径无效");
+            Directory.CreateDirectory(Path.GetDirectoryName(track)!);
+            try { File.Move(output,track); }
+            catch (IOException) when (File.Exists(track)) { }
+            var trackHash=await FileHash(track,token);
+            if (trackHash!=sourceHash && await SharedVoiceContent.FingerprintAsync(track,trackHash,AudioFfmpeg,token)!=fingerprint)
+                throw new IOException("共享音频内容校验失败");
+            // A source URL still has a receipt even if its recording is shared.
+            receipt["sha256"]=sourceHash;
+            SharedVoiceContent.PointReceiptTo(receipt,reference,track,trackHash);
             Write(metadata,receipt);
             SharedDownloadAudio.ReplaceReference(audio,file.Relative,reference);
             return receipt;

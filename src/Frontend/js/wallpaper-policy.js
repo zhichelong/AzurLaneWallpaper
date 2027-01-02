@@ -13,15 +13,15 @@ globalThis.WallpaperPolicy={
  },
  hidden(item,options){const m=item.metadata||item;return(options?.blacklist||[]).some(rule=>rule.type==='name'?[item.name,item.asset,m.resourceName,m.displayName,item.notes?.title,...String(item.resourceDirectory||'').split(/[\\/]/).slice(-2),...Object.values(m.shipNames||{}),...Object.values(m.skinNames||{})].filter(Boolean).some(value=>String(value).toLocaleLowerCase().includes(rule.value.toLocaleLowerCase())):m[rule.type==='characterId'?'groupId':'skinId']!=null&&Number(m[rule.type==='characterId'?'groupId':'skinId'])===Number(rule.value))},
  visible(item,filters,options){if(filters.superResolved&&!item.srScales?.length)return false;if(!AlwPaletteSimilarity.matches(item.palette?.colors,filters.palette))return false;const hidden=this.hidden(item,options);if(filters.hiddenOnly?!hidden:filters.applyKeywords!==false&&hidden)return false;const seen=!!(item.lastViewedAt||item.lastAccess);return filters.seen==='seen'?seen:filters.seen==='unseen'?!seen:true},
- sorts:[['name','名称'],['random','乱序'],['characterId','角色ID'],['characterNumber','角色编号'],['id','皮肤ID'],['visited','最近查看'],['poses','姿态数量'],['drags','拖动动作数量'],['used','使用时长'],['size','文件大小'],['modified','本地修改时间'],['release','Wiki收录实装时间'],['characterRelease','角色实装时间'],['mixedRelease','混合收录时间'],['catalogFirstSeen','资源刷新获取时间'],['count','数量']],
- fields:[['name','名称'],['size','大小'],['variants','图片变体数量'],['duration','动态壁纸时长'],['poses','Live2D姿态数量'],['release','Wiki收录实装时间'],['used','使用时长'],['type','对象类型'],['characterId','角色ID'],['skinId','皮肤ID'],['characterNumber','角色编号'],['faction','阵营'],['rarity','稀有度'],['hullType','舰种'],['classification','角色分类'],['characterRelease','角色实装时间'],['retrofitRelease','改造实装日期'],['catalogFirstSeen','资源刷新获取时间']],
+ sorts:[['name','名称'],['random','乱序'],['characterId','角色ID'],['characterNumber','角色编号'],['id','皮肤ID'],['visited','最近查看'],['poses','姿态数量'],['drags','拖动动作数量'],['booleanInteractions','布尔互动变量数'],['used','使用时长'],['size','文件大小'],['modified','本地修改时间'],['release','Wiki收录实装时间'],['characterRelease','角色实装时间'],['mixedRelease','混合收录时间'],['catalogFirstSeen','资源刷新获取时间'],['count','数量']],
+ fields:[['name','名称'],['size','大小'],['variants','图片变体数量'],['duration','动态壁纸时长'],['poses','Live2D姿态数量'],['booleanInteractions','布尔互动变量数'],['release','Wiki收录实装时间'],['used','使用时长'],['type','对象类型'],['characterId','角色ID'],['skinId','皮肤ID'],['characterNumber','角色编号'],['faction','阵营'],['rarity','稀有度'],['hullType','舰种'],['classification','角色分类'],['characterRelease','角色实装时间'],['retrofitRelease','改造实装日期'],['catalogFirstSeen','资源刷新获取时间']],
  dateFields:['release','characterRelease','retrofitRelease','catalogFirstSeen'],
  dateColor(options,key){return options?.dateColors?.[key]||options?.cardFields?.find(field=>field.key===key)?.color||'#d7dee8'},
  sortHelp:{
   name:'按当前界面语言显示的名称排序。',random:'使用当前随机顺序。点击刷新按钮重新打乱。',
   characterId:'按游戏内部角色 ID 的数值排序。',characterNumber:'按 Wiki 角色编号的前缀及数字部分排序，例如 NO.071、NO.Collab001、NO.Plan001、NO.META001。',
   id:'按游戏内部皮肤 ID 的数值排序。',visited:'按最后一次查看壁纸的时间排序。',poses:'按已读取的 Live2D 姿态数量排序。',
-  drags:'按已读取的拖动动作数量排序。',used:'按累计使用时间排序。',size:'按本地资源文件大小排序。',
+  drags:'按已读取的拖动动作数量排序。',booleanInteractions:'按 Live2D 可互动的布尔类型变量数排序，未统计的壁纸排在最后。',used:'按累计使用时间排序。',size:'按本地资源文件大小排序。',
   modified:'按本地资源入口文件的修改时间排序。',release:'按 Wiki 收录的换装实装日期或已确认的所选服实装日期排序。',
   characterRelease:'按 Wiki 记录的角色首次实装日期排序。',mixedRelease:'改造皮肤优先采用改造实装日期，其余优先采用 Wiki 换装实装日期，再用角色首次实装日期补齐。日期均缺失的对象排在最后。',
   catalogFirstSeen:'按本地在线目录首次记录该对象的时间排序。',palette:'按与当前色系筛选颜色的距离排序，正序最相似。',
@@ -39,6 +39,8 @@ globalThis.WallpaperPolicy={
   const fields=options?.cardFields||[];
   const mixed=options?.mixedReleaseDate===true;
   const parts=fields.filter(f=>f.key!=='name'&&f.key!=='type'&&(!mixed||!this.dateFields.includes(f.key))).map(f=>{let text='';if(f.key==='size'&&item.resourceBytes!=null)text=(item.resourceBytes/1048576).toFixed(1)+' MiB';if(f.key==='variants'&&item.kind==='picture')text=item.pictureVariantCount?item.pictureVariantCount+' 变体':'变体待读取';if(f.key==='poses'&&item.kind==='live2d')text=(item.poseCount||0)+' 姿态';if(f.key==='duration'&&item.kind==='spine')text=item.durationSeconds?Number(item.durationSeconds).toFixed(1)+' 秒':'时长待读取';if(f.key==='release')text=m.wikiInfo?.date||'';if(f.key==='used')text=(Number(item.usageSeconds||0)/3600).toFixed(1)+' h';if(f.key==='characterId')text=m.groupId?'角色ID '+m.groupId:'';if(f.key==='skinId')text=m.skinId?'皮肤ID '+m.skinId:'';
+   if(f.key==='booleanInteractions'&&item.kind==='live2d'&&item.id)
+    text=item.booleanInteractionCount==null?AppI18n.translate('布尔互动变量数待统计'):AppI18n.format('布尔互动变量 · {count}',{count:item.booleanInteractionCount});
    const character=m.wikiCharacter||item.wikiCharacter;
    if(f.key==='characterNumber')text=character?.number||'';
    if(f.key==='faction')text=LibraryUi.characterValue('faction',character?.faction);

@@ -15,6 +15,7 @@ public sealed partial class WallpaperLibrary
     using var file=File.OpenRead(_catalogPath);
     _cachedCatalog=JsonSerializer.Deserialize<LibraryCatalog>(file,Json)??new();
    }
+   TranslateCatalogPaths(_cachedCatalog, ResolveStoredPath);
    _catalogSignature=signature;CatalogDiskReads++;
   }
   return _cachedCatalog;

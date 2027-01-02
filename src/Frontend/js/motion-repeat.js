@@ -7,7 +7,7 @@ function curveWeight(motion,curve,time,fadeWeight,entry){
  const outside=seconds=>seconds<=0||entry.getEndTime()<0?1:ease((entry.getEndTime()-time)/seconds);
  return (motion._weight??1)*inside(curve.fadeInTime<0?motion.getFadeInTime():curve.fadeInTime)*outside(curve.fadeOutTime<0?motion.getFadeOutTime():curve.fadeOutTime);
 }
-function sampleCurve(data,curve,time){
+export function sampleCurve(data,curve,time){
  let endpoint=0;
  for(let n=curve.baseSegmentIndex,end=n+curve.segmentCount;n<end;n++){
   const segment=data.segments[n];endpoint=segment.basePointIndex+(segment.segmentType===1?3:1);

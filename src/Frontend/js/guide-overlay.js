@@ -18,6 +18,7 @@ export class GuideOverlay {
     this.showInactive = false;
     this.optimize = true;
     this.lastDraw = 0;
+    this.suppressed = false;
     this.hoverHit = null;
     this.resize();
     this._resizeHandler = () => this.resize();
@@ -54,6 +55,20 @@ export class GuideOverlay {
 
   draw(now = performance.now()) {
     if (!this.visible) return;
+    const {pending, runner} = this.engine;
+    if (runner.isTransitioning || pending?.kind === "transition" || pending?.targetPoseId != null ||
+        (this.optimize && (pending || (runner.active && !runner.active.loop)))) {
+      if (!this.suppressed) {
+        this.clear();
+        this.hoverHit = null;
+        this.suppressed = true;
+      }
+      return;
+    }
+    if (this.suppressed) {
+      this.suppressed = false;
+      this.lastDraw = -Infinity;
+    }
     if (now - this.lastDraw < 110) return;
     this.lastDraw = now;
     this.clear();
@@ -87,11 +102,11 @@ export class GuideOverlay {
   }
 
   displayItems(context = this.engine.context()) {
+    if (this.optimize && this.clickEnabled?.() === false) return [];
     const items = this.hitTester.allBounds(context);
     if (!this.optimize) return items;
     // Display filtering only: authored dragging remains available with its
     // original hit areas, even when the user requests click-only guidance.
-    if (this.clickEnabled?.() === false || this.engine.pending || this.engine.runner?.active && !this.engine.runner.active.loop) return [];
     return items.filter(item => this.engine.canShowClickGuide(item.interaction));
   }
 

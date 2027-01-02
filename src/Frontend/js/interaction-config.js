@@ -2,6 +2,19 @@ import { fetchJson } from "./utils.js";
 import { compileRuleEffect } from './authored-rule-support.js';
 import { compilePersistentSwitches } from './persistent-switches.js';
 
+export function collectHitAreas(model3, core, hits) {
+  for (const hit of model3.HitAreas || []) {
+    const index = core.getDrawableIndex(hit.Id);
+    if (index >= 0) hits[hit.Name] = index;
+  }
+  for (const id of core._model.drawables.ids) {
+    if (!/^Touch(?:Head|Body|Special|Idle\d+|Drag\d+)$/.test(id)) continue;
+    const area = id.slice(5);
+    if (hits[area] === undefined) hits[area] = core.getDrawableIndex(id);
+  }
+  return hits;
+}
+
 function groupExists(model3, group) {
   return Boolean(model3?.FileReferences?.Motions?.[group]?.length);
 }

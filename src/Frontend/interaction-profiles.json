@@ -1,6 +1,21 @@
 {
   "persistentSwitches": [
     {
+      "label": "Napoli: mask and outfit",
+      "switchRule": { "id": 69902201, "parameter": "Param230" },
+      "manualOnly": true
+    },
+    {
+      "label": "Napoli: stockings",
+      "switchRule": { "id": 69902202, "parameter": "Param99" },
+      "manualOnly": true
+    },
+    {
+      "label": "Napoli: cat ears",
+      "switchRule": { "id": 69902240, "parameter": "Param231" },
+      "manualOnly": true
+    },
+    {
       "label": "Normandie: stockings",
       "switchRule": { "id": 8050401, "parameter": "touch_drag1" },
       "linkedDrags": [

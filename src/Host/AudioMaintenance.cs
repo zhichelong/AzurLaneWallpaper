@@ -26,7 +26,9 @@ internal static class AudioMaintenance
  internal static string Hash(string path){using var stream=File.OpenRead(path);return Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();}
  internal static bool Inside(string path,string directory)=>Path.GetFullPath(path).StartsWith(Path.GetFullPath(directory).TrimEnd(Path.DirectorySeparatorChar)+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase);
  internal static string? Resolve(string manifest,string relative){try{if(Uri.TryCreate(relative,UriKind.Absolute,out _))return null;var path=Path.GetFullPath(relative.Replace('/',Path.DirectorySeparatorChar),Path.GetDirectoryName(manifest)!);return Inside(path,Path.GetDirectoryName(manifest)!)?path:null;}catch{return null;}}
- internal static IEnumerable<string> ManifestPaths(LibraryItem i,string? dataRoot=null)=>new[]{Path.Combine(i.ResourceDirectory,"audio.json"),i.CvDirectory is{} cv?Path.Combine(cv,"audio","audio.json"):null,i.CvDirectory is{} cv2?Path.Combine(cv2,"audio.json"):null,i.SupplementDirectory is{} s?Path.Combine(s,"audio.json"):null,
+ internal static IEnumerable<string> ManifestPaths(LibraryItem i,string? dataRoot=null)=>new[]{
+  dataRoot is null?null:SharedDownloadAudio.CharacterManifest(dataRoot,i),
+  dataRoot is null?null:SharedDownloadAudio.CharacterManifest(dataRoot,i,SharedDownloadAudio.PreviousFolder),Path.Combine(i.ResourceDirectory,"audio.json"),i.CvDirectory is{} cv?Path.Combine(cv,"audio","audio.json"):null,i.CvDirectory is{} cv2?Path.Combine(cv2,"audio.json"):null,i.SupplementDirectory is{} s?Path.Combine(s,"audio.json"):null,
   dataRoot is not null&&System.Text.RegularExpressions.Regex.IsMatch(i.Id,"^w[a-f0-9]+$")?OnlineService.InstalledVoiceManifest(dataRoot,i.Id):null}.OfType<string>().Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase);
  internal static IEnumerable<string> SafeFiles(string root){
   if(!Directory.Exists(root))yield break;var stack=new Stack<string>();stack.Push(root);

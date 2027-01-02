@@ -4,6 +4,11 @@ const PRIORITY = (typeof PIXI !== "undefined" && PIXI.live2d && PIXI.live2d.Moti
   NONE: 0, IDLE: 1, NORMAL: 2, FORCE: 3
 };
 
+function fadeDuration(motion) {
+  return (motion._motionData?.curves || []).reduce(
+    (longest, curve) => Math.max(longest, curve.fadeInTime || 0), Math.max(0, motion.getFadeInTime()));
+}
+
 export class MotionRunner {
   constructor(model, logger) {
     this.model = model;
@@ -49,19 +54,32 @@ export class MotionRunner {
     return installMotionRepeat(motion,this.model.internalModel.coreModel);
   }
 
-  async play(group, {
+  async play(group, options) {
+    const request = ++this.requestId;
+    this.startingRequest = request;
+    try {
+      this.onStarting?.();
+      return await this.#startMotion(request, group, options);
+    } finally {
+      if (this.startingRequest === request) this.startingRequest = null;
+    }
+  }
+
+  async #startMotion(request, group, {
     loop = false,
     priority = PRIORITY.NORMAL,
     fadeIn = 0.25,
     fadeOut = 0.2,
-    speed = 1
+    speed = 1,
+    preserveSwitches = false,
+    keepPose = false,
+    immediate = false
   } = {}) {
-    const request = ++this.requestId;
     const clip = this.censored && this.manager.definitions?.[`${group}_hx`]?.length ? `${group}_hx` : group;
     const motion = await this.load(clip, 0);
     if (request !== this.requestId) return null;
     if (loop) this.beforeIdle?.();
-    fadeIn = this.animator?.layers?.[0]?.anyState?.find(t => t.to === clip)?.duration ?? .2;
+    fadeIn = immediate ? 0 : this.animator?.layers?.[0]?.anyState?.find(t => t.to === clip)?.duration ?? .2;
     fadeOut = 0;
     motion.setIsLoop(Boolean(loop));
     motion.setFadeInTime(fadeIn);
@@ -86,11 +104,14 @@ export class MotionRunner {
       clip,
       index: 0,
       loop: Boolean(loop),
+      preserveSwitches,
+      keepPose,
       priority,
       startedAt: performance.now(),
       startedModelTime: this.model.elapsedTime,
       duration,
       durationMs: duration * 1000,
+      fadeDuration: fadeDuration(motion),
       motion
     };
     this.onPlayed?.(group);
@@ -124,6 +145,19 @@ export class MotionRunner {
 
   get current() {
     return this.active;
+  }
+
+  get isTransitioning() {
+    if (this.startingRequest === this.requestId) return true;
+    const active = this.active;
+    if (!active || active.firstFadeFinished) return false;
+    const entry = this.motionQueueEntry();
+    if (!entry || entry.isFinished()) return false;
+    if (!entry.isStarted()) return true;
+    // Some looping clips restart the SDK fade clock. Only the initial fade changes poses.
+    active.firstFadeStart ??= entry.getFadeInStartTime();
+    active.firstFadeFinished = entry.getStateTime() >= active.firstFadeStart + active.fadeDuration;
+    return !active.firstFadeFinished;
   }
 
   async startEffect() {
@@ -170,14 +204,14 @@ export class MotionRunner {
     if (!entry || entry.isFinished() || time === null) return false;
     const now = this.model.elapsedTime / 1000;
     const start = now - time;
-    active.fadeInForSeek ??= (active.motion._motionData?.curves || []).reduce(
-      (longest, curve) => Math.max(longest, curve.fadeInTime || 0), Math.max(0, active.motion.getFadeInTime()));
+    active.fadeDuration ??= fadeDuration(active.motion);
     entry.setIsStarted(true);
     entry.setStartTime(start);
     entry.setEndTime(active.loop ? -1 : start + active.duration);
-    entry.setFadeInStartTime(now - active.fadeInForSeek);
+    entry.setFadeInStartTime(now - active.fadeDuration);
     entry.setLastCheckEventSeconds(now);
     active.startedModelTime = start * 1000;
+    active.firstFadeFinished = true;
     return true;
   }
 }

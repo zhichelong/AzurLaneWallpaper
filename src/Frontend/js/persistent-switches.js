@@ -28,7 +28,7 @@ export function compilePersistentSwitches(bundled, resource, skin, parameterIds,
       return;
     }
     names.forEach(name => claimed.add(name));
-    groups.push({ master, linked, threshold });
+    groups.push({ master, linked, threshold, manualOnly: profile.manualOnly === true });
   }
   // A resource can supply its own binding. Shipped profiles are fallbacks.
   for (const profile of resource || []) add(profile, true);

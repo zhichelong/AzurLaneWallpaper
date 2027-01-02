@@ -11,10 +11,11 @@ function damp(value, target, velocity, seconds, dt) {
 // Match Viewer: follow is relative to the moving head, normalized by viewport
 // height, uses authored drag-rate multipliers, and returns to neutral on leave.
 export class FocusController {
-  constructor({ model, skin, headBounds, enabled }) {
+  constructor({ model, skin, eyeFrame, headBounds, enabled }) {
     this.model = model;
     this.skin = skin || {};
     this.headBounds = headBounds;
+    this.eyeFrame = eyeFrame;
     this.enabled = enabled;
     this.pointer = null;
     this.x = this.y = this.vx = this.vy = 0;
@@ -42,11 +43,16 @@ export class FocusController {
     let tx=0, ty=0;
     const rate = this.skin.dragRate;
     if (this.pointer && this.enabled() && !this.skin.ignoreDrag) {
-      const bounds = this.headBounds();
-      if (bounds) {
+      const frame = this.eyeFrame?.();
+      const bounds = frame ? null : this.headBounds();
+      if (frame || bounds) {
         const denominator = Math.max(1, innerHeight/2);
-        tx = clamp((this.pointer.x-bounds.x-bounds.width/2)/denominator*(rate?.[0]??1),-1,1);
-        ty = clamp(-(this.pointer.y-bounds.y-bounds.height/2)/denominator*(rate?.[1]??1)*.6,-1,1);
+        const dx = this.pointer.x - (frame?.x ?? bounds.x + bounds.width / 2);
+        const dy = this.pointer.y - (frame?.y ?? bounds.y + bounds.height / 2);
+        const rightX = frame?.rightX ?? 1;
+        const rightY = frame?.rightY ?? 0;
+        tx = clamp((dx * rightX + dy * rightY)/denominator*(rate?.[0]??1),-1,1);
+        ty = clamp((dx * rightY - dy * rightX)/denominator*(rate?.[1]??1)*.6,-1,1);
       }
     }
     const dt = Math.min(100, milliseconds)/1000;

@@ -148,7 +148,7 @@ try {
   assert.equal(index.selectedId, 'w2');
   assert.deepEqual(index.items.map(item => item.id).sort(), ['w2', 'w3', 'w4']);
   assert.equal(index.items.find(item => item.id === 'w2').notes.test, 'w2');
-  assert.equal(index.items.find(item => item.id === 'w3').resourceDirectory, movedPath);
+  assert.equal(index.items.find(item => item.id === 'w3').resourceDirectory, './data/downloads/International/picture/unique');
   const jobs = JSON.parse(readFileSync(join(root, 'network/jobs.json'))).jobs;
   assert.equal(jobs[0].libraryId, 'w2');
   assert.equal(jobs[0].plan.destination, jp.path);
